@@ -87,6 +87,14 @@ const tareaSchema = createSchema({
     type: Boolean,
     default: false,
   },
+  /**
+   * Turno que ocupa esta fila en su serie (serieId|YYYY-MM-DD). No cambia al mover o cancelar:
+   * el índice único impide que dos procesos creen el mismo turno.
+   */
+  serieOcurrencia: {
+    type: String,
+    select: false,
+  },
   /** Fechas due históricas vistas en sync (Google solo expone la actual). */
   googleDueHistory: [{
     type: Date,
@@ -688,6 +696,10 @@ tareaSchema.index({ usuario: 1, estado: 1, fechaVencimiento: 1 });
 // Rama EVENTO del overlap query de la agenda (fechaInicio <= to, fechaFin >= from)
 tareaSchema.index({ usuario: 1, tipo: 1, fechaInicio: 1 });
 tareaSchema.index({ serieId: 1 });
+tareaSchema.index(
+  { serieOcurrencia: 1 },
+  { unique: true, partialFilterExpression: { serieOcurrencia: { $type: 'string' } } },
+);
 // Tareas por objetivo (panel de Objetivos): { objetivo, usuario }
 tareaSchema.index({ usuario: 1, objetivo: 1 });
 tareaSchema.index({ objetivo: 1 });

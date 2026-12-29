@@ -52,6 +52,38 @@ function hasExplicitRecurrenceEvidence({
   );
 }
 
+/** Clave del turno. Día UTC de la ocurrencia RRULE: igual en todos los procesos, sea cual sea su zona horaria. */
+export function buildSerieOccurrenceKey(serieId, occurrence) {
+  return `${serieId}|${new Date(occurrence).toISOString().slice(0, 10)}`;
+}
+
+/** Guarda el turno; si otro proceso lo creó antes, devuelve el suyo. */
+async function saveSerieOccurrence(nueva, occurrence) {
+  nueva.serieOcurrencia = buildSerieOccurrenceKey(nueva.serieId, occurrence);
+  try {
+    await nueva.save();
+    return { tarea: nueva, created: true };
+  } catch (err) {
+    if (err?.code !== 11000 || !err.keyPattern?.serieOcurrencia) throw err;
+    const tarea = await Tareas.findOne({ serieOcurrencia: nueva.serieOcurrencia });
+    if (!tarea) throw err;
+    return { tarea, created: false };
+  }
+}
+
+/** Filas que ya ocupan un turno: por clave (aunque se hayan movido) o por fecha. */
+function serieOccurrenceFilter(userId, serieId, occurrence, dayStart, dayEnd) {
+  return {
+    usuario: userId,
+    serieId,
+    $or: [
+      { serieOcurrencia: buildSerieOccurrenceKey(serieId, occurrence) },
+      { esExcepcionSerie: { $ne: true }, fechaInicio: { $gte: dayStart, $lte: dayEnd } },
+      { esExcepcionSerie: { $ne: true }, fechaVencimiento: { $gte: dayStart, $lte: dayEnd } },
+    ],
+  };
+}
+
 /**
  * Reconcilia tareas importadas de una TaskList en series recurrentes.
  */
@@ -90,6 +122,8 @@ export async function reconcileSeriesFromGoogle(userId, objetivoId, taskListId, 
   const groups = new Map();
   for (const tarea of tareas) {
     const gtid = tarea.googleTasksSync?.googleTaskId || null;
+    // Turno local que ya es de una serie: agruparlo por título crearía una segunda serie
+    if (!gtid && tarea.serieId) continue;
     const key = buildGoogleSerieKey(taskListId, tarea.titulo, gtid);
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push(tarea);
@@ -416,15 +450,9 @@ export async function expandAndSyncSeries(googleTasksService, userId, serie, opt
       const dayEnd = new Date(occDate);
       dayEnd.setHours(23, 59, 59, 999);
 
-      let tarea = await Tareas.findOne({
-        usuario: userId,
-        serieId: serie._id,
-        esExcepcionSerie: { $ne: true },
-        $or: [
-          { fechaInicio: { $gte: dayStart, $lte: dayEnd } },
-          { fechaVencimiento: { $gte: dayStart, $lte: dayEnd } },
-        ],
-      });
+      let tarea = await Tareas.findOne(
+        serieOccurrenceFilter(userId, serie._id, occDate, dayStart, dayEnd),
+      );
 
       if (!tarea) {
         const occAt = applySerieTimeToOccurrence(occDate, serie.dtstart);
@@ -444,8 +472,9 @@ export async function expandAndSyncSeries(googleTasksService, userId, serie, opt
             googleTaskListId: serie.googleTasksSync?.googleTaskListId,
           },
         });
-        await tarea.save();
-        stats.instancesCreated++;
+        const saved = await saveSerieOccurrence(tarea, occDate);
+        tarea = saved.tarea;
+        if (saved.created) stats.instancesCreated++;
       } else if (!tarea.descripcion?.includes('Recurrencia:')) {
         tarea.descripcion = appendRecurrenceToNotes(tarea.descripcion || '', serie.rrule);
         if (exportInstances) {
@@ -622,8 +651,9 @@ export async function materializeNextOpenOccurrence(userId, tarea, options = {})
 
   const serie = await TareaSeries.findOne({ _id: tarea.serieId, usuario: userId });
   if (!serie?.rrule) return null;
+  if (mode === 'current-if-due' && serie.activa === false) return null;
 
-  const anchorRaw = tarea.fechaVencimiento || tarea.fechaInicio;
+  const anchorRaw = options.anchorDate || tarea.fechaVencimiento || tarea.fechaInicio;
   const nextDay = pickNextOccurrenceDate({
     rrule: serie.rrule,
     dtstart: serie.dtstart,
@@ -648,17 +678,16 @@ export async function materializeNextOpenOccurrence(userId, tarea, options = {})
   const dayEnd = new Date(nextDue);
   dayEnd.setHours(23, 59, 59, 999);
 
-  const existing = await Tareas.findOne({
-    usuario: userId,
-    serieId: serie._id,
-    esExcepcionSerie: { $ne: true },
-    estado: { $ne: 'CANCELADA' },
-    $or: [
-      { fechaInicio: { $gte: dayStart, $lte: dayEnd } },
-      { fechaVencimiento: { $gte: dayStart, $lte: dayEnd } },
-    ],
-  });
+  const ocupantes = await Tareas.find(
+    serieOccurrenceFilter(userId, serie._id, nextDay, dayStart, dayEnd),
+  );
+  const existing = ocupantes.find((t) => t.estado !== 'CANCELADA');
   if (existing) return existing;
+  if (ocupantes.length) {
+    // Turno cancelado: no renace. Al completar se pasa al siguiente para no cortar la serie.
+    if (mode === 'current-if-due' || !(nextDay > new Date(anchorRaw))) return null;
+    return materializeNextOpenOccurrence(userId, tarea, { ...options, anchorDate: nextDay });
+  }
 
   const exportInstances = serie.googleTasksSync?.exportInstances === true;
   const nueva = new Tareas({
@@ -682,7 +711,8 @@ export async function materializeNextOpenOccurrence(userId, tarea, options = {})
       localOccurrence: true,
     },
   });
-  await nueva.save();
+  const saved = await saveSerieOccurrence(nueva, nextDay);
+  if (!saved.created) return saved.tarea.estado === 'CANCELADA' ? null : saved.tarea;
   nueva.$locals = { ...(nueva.$locals || {}), createdThisCall: true };
 
   if (exportInstances && options.syncToGoogle !== false && options.googleTasksService && nueva.objetivo) {
@@ -820,6 +850,14 @@ export async function generateNextSerieInstance(googleTasksService, tarea, userI
   let serie = await TareaSeries.findOne({ _id: tarea.serieId, usuario: userId });
   if (!serie?.rrule) return null;
   if (!serie.activa) {
+    // Hacer un turno viejo no revive una serie desactivada; solo el último la continúa.
+    const posterior = await Tareas.exists({
+      usuario: userId,
+      serieId: serie._id,
+      _id: { $ne: tarea._id },
+      fechaInicio: { $gt: tarea.fechaInicio || tarea.fechaVencimiento || new Date() },
+    });
+    if (posterior) return null;
     serie.activa = true;
     await serie.save();
   }
@@ -857,15 +895,9 @@ export async function generateNextSerieInstance(googleTasksService, tarea, userI
   const dayEnd = new Date(nextDate);
   dayEnd.setHours(23, 59, 59, 999);
 
-  const existing = await Tareas.findOne({
-    usuario: userId,
-    serieId: serie._id,
-    esExcepcionSerie: { $ne: true },
-    $or: [
-      { fechaInicio: { $gte: dayStart, $lte: dayEnd } },
-      { fechaVencimiento: { $gte: dayStart, $lte: dayEnd } },
-    ],
-  });
+  const existing = await Tareas.findOne(
+    serieOccurrenceFilter(userId, serie._id, nextDate, dayStart, dayEnd),
+  );
 
   if (existing) {
     return existing;
@@ -888,7 +920,8 @@ export async function generateNextSerieInstance(googleTasksService, tarea, userI
     },
   });
 
-  await nueva.save();
+  const saved = await saveSerieOccurrence(nueva, nextDate);
+  if (!saved.created) return saved.tarea;
 
   if (exportInstances && syncToGoogle && googleTasksService && nueva.objetivo) {
     try {
