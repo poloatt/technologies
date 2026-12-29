@@ -188,7 +188,11 @@ function CompactTimePicker({ value, onChange, minutesStep = 5 }) {
   const selected = view === 'hours' ? hours : minutes;
   const { outerRadius, innerRadius } = clockRadii(MOBILE_CLOCK_SIZE);
   const isInnerHour = view === 'hours' && (selected === 0 || selected > 12);
-  const handLength = (isInnerHour ? innerRadius : outerRadius) - MOBILE_NUMBER_SIZE / 2 + 2;
+  // Los minutos fuera del paso (p. ej. :12) no tienen número: se marcan con un punto
+  const hasSelectedNumber = view === 'hours' || selected % 5 === 0;
+  const selectedRadius = isInnerHour ? innerRadius : outerRadius;
+  const selectedNumberSize = isInnerHour ? MOBILE_INNER_NUMBER_SIZE : MOBILE_NUMBER_SIZE;
+  const handLength = hasSelectedNumber ? selectedRadius - selectedNumberSize / 2 : selectedRadius;
   const handAngle = view === 'minutes'
     ? (selected / 60) * 360
     : ((selected % 12) / 12) * 360;
@@ -224,7 +228,7 @@ function CompactTimePicker({ value, onChange, minutesStep = 5 }) {
       value: minute,
       label: pad2(minute),
       inner: false,
-      pos: ringPosition(index + 1, outerRadius),
+      pos: ringPosition(index, outerRadius),
     }));
 
   const timeButtonSx = (active) => ({
@@ -316,15 +320,27 @@ function CompactTimePicker({ value, onChange, minutesStep = 5 }) {
         <Box
           sx={{
             position: 'absolute',
-            left: '50%',
+            left: 'calc(50% - 1px)',
             bottom: '50%',
             width: 2,
-            height: Math.max(handLength, 0),
+            height: handLength,
             bgcolor: 'primary.main',
             transformOrigin: 'center bottom',
-            transform: `rotate(${handAngle}deg) translateX(-50%)`,
+            transform: `rotate(${handAngle}deg)`,
             pointerEvents: 'none',
             borderRadius: 1,
+            ...(hasSelectedNumber ? null : {
+              '&::after': {
+                content: '""',
+                position: 'absolute',
+                top: -4,
+                left: -3,
+                width: 8,
+                height: 8,
+                borderRadius: '50%',
+                bgcolor: 'primary.main',
+              },
+            }),
           }}
         />
         <Box
@@ -341,7 +357,7 @@ function CompactTimePicker({ value, onChange, minutesStep = 5 }) {
           }}
         />
         {numbers.map((item) => {
-          const isSelected = item.value === selected && (view === 'minutes' ? selected % minutesStep === 0 : true);
+          const isSelected = item.value === selected;
           return (
             <Box
               key={item.key}

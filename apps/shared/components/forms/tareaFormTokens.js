@@ -571,6 +571,9 @@ export const taskFormReadOnlySeparatorSx = {
 export const taskFormPickerPopoverPaperSx = {
   borderRadius: 2,
   bgcolor: 'background.default',
+  // Mismo fondo que el formulario: sin borde no se distingue dónde termina
+  border: '1px solid',
+  borderColor: 'divider',
   boxShadow: (t) => t.shadows[8],
   mt: 0.5,
   overflow: 'hidden',
