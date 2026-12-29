@@ -267,6 +267,15 @@ export async function reconcileSeriesFromGoogle(userId, objetivoId, taskListId, 
     const anchorDue = anchorGt?.due ? Tareas.parseGoogleDueDate(anchorGt.due) : null;
 
     for (const t of group) {
+      const sync = t.googleTasksSync || {};
+      if (sync.needsSync === true || sync.syncStatus === 'pending') {
+        // Cambio local sin exportar: solo vincular a la serie, sin pisar contenido
+        if (String(t.serieId) !== String(serie._id)) {
+          await Tareas.updateOne({ _id: t._id }, { $set: { serieId: serie._id } });
+          stats.instancesLinked++;
+        }
+        continue;
+      }
       const rawNotes =
         googleById.get(t.googleTasksSync?.googleTaskId)?.notes
         ?? t.descripcion
@@ -344,7 +353,15 @@ export async function reconcileSeriesFromGoogle(userId, objetivoId, taskListId, 
       ) {
         t.googleTasksSync.needsSync = true;
       }
-      await t.save();
+      if (typeof t.markModified === 'function') t.markModified('googleTasksSync');
+      t.$where = { 'googleTasksSync.localVersion': t.googleTasksSync?.localVersion ?? null };
+      try {
+        await t.save();
+      } catch (err) {
+        // Editada durante la sync: gana lo local
+        if (err?.name !== 'DocumentNotFoundError') throw err;
+        continue;
+      }
       if (!wasLinked) stats.instancesLinked++;
     }
   }

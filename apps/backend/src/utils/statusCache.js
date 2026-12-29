@@ -10,7 +10,7 @@ class StatusCache {
       this.clearCache();
       this.now = new Date();
       this.now.setHours(0, 0, 0, 0);
-    }, 60 * 60 * 1000);
+    }, 60 * 60 * 1000).unref?.(); // no mantener vivo el proceso (tests, scripts)
   }
 
   // Generar clave única para el cache

@@ -46,6 +46,15 @@ Campos legacy en schema (no usar en código nuevo):
 - `subtarea.googleTaskId` — sustituido por bloque en `notes`
 - `googleTasksSync.parent` — sustituido por modelo notes-only
 
+## Reglas ante conflictos y borrados
+
+- Un cambio local sin exportar (`needsSync`) gana sobre el import. `localVersion` sube en cada edición y detecta ediciones hechas durante un envío.
+- `googleTaskListId` de una tarea es la lista donde vive hoy en Google; al cambiar de objetivo, el export la mueve con `tasks.move`.
+- Una tarea solo se archiva si no aparece en ninguna lista de Google. Las completadas quedan en el historial.
+- Si se borra una lista vinculada, se recrea y se vuelven a exportar sus tareas abiertas.
+- `lastSync` solo avanza si el import terminó sin errores.
+- El callback OAuth de Tasks y Calendar es `/api/google-tasks/callback` (exige `state` firmado).
+
 ## Import desde Google
 
 Por defecto **no** se crea un Objetivo por cada TaskList nueva en Google. Solo se importan listas ya vinculadas (mismo nombre que un Objetivo local) o si `GTASKS_AUTO_CREATE_OBJETIVOS=true`.

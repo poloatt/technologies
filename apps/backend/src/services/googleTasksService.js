@@ -30,6 +30,8 @@ class GoogleTasksService {
     this.maxRetries = 3;
     this.retryDelay = 1000;
     this.taskListCache = new Map();
+    /** Sync completa en curso por usuario (cron y manual no deben pisarse). */
+    this.runningSyncs = new Map();
   }
 
   clearTaskListCache() {
@@ -259,6 +261,12 @@ class GoogleTasksService {
     );
   }
 
+  /** El recurso no existe en Google. Un 403 NO cuenta: suele ser límite de uso o permisos. */
+  isNotFoundError(error) {
+    const status = Number(error?.status || error?.response?.status || error?.code || 0);
+    return status === 404 || status === 410;
+  }
+
   /**
    * Backwards-compat: algunos flujos antiguos chequean "quota o userRateLimit"
    */
@@ -336,7 +344,7 @@ class GoogleTasksService {
         );
         return objetivo.googleTasksSync.googleTaskListId;
       } catch (err) {
-        if (err?.status !== 404 && err?.status !== 403) {
+        if (!this.isNotFoundError(err)) {
           throw err;
         }
         logger.warn(
@@ -510,10 +518,8 @@ class GoogleTasksService {
   }
 
   /**
-   * Sincroniza una tarea de Attadia hacia Google Tasks
-   */
-  /**
-   * Mueve una tarea de Google de una TaskList a otra (insert + delete).
+   * Mueve una tarea de Google a otra TaskList con tasks.move (atómico: no deja copias).
+   * Devuelve el id resultante, o null si la tarea ya no existe en la lista de origen.
    */
   async moveGoogleTaskBetweenLists(userId, sourceListId, destListId, tarea) {
     const tasksApi = this.getTasksApi(userId);
@@ -522,54 +528,32 @@ class GoogleTasksService {
       return googleTaskId;
     }
 
-    const current = await this.executeWithRetry(
-      () => tasksApi.tasks.get({
-        tasklist: sourceListId,
-        task: googleTaskId,
-        fields: 'id,title,notes,status,due,completed',
-      }),
-      `obtener tarea para mover "${tarea.titulo}"`,
-      userId,
-    );
-
-    const body = {
-      title: current.data.title,
-      notes: current.data.notes,
-      status: current.data.status,
-      due: current.data.due,
-      completed: current.data.completed,
-    };
-    Object.keys(body).forEach((k) => {
-      if (body[k] == null) delete body[k];
-    });
-
-    const inserted = await this.executeWithRetry(
-      () => tasksApi.tasks.insert({
-        tasklist: destListId,
-        requestBody: body,
-        fields: 'id,title,status,updated',
-      }),
-      `mover tarea "${tarea.titulo}" a otra lista`,
-      userId,
-    );
-
+    let newId = null;
     try {
-      await this.executeWithRetry(
-        () => tasksApi.tasks.delete({ tasklist: sourceListId, task: googleTaskId }),
-        `eliminar tarea antigua "${tarea.titulo}" de lista origen`,
+      const moved = await this.executeWithRetry(
+        () => tasksApi.tasks.move({
+          tasklist: sourceListId,
+          task: googleTaskId,
+          destinationTasklist: destListId,
+        }),
+        `mover tarea "${tarea.titulo}" a otra lista`,
         userId,
       );
-    } catch (deleteErr) {
-      logger.warn?.(
-        `No se pudo borrar tarea ${googleTaskId} de lista ${sourceListId}: ${deleteErr.message}`,
-      );
+      newId = moved?.data?.id || googleTaskId;
+    } catch (err) {
+      if (!this.isNotFoundError(err)) throw err;
+      logger.warn(`Tarea "${tarea.titulo}" ya no está en la lista de origen; se creará en la nueva`);
     }
 
-    const newId = inserted.data.id;
-    await Tareas.findByIdAndUpdate(tarea._id, {
-      'googleTasksSync.googleTaskId': newId,
-      'googleTasksSync.googleTaskListId': destListId,
-    });
+    await Tareas.updateOne(
+      { _id: tarea._id },
+      {
+        $set: {
+          'googleTasksSync.googleTaskId': newId,
+          'googleTasksSync.googleTaskListId': destListId,
+        },
+      },
+    );
     logger.sync(
       `↪️ Tarea "${tarea.titulo}" movida de lista ${sourceListId} → ${destListId}`,
     );
@@ -578,7 +562,8 @@ class GoogleTasksService {
 
   /**
    * Claim atómico para export: evita doble insert/patch bajo concurrencia.
-   * Reclama también syncing stale (>5 min).
+   * Reclama también syncing stale (>5 min). Mira syncingStartedAt y no syncStatus,
+   * porque una edición durante el export vuelve a poner syncStatus en 'pending'.
    */
   async claimTaskForGoogleSync(tareaId) {
     const staleBefore = new Date(Date.now() - 5 * 60 * 1000);
@@ -586,10 +571,8 @@ class GoogleTasksService {
       {
         _id: tareaId,
         $or: [
-          { 'googleTasksSync.syncStatus': { $ne: 'syncing' } },
           { 'googleTasksSync.syncingStartedAt': { $lte: staleBefore } },
-          { 'googleTasksSync.syncingStartedAt': null },
-          { 'googleTasksSync.syncingStartedAt': { $exists: false } },
+          { 'googleTasksSync.syncingStartedAt': null }, // también si no existe
         ],
       },
       {
@@ -602,7 +585,19 @@ class GoogleTasksService {
     ).populate('objetivo');
   }
 
+  /** Exporta una tarea a Google; si se editó mientras se enviaba, la vuelve a enviar. */
   async syncTaskToGoogle(tareaId, userId) {
+    const maxPasses = 3;
+    let result;
+    for (let pass = 0; pass < maxPasses; pass += 1) {
+      const { data, editedMeanwhile } = await this.exportTaskOnce(tareaId, userId);
+      result = data ?? result;
+      if (!editedMeanwhile) break;
+    }
+    return result;
+  }
+
+  async exportTaskOnce(tareaId, userId) {
     let tarea = await this.claimTaskForGoogleSync(tareaId);
     if (!tarea) {
       const exists = await Tareas.exists({ _id: tareaId });
@@ -610,30 +605,30 @@ class GoogleTasksService {
         throw new Error('Tarea no encontrada');
       }
       logger.dev(`⚠️ Tarea ${tareaId} ya está siendo sincronizada, saltando...`);
-      return;
+      return { data: undefined, editedMeanwhile: false };
     }
-
-    // Limpiar título básicamente antes de sincronizar
-    const tituloOriginal = tarea.titulo;
-    const tituloLimpio = this.cleanTitle(tarea.titulo);
-    
-    // Si el título cambió, actualizarlo automáticamente
-    if (tituloLimpio !== tituloOriginal) {
-      logger.dev(`🔧 Limpiando título: "${tituloOriginal}" -> "${tituloLimpio}"`);
-      tarea.titulo = tituloLimpio;
-      await tarea.save();
-    }
-
-    await this.setUserCredentials(userId);
-    const tasksApi = this.getTasksApi(userId);
-    
-    // Asegurar acceso a la TaskList del objetivo (crea o reubica si es necesario)
-    if (!tarea.objetivo) {
-      throw new Error('La tarea debe estar asociada a un objetivo');
-    }
-    const taskListId = await this.ensureTaskListAccessible(tarea.objetivo, userId);
 
     try {
+      // Limpiar título básicamente antes de sincronizar
+      const tituloOriginal = tarea.titulo;
+      const tituloLimpio = this.cleanTitle(tarea.titulo);
+    
+      // Si el título cambió, actualizarlo automáticamente
+      if (tituloLimpio !== tituloOriginal) {
+        logger.dev(`🔧 Limpiando título: "${tituloOriginal}" -> "${tituloLimpio}"`);
+        tarea.titulo = tituloLimpio;
+        await tarea.save();
+      }
+
+      await this.setUserCredentials(userId);
+      const tasksApi = this.getTasksApi(userId);
+    
+      // Asegurar acceso a la TaskList del objetivo (crea o reubica si es necesario)
+      if (!tarea.objetivo) {
+        throw new Error('La tarea debe estar asociada a un objetivo');
+      }
+      const taskListId = await this.ensureTaskListAccessible(tarea.objetivo, userId);
+
       const ensuredTaskListId = taskListId;
       const previousListId = tarea.googleTasksSync?.googleTaskListId;
 
@@ -653,6 +648,9 @@ class GoogleTasksService {
           throw new Error('Tarea no encontrada tras mover entre listas');
         }
       }
+
+      // Versión que se está enviando; si cambia antes de terminar, queda pendiente
+      const exportedVersion = tarea.googleTasksSync?.localVersion ?? null;
 
       tarea.googleTasksSync = {
         ...(tarea.googleTasksSync || {}),
@@ -746,8 +744,7 @@ class GoogleTasksService {
         } catch (error) {
           // Si la tarea no existe o el ID es inválido/inaccesible, crear una nueva
           const isMissingOrInvalid =
-            error?.status === 404 ||
-            error?.status === 403 ||
+            this.isNotFoundError(error) ||
             (error?.status === 400 && (
               String(error?.message || '').includes('Missing task ID') ||
               String(error?.errors?.[0]?.message || '').includes('Missing task ID') ||
@@ -799,16 +796,38 @@ class GoogleTasksService {
 
       // Actualizar estado de sincronización (limpiar needsSync o el pending sticky bloquea imports)
       const syncedAt = new Date();
-      const syncedLocalVersion = tarea.googleTasksSync?.localVersion || 1;
-      await Tareas.findByIdAndUpdate(tareaId, {
-        'googleTasksSync.lastSyncDate': syncedAt,
-        'googleTasksSync.updated': syncedAt,
-        'googleTasksSync.syncStatus': 'synced',
-        'googleTasksSync.needsSync': false,
-        'googleTasksSync.syncErrors': [],
-        'googleTasksSync.syncingStartedAt': null,
-        'googleTasksSync.lastSyncedLocalVersion': syncedLocalVersion,
-      });
+      const finished = await Tareas.updateOne(
+        { _id: tareaId, 'googleTasksSync.localVersion': exportedVersion },
+        {
+          $set: {
+            'googleTasksSync.googleTaskListId': ensuredTaskListId,
+            'googleTasksSync.lastSyncDate': syncedAt,
+            'googleTasksSync.updated': syncedAt,
+            'googleTasksSync.syncStatus': 'synced',
+            'googleTasksSync.needsSync': false,
+            'googleTasksSync.syncErrors': [],
+            'googleTasksSync.syncingStartedAt': null,
+            'googleTasksSync.localVersion': exportedVersion ?? 1,
+            'googleTasksSync.lastSyncedLocalVersion': exportedVersion ?? 1,
+          },
+        },
+      );
+      let editedMeanwhile = false;
+      if (finished.matchedCount === 0) {
+        // Editada durante el envío: liberar el claim sin tocar la marca de pendiente
+        const released = await Tareas.updateOne(
+          { _id: tareaId },
+          {
+            $set: {
+              'googleTasksSync.googleTaskListId': ensuredTaskListId,
+              'googleTasksSync.updated': syncedAt,
+              'googleTasksSync.syncingStartedAt': null,
+              'googleTasksSync.lastSyncedLocalVersion': exportedVersion ?? 0,
+            },
+          },
+        );
+        editedMeanwhile = released.matchedCount > 0;
+      }
 
       // Devolver datos consistentes aun cuando no hubo PATCH/INSERT
       const resultData = googleTask?.data || {
@@ -816,15 +835,18 @@ class GoogleTasksService {
         title: tarea.titulo,
         status: tarea.completada ? 'completed' : 'needsAction'
       };
-      return resultData;
+      return { data: resultData, editedMeanwhile };
     } catch (error) {
       console.error('Error al sincronizar tarea a Google:', error);
       
       // Registrar error
-      await Tareas.findByIdAndUpdate(tareaId, {
-        'googleTasksSync.syncStatus': 'error',
-        'googleTasksSync.syncErrors': [error.message],
-        'googleTasksSync.syncingStartedAt': null // Limpiar timestamp
+      await Tareas.updateOne({ _id: tareaId }, {
+        $set: {
+          'googleTasksSync.syncStatus': 'error',
+          'googleTasksSync.needsSync': true, // sigue pendiente: no pisar con el import
+          'googleTasksSync.syncErrors': [error.message],
+          'googleTasksSync.syncingStartedAt': null, // Limpiar timestamp
+        },
       });
       
       throw error;
@@ -893,9 +915,44 @@ class GoogleTasksService {
 
   async propagateGoogleTaskListIdToTareas(objetivoId, googleTaskListId, userId) {
     await Tareas.updateMany(
-      { objetivo: objetivoId, usuario: userId },
+      {
+        objetivo: objetivoId,
+        usuario: userId,
+        // Las que ya están en Google conservan su lista real: el export las mueve
+        $or: [
+          { 'googleTasksSync.googleTaskId': null },
+          { 'googleTasksSync.googleTaskListId': null },
+        ],
+      },
       { $set: { 'googleTasksSync.googleTaskListId': googleTaskListId } },
     );
+  }
+
+  /**
+   * La TaskList se borró en Google: conservar las tareas locales. Las abiertas se
+   * vuelven a exportar a la lista nueva; las hechas o canceladas quedan como historial.
+   */
+  async detachTareasFromDeletedList(objetivoId, deletedListId, newListId, userId) {
+    const base = {
+      objetivo: objetivoId,
+      usuario: userId,
+      'googleTasksSync.googleTaskListId': deletedListId,
+      'googleTasksSync.googleTaskId': { $type: 'string' },
+    };
+    const moved = {
+      'googleTasksSync.googleTaskId': null,
+      'googleTasksSync.googleTaskListId': newListId,
+    };
+    await Tareas.updateMany(
+      { ...base, estado: { $nin: ['COMPLETADA', 'CANCELADA'] }, completada: { $ne: true } },
+      {
+        $set: { ...moved, 'googleTasksSync.needsSync': true, 'googleTasksSync.syncStatus': 'pending' },
+        $inc: { 'googleTasksSync.localVersion': 1 },
+      },
+    );
+    await Tareas.updateMany(base, {
+      $set: { ...moved, 'googleTasksSync.needsSync': false, 'googleTasksSync.syncStatus': 'synced' },
+    });
   }
 
   /**
@@ -921,6 +978,18 @@ class GoogleTasksService {
           needsSync: true,
         };
         await objetivo.save();
+        // Sus tareas siguen en la lista compartida: el export las mueve a la propia
+        await Tareas.updateMany(
+          {
+            objetivo: objetivo._id,
+            'googleTasksSync.enabled': true,
+            'googleTasksSync.googleTaskId': { $type: 'string' },
+          },
+          {
+            $set: { 'googleTasksSync.needsSync': true, 'googleTasksSync.syncStatus': 'pending' },
+            $inc: { 'googleTasksSync.localVersion': 1 },
+          },
+        );
         cleared += 1;
         logger.warn(
           `⚠️ Objetivo "${objetivo.nombre}" desvinculado: googleTaskListId duplicado`,
@@ -997,6 +1066,8 @@ class GoogleTasksService {
     const user = await this.setUserCredentials(userId);
     const tasksApi = this.getTasksApi(userId);
     const { Objetivos } = await import('../models/index.js');
+    // Lo que cambie en Google desde acá entra en la próxima sync
+    const importStartedAt = new Date();
 
     try {
       const googleTaskLists = await this.listAllGoogleTaskLists(userId);
@@ -1034,6 +1105,10 @@ class GoogleTasksService {
       
       const autoCreateObjetivos = process.env.GTASKS_AUTO_CREATE_OBJETIVOS === 'true';
 
+      /** Ids presentes por lista, para detectar borradas y movidas al final. */
+      const presentByList = new Map();
+      const linkedLists = [];
+
       // Por cada TaskList, buscar o crear el objetivo correspondiente
       for (const taskList of googleTaskLists) {
         try {
@@ -1052,6 +1127,8 @@ class GoogleTasksService {
             );
             continue;
           }
+
+          linkedLists.push({ taskList, objetivo });
 
           if (objetivo) {
             // Actualizar objetivo existente si el nombre cambió
@@ -1102,6 +1179,7 @@ class GoogleTasksService {
 
               if (tarea) {
                 const localPending = this.hasLocalPendingGoogleSync(tarea);
+                if (!localPending) this.relocateToGoogleList(tarea, taskList.id, objetivo._id);
                 const statusMismatch = this.statusDiffersFromGoogle(tarea, googleTask);
                 const dueMismatch = this.googleDueDiffersFromLocal(tarea, googleTask);
                 // Recurrentes Google: tras completar, la API deja needsAction + due nuevo.
@@ -1133,8 +1211,11 @@ class GoogleTasksService {
                   this.applyGoogleStatusAndDue(tarea, googleTask);
                 }
                 if (shouldImportContent || statusMismatch || dueMismatch || tarea.isModified()) {
-                  this.markSaveFromGoogleImport(tarea);
-                  await tarea.save();
+                  if (!(await this.saveGoogleImport(tarea))) {
+                    syncResults.skippedTasks++;
+                    syncResults.skipped++;
+                    continue;
+                  }
                   syncResults.updated++;
                   if (shouldImportContent || statusMismatch || dueMismatch) {
                     logger.sync(`📝 Actualizada tarea desde Google: "${googleTask.title}"`);
@@ -1150,6 +1231,12 @@ class GoogleTasksService {
                 }
               } else {
                 const tituloLimpio = this.cleanTitle(googleTask.title);
+
+                if (await this.isBeingExportedNow(userId, googleTask.id, tituloLimpio)) {
+                  syncResults.skippedTasks++;
+                  syncResults.skipped++;
+                  continue;
+                }
 
                 const nuevaTarea = new Tareas({
                   titulo: tituloLimpio,
@@ -1205,55 +1292,11 @@ class GoogleTasksService {
             );
           }
 
-          // Soft-unlink: detectar tareas eliminadas en Google (en cada sync, no solo full import)
+          // Ids presentes (incluye subtareas): se usa al final para detectar borradas
           try {
-            const allGoogleTasks = await this.listAllTasksInList(taskList.id, userId, {
-              showCompleted: true,
-              showHidden: true,
-              showDeleted: true,
-              maxResults: 100,
-              fields: 'items(id,parent,deleted),nextPageToken',
-              skipCache: true,
-            });
-            const googleMainIds = new Set(
-              (allGoogleTasks || [])
-                .filter((task) => !task.parent && !task.deleted)
-                .map((t) => t.id),
-            );
-            const tareasLocales = await Tareas.find({
-              usuario: userId,
-              objetivo: objetivo._id,
-              'googleTasksSync.googleTaskListId': taskList.id,
-              'googleTasksSync.googleTaskId': { $exists: true, $ne: null },
-            });
-            const toUnlink = tareasLocales.filter(
-              (t) => this.shouldSoftUnlinkMissingFromGoogle(t, googleMainIds),
-            );
-            if (toUnlink.length > 0) {
-              logger.sync(`🧹 Desvinculando ${toUnlink.length} tareas locales que no existen más en Google (soft-unlink)`);
-              for (const t of toUnlink) {
-                try {
-                  if (!t.googleTasksSync) t.googleTasksSync = {};
-                  t.googleTasksSync.googleTaskId = null;
-                  t.googleTasksSync.enabled = false;
-                  t.googleTasksSync.needsSync = false;
-                  t.googleTasksSync.syncStatus = 'unlinked';
-                  t.googleTasksSync.syncingStartedAt = null;
-                  t.googleTasksSync.updated = new Date();
-                  // Eliminada en Google → archivar localmente (sale de RETRASADAS/activas)
-                  t.estado = 'CANCELADA';
-                  t.completada = false;
-                  this.markSaveFromGoogleImport(t);
-                  await t.save();
-                } catch (unlinkErr) {
-                  logger.warn?.(`No se pudo desvincular tarea ${t._id}: ${unlinkErr.message}`);
-                }
-              }
-              syncResults.unlinkedLocalNotInGoogle = (syncResults.unlinkedLocalNotInGoogle || 0) + toUnlink.length;
-              syncResults.deletedLocalNotInGoogle = syncResults.unlinkedLocalNotInGoogle;
-            }
-          } catch (cleanupErr) {
-            logger.warn?.(`No se pudo limpiar tareas locales inexistentes en Google para "${taskList.title}": ${cleanupErr.message}`);
+            presentByList.set(taskList.id, await this.listPresentGoogleIds(taskList.id, userId));
+          } catch (presentErr) {
+            logger.warn?.(`No se pudieron listar ids de "${taskList.title}": ${presentErr.message}`);
           }
 
           if (isFullImport) {
@@ -1327,10 +1370,23 @@ class GoogleTasksService {
         }
       }
 
-      // Actualizar última sincronización del usuario
-      await Users.findByIdAndUpdate(userId, {
-        'googleTasksConfig.lastSync': new Date()
-      });
+      await this.archiveTasksDeletedInGoogle(
+        userId,
+        googleTaskLists,
+        linkedLists,
+        presentByList,
+        syncResults,
+        importStartedAt,
+      );
+
+      // Si algo falló no avanzar: la próxima sync vuelve a pedir la misma ventana
+      if (syncResults.errors.length === 0) {
+        await Users.findByIdAndUpdate(userId, {
+          'googleTasksConfig.lastSync': importStartedAt,
+        });
+      } else {
+        logger.warn(`lastSync no avanza: ${syncResults.errors.length} errores al importar`);
+      }
 
       logger.sync(`📊 Resumen de importación: ${syncResults.created} creadas, ${syncResults.updated} actualizadas`);
       return syncResults;
@@ -1341,16 +1397,110 @@ class GoogleTasksService {
     }
   }
 
+  /** Ids de tareas no borradas de una lista, subtareas incluidas. */
+  async listPresentGoogleIds(taskListId, userId) {
+    const items = await this.listAllTasksInList(taskListId, userId, {
+      showCompleted: true,
+      showHidden: true,
+      showDeleted: true,
+      maxResults: 100,
+      fields: 'items(id,parent,deleted),nextPageToken',
+      skipCache: true,
+    });
+    return new Set((items || []).filter((t) => !t.deleted).map((t) => t.id));
+  }
+
+  /** La tarea está en otra lista de Google: seguirla en vez de darla por borrada. */
+  relocateToGoogleList(tarea, taskListId, objetivoId = null) {
+    if (tarea.googleTasksSync?.googleTaskListId === taskListId
+      && (!objetivoId || String(tarea.objetivo) === String(objetivoId))) return false;
+    tarea.googleTasksSync.googleTaskListId = taskListId;
+    tarea.markModified('googleTasksSync');
+    if (objetivoId) tarea.objetivo = objetivoId;
+    return true;
+  }
+
+  /**
+   * Archiva las tareas que ya no están en NINGUNA lista de Google. Antes de archivar
+   * comprueba todas las listas: moverla o volverla subtarea no es borrarla.
+   */
+  async archiveTasksDeletedInGoogle(userId, googleTaskLists, linkedLists, presentByList, syncResults, importStartedAt) {
+    // Exportada durante este import: puede no figurar en ids que ya se habían listado
+    const exportedMeanwhile = (t) => ['updated', 'lastSyncDate'].some(
+      (k) => t.googleTasksSync?.[k] && new Date(t.googleTasksSync[k]) >= importStartedAt,
+    );
+    const missing = [];
+    for (const { taskList, objetivo } of linkedLists) {
+      const present = presentByList.get(taskList.id);
+      if (!present) continue;
+      const locales = await Tareas.find({
+        usuario: userId,
+        objetivo: objetivo._id,
+        'googleTasksSync.googleTaskListId': taskList.id,
+        'googleTasksSync.googleTaskId': { $exists: true, $ne: null },
+      });
+      missing.push(...locales.filter(
+        (t) => this.shouldSoftUnlinkMissingFromGoogle(t, present) && !exportedMeanwhile(t),
+      ));
+    }
+    if (missing.length === 0) return;
+
+    for (const list of googleTaskLists) {
+      if (presentByList.has(list.id)) continue;
+      try {
+        presentByList.set(list.id, await this.listPresentGoogleIds(list.id, userId));
+      } catch (err) {
+        logger.warn(`No se archiva nada: no se pudo revisar la lista "${list.title}": ${err.message}`);
+        return;
+      }
+    }
+
+    const objetivoByList = new Map(linkedLists.map((l) => [l.taskList.id, l.objetivo._id]));
+    for (const t of missing) {
+      try {
+        const gid = t.googleTasksSync.googleTaskId;
+        const foundIn = [...presentByList].find(([, ids]) => ids.has(gid))?.[0];
+        if (foundIn) {
+          this.relocateToGoogleList(t, foundIn, objetivoByList.get(foundIn) || null);
+          await this.saveGoogleImport(t);
+          continue;
+        }
+
+        const done = Boolean(t.completada) || t.estado === 'COMPLETADA';
+        t.googleTasksSync.googleTaskId = null;
+        t.googleTasksSync.enabled = false;
+        t.googleTasksSync.needsSync = false;
+        t.googleTasksSync.syncingStartedAt = null;
+        t.googleTasksSync.deletedInGoogle = true;
+        t.googleTasksSync.updated = new Date();
+        if (done) {
+          // Lo ya hecho sigue en el historial aunque se borre en Google
+          t.googleTasksSync.syncStatus = 'synced';
+        } else {
+          t.googleTasksSync.syncStatus = 'unlinked';
+          t.estado = 'CANCELADA';
+          t.completada = false;
+        }
+        if (await this.saveGoogleImport(t)) {
+          syncResults.unlinkedLocalNotInGoogle += 1;
+          syncResults.deletedLocalNotInGoogle += 1;
+        }
+      } catch (err) {
+        logger.warn(`No se pudo desvincular tarea ${t._id}: ${err.message}`);
+      }
+    }
+  }
+
   /**
    * Sincronización bidireccional completa
    */
-  async fullSync(userId) {
+  async fullSync(userId, options = {}) {
     const user = await Users.findById(userId);
     if (!user || !user.googleTasksConfig.enabled) {
       throw new Error('Google Tasks no está habilitado para este usuario');
     }
 
-    return this.fullSyncWithUser(user);
+    return this.fullSyncWithUser(user, options);
   }
 
   /**
@@ -1382,7 +1532,8 @@ class GoogleTasksService {
       for (const objetivo of objetivos) {
         try {
           const storedId = objetivo.googleTasksSync?.googleTaskListId;
-          if (storedId && !index.byId.has(storedId)) {
+          const listDeleted = Boolean(storedId && !index.byId.has(storedId));
+          if (listDeleted) {
             logger.warn(
               `TaskList ${storedId} no existe en Google para "${objetivo.nombre}", re-vinculando...`,
             );
@@ -1414,6 +1565,9 @@ class GoogleTasksService {
             }
             this.applyGoogleTaskListSyncToObjetivo(objetivo, googleList);
             await objetivo.save();
+            if (listDeleted) {
+              await this.detachTareasFromDeletedList(objetivo._id, storedId, googleList.id, userId);
+            }
             await this.propagateGoogleTaskListIdToTareas(objetivo._id, googleList.id, userId);
             usedGoogleListIds.add(googleList.id);
             results.created += 1;
@@ -1423,6 +1577,9 @@ class GoogleTasksService {
 
           this.applyGoogleTaskListSyncToObjetivo(objetivo, googleList);
           await objetivo.save();
+          if (listDeleted) {
+            await this.detachTareasFromDeletedList(objetivo._id, storedId, googleList.id, userId);
+          }
           await this.propagateGoogleTaskListIdToTareas(objetivo._id, googleList.id, userId);
           usedGoogleListIds.add(googleList.id);
 
@@ -1476,6 +1633,9 @@ class GoogleTasksService {
         { 
           usuario: userId,
           objetivo: { $exists: true, $ne: null },
+          // No revivir en Google lo cancelado ni lo que se borró allá
+          estado: { $ne: 'CANCELADA' },
+          'googleTasksSync.deletedInGoogle': { $ne: true },
           $or: [
             { 'googleTasksSync': { $exists: false } },
             { 'googleTasksSync.enabled': false }
@@ -1507,6 +1667,15 @@ class GoogleTasksService {
       throw new Error('Google Tasks no está habilitado para este usuario');
     }
 
+    // Una sola sync por usuario a la vez: dos en paralelo duplican o se pisan
+    const key = String(user._id || user.id);
+    if (this.runningSyncs.has(key)) return this.runningSyncs.get(key);
+    const run = this.runFullSync(user, options).finally(() => this.runningSyncs.delete(key));
+    this.runningSyncs.set(key, run);
+    return run;
+  }
+
+  async runFullSync(user, options = {}) {
     const userId = user._id || user.id;
     const fullImport = this.shouldFullImportFromGoogle(user, options);
     const runId = randomUUID();
@@ -1679,13 +1848,12 @@ class GoogleTasksService {
       results.metrics.timings.exportToGoogleMs = Date.now() - stepT0;
       }
 
-      // No avanzar lastSync si el export cortó por cuota (dejaría pendientes fuera de updatedMin)
-      if (!results.quotaHit) {
+      // Con import, lastSync ya lo fijó syncTasksFromGoogle (solo si no hubo errores).
+      // Un export cortado por cuota no lo afecta: las pendientes se buscan por su marca.
+      if (!importFromGoogle && !results.quotaHit) {
         await Users.findByIdAndUpdate(userId, {
           'googleTasksConfig.lastSync': new Date()
         });
-      } else {
-        logger.warn('⛔️ lastSync no actualizado: export incompleto por cuota de Google');
       }
 
       results.meta.finishedAt = new Date();
@@ -1794,6 +1962,49 @@ class GoogleTasksService {
   /** Evita que pre('save') marque needsSync al persistir cambios importados desde Google. */
   markSaveFromGoogleImport(tarea) {
     tarea.$locals = { ...(tarea.$locals || {}), skipGoogleSyncMark: true };
+    // googleTasksSync es Mixed: sin esto los cambios en sitio no se guardan
+    if (typeof tarea.markModified === 'function') tarea.markModified('googleTasksSync');
+  }
+
+  /**
+   * Guarda un import solo si nadie editó la tarea desde que se leyó.
+   * Devuelve false si se editó: gana el cambio local y se exporta después.
+   */
+  async saveGoogleImport(tarea) {
+    this.markSaveFromGoogleImport(tarea);
+    if (tarea.isNew) {
+      await tarea.save();
+      return true;
+    }
+    tarea.$where = { 'googleTasksSync.localVersion': tarea.googleTasksSync?.localVersion ?? null };
+    try {
+      await tarea.save();
+      return true;
+    } catch (err) {
+      if (err?.name !== 'DocumentNotFoundError') throw err;
+      logger.sync(`⏭️ "${tarea.titulo}" cambió localmente durante la sync; se conserva lo local`);
+      return false;
+    } finally {
+      tarea.$where = undefined;
+    }
+  }
+
+  /**
+   * Un export acaba de crear esta tarea en Google y todavía no guardó el id
+   * (o lo guardó después de leer el lote): importarla crearía un duplicado.
+   */
+  async isBeingExportedNow(userId, googleTaskId, titulo) {
+    return Boolean(await Tareas.exists({
+      usuario: userId,
+      $or: [
+        { 'googleTasksSync.googleTaskId': googleTaskId },
+        {
+          titulo,
+          'googleTasksSync.googleTaskId': null,
+          'googleTasksSync.syncingStartedAt': { $gt: new Date(Date.now() - 5 * 60 * 1000) },
+        },
+      ],
+    }));
   }
 
   hasLocalPendingGoogleSync(tarea) {
@@ -2001,8 +2212,7 @@ class GoogleTasksService {
       }
       if (String(tarea.serieId || '') !== String(serie._id)) {
         tarea.serieId = serie._id;
-        this.markSaveFromGoogleImport(tarea);
-        await tarea.save();
+        await this.saveGoogleImport(tarea);
       }
 
       // No empujar a Google aquí: la API ya marcó completed+hidden; solo agenda local.
@@ -2058,8 +2268,7 @@ class GoogleTasksService {
       }
       if (String(tarea.serieId || '') !== String(serie._id)) {
         tarea.serieId = serie._id;
-        this.markSaveFromGoogleImport(tarea);
-        await tarea.save();
+        await this.saveGoogleImport(tarea);
       }
       if (dirty) {
         await serie.save();
@@ -2094,6 +2303,8 @@ class GoogleTasksService {
     for (const tarea of stale) {
       const googleTaskId = tarea.googleTasksSync?.googleTaskId;
       if (!googleTaskId) continue;
+      // Completada en Foco y sin exportar todavía: Google está atrasado, no reabrir
+      if (this.hasLocalPendingGoogleSync(tarea)) continue;
       // Ya procesada en el lote incremental
       if (existingByGoogleId?.has(googleTaskId)) continue;
 
@@ -2127,8 +2338,7 @@ class GoogleTasksService {
 
         this.applyNotesFromGoogle(tarea, googleTask);
         this.applyGoogleStatusAndDue(tarea, googleTask);
-        this.markSaveFromGoogleImport(tarea);
-        await tarea.save();
+        if (!(await this.saveGoogleImport(tarea))) continue;
         existingByGoogleId?.set(googleTaskId, tarea);
         await this.reactivateSerieAfterGoogleRollForward(tarea, userId);
         updated += 1;
@@ -2233,6 +2443,8 @@ class GoogleTasksService {
     for (const tarea of pending) {
       const googleTaskId = tarea.googleTasksSync?.googleTaskId;
       if (!googleTaskId || existingByGoogleId?.has(googleTaskId)) continue;
+      // Reabierta en Foco y sin exportar todavía: no volver a cerrarla
+      if (this.hasLocalPendingGoogleSync(tarea)) continue;
 
       try {
         const res = await this.executeWithRetry(
@@ -2248,8 +2460,7 @@ class GoogleTasksService {
 
         await this.pullAnchorBackFromDuplicateNext(tarea, userId);
         this.applyGoogleStatusFromGoogle(tarea, googleTask, { preservePendingExport: false });
-        this.markSaveFromGoogleImport(tarea);
-        await tarea.save();
+        if (!(await this.saveGoogleImport(tarea))) continue;
         existingByGoogleId?.set(googleTaskId, tarea);
         await this.rollForwardCompletedGoogleRecurring(tarea, userId);
         updated += 1;
@@ -2276,9 +2487,7 @@ class GoogleTasksService {
     for (const t of stale) {
       t.estado = 'CANCELADA';
       t.completada = false;
-      this.markSaveFromGoogleImport(t);
-      await t.save();
-      repaired += 1;
+      if (await this.saveGoogleImport(t)) repaired += 1;
     }
     return repaired;
   }

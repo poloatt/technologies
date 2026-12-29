@@ -42,6 +42,7 @@ const ObjetivosFindOne = jest.fn();
 const TareasFind = jest.fn();
 const TareasFindById = jest.fn();
 const TareasUpdateMany = jest.fn();
+const TareasFindOneAndUpdate = jest.fn();
 
 jest.unstable_mockModule('../../models/index.js', () => ({
   Users: {
@@ -54,11 +55,18 @@ jest.unstable_mockModule('../../models/index.js', () => ({
     findById: TareasFindById,
     findByIdAndUpdate: jest.fn().mockResolvedValue({}),
     findByIdAndDelete: jest.fn(),
-    updateMany: TareasUpdateMany
+    updateMany: TareasUpdateMany,
+    updateOne: jest.fn().mockResolvedValue({ matchedCount: 1 }),
+    findOneAndUpdate: TareasFindOneAndUpdate,
+    exists: jest.fn().mockResolvedValue(null)
   },
   Objetivos: {
     find: ObjetivosFind,
     findOne: ObjetivosFindOne
+  },
+  TareaSeries: {
+    find: jest.fn().mockResolvedValue([]),
+    findOne: jest.fn()
   }
 }));
 
@@ -162,7 +170,7 @@ describe('Google Tasks sync — Objetivo ↔ Lista', () => {
   });
 
   test('syncTaskToGoogle exige tarea.objetivo', async () => {
-    TareasFindById.mockReturnValue({
+    TareasFindOneAndUpdate.mockReturnValue({
       populate: jest.fn().mockResolvedValue({
         _id: 't1',
         titulo: 'Tarea',
@@ -205,7 +213,9 @@ describe('Google Tasks sync — Objetivo ↔ Lista', () => {
 
     TareasFind.mockReturnValue({
       populate: jest.fn().mockReturnValue({
-        limit: jest.fn().mockResolvedValue([])
+        sort: jest.fn().mockReturnValue({
+          limit: jest.fn().mockResolvedValue([])
+        })
       })
     });
 

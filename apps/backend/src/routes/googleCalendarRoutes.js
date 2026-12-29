@@ -4,7 +4,7 @@ import { checkAuth } from '../middleware/auth.js';
 
 const router = express.Router();
 
-router.get('/callback', googleCalendarController.handleCallback);
+// El callback OAuth de Calendar es /api/google-tasks/callback, que valida el state firmado.
 
 router.use(checkAuth);
 

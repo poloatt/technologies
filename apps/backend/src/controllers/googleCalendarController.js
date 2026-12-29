@@ -5,26 +5,8 @@ import googleCalendarService from '../services/googleCalendarService.js';
 import { signOAuthState } from '../utils/oauthState.js';
 
 const GOOGLE_OAUTH_REDIRECT_URI = `${config.backendUrl}/api/google-tasks/callback`;
-export const CALENDAR_OAUTH_STATE_PREFIX = 'cal:';
 const CALENDAR_SCOPE = 'https://www.googleapis.com/auth/calendar.readonly';
 const TASKS_SCOPE = 'https://www.googleapis.com/auth/tasks';
-
-const postMessageOrigin = () => {
-  try {
-    return new URL(config.frontendUrl).origin;
-  } catch {
-    return '*';
-  }
-};
-
-function callbackHtml(scriptBody, bodyText) {
-  const origin = postMessageOrigin();
-  return `<!DOCTYPE html><html><body><script>
-    try { window.opener && window.opener.postMessage(${scriptBody}, ${JSON.stringify(origin)}); } catch (e) {}
-    window.close();
-  </script>
-  <p>${bodyText}</p></body></html>`;
-}
 
 let google = null;
 let oauth2Client = null;
@@ -127,53 +109,6 @@ export async function completeCalendarOAuth(userId, code) {
     bodyText: '¡Google Calendar conectado! Puedes cerrar esta ventana.',
   };
 }
-
-export const handleCallback = async (req, res) => {
-  try {
-    const { code, state, error: authError } = req.query;
-
-    if (authError) {
-      return res.send(callbackHtml(
-        "{ type: 'google_calendar_auth', status: 'error', message: 'Autorización denegada' }",
-        'Autorización denegada. Puedes cerrar esta ventana.',
-      ));
-    }
-
-    if (!code) {
-      return res.send(callbackHtml(
-        "{ type: 'google_calendar_auth', status: 'error', message: 'Código no proporcionado' }",
-        'Error: No se recibió código de autorización.',
-      ));
-    }
-
-    const stateStr = String(state || '');
-    const userId = stateStr.startsWith(CALENDAR_OAUTH_STATE_PREFIX)
-      ? stateStr.slice(CALENDAR_OAUTH_STATE_PREFIX.length)
-      : stateStr;
-    if (!userId || userId === 'undefined') {
-      return res.send(callbackHtml(
-        "{ type: 'google_calendar_auth', status: 'error', message: 'Usuario no identificado' }",
-        'Error: Usuario no identificado.',
-      ));
-    }
-
-    if (!isGoogleCalendarEnabled()) {
-      return res.send(callbackHtml(
-        "{ type: 'google_calendar_auth', status: 'error', message: 'Google Calendar no disponible' }",
-        'Google Calendar no está disponible.',
-      ));
-    }
-
-    const { scriptBody, bodyText } = await completeCalendarOAuth(userId, code);
-    return res.send(callbackHtml(scriptBody, bodyText));
-  } catch (error) {
-    console.error('Error en callback Calendar:', error);
-    return res.send(callbackHtml(
-      "{ type: 'google_calendar_auth', status: 'error', message: 'Error al procesar autorización' }",
-      'Ocurrió un error al procesar la autorización.',
-    ));
-  }
-};
 
 export const getStatus = async (req, res) => {
   try {

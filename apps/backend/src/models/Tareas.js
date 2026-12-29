@@ -191,9 +191,12 @@ tareaSchema.pre('save', function(next) {
     && this.googleTasksSync?.enabled
     && !this.$locals?.skipGoogleSyncMark
   ) {
-    this.googleTasksSync.needsSync = true;
-    this.googleTasksSync.localVersion = (this.googleTasksSync.localVersion || 0) + 1;
-    this.googleTasksSync.syncStatus = 'pending';
+    // googleTasksSync es Mixed: asignar en sitio no se persiste, hay que usar set()
+    const nextVersion = (this.googleTasksSync.localVersion || 0) + 1;
+    this.set('googleTasksSync.needsSync', true);
+    this.set('googleTasksSync.localVersion', nextVersion);
+    this.set('googleTasksSync.syncStatus', 'pending');
+    this.$locals.markedGooglePending = true;
   }
   
   next();
@@ -363,7 +366,7 @@ tareaSchema.pre('save', function(next) {
   // Solo validar si ambas fechas existen y no estamos en modo de sincronización
   if (this.fechaVencimiento && this.fechaInicio && 
       this.fechaInicio > this.fechaVencimiento && 
-      !this.isModified('googleTasksSync')) {
+      (!this.isModified('googleTasksSync') || this.$locals?.markedGooglePending)) {
     next(new Error('La fecha de vencimiento debe ser posterior a la fecha de inicio'));
   }
 
@@ -436,164 +439,57 @@ tareaSchema.pre('findOneAndUpdate', async function() {
     }
   }
 
-  const patch = update.$set || update;
-  const applyField = (key, value) => {
-    if (update.$set) {
-      update.$set[key] = value;
-    } else {
-      update[key] = value;
-    }
-  };
+  // Mongoose mezcla claves sueltas y $set (timestamps agrega $set.updatedAt):
+  // hay que mirar ambas para detectar qué cambió.
+  const patch = {};
+  Object.entries(update).forEach(([key, value]) => {
+    if (!key.startsWith('$')) patch[key] = value;
+  });
+  Object.assign(patch, update.$set || {});
 
-  const plainGoogleSync = (value) => {
-    if (!value || typeof value !== 'object') return {};
-    const raw = typeof value.toObject === 'function' ? value.toObject() : value;
-    const out = {};
-    Object.keys(raw).forEach((key) => {
+  // Cambios pedidos sobre googleTasksSync, sea como objeto completo o con paths.
+  const incomingSync = {};
+  const whole = patch.googleTasksSync;
+  if (whole && typeof whole === 'object' && !Array.isArray(whole)) {
+    const plain = typeof whole.toObject === 'function' ? whole.toObject() : whole;
+    Object.keys(plain).forEach((key) => {
       if (key.startsWith('$') || key === '_id' || key === '__v' || key === 'id') return;
-      // No anidar objetos no-planos (arrays sí: syncErrors)
-      out[key] = raw[key];
+      incomingSync[key] = plain[key];
     });
-    return out;
-  };
-
-  const stripGoogleTasksSyncKeys = (obj) => {
-    if (!obj || typeof obj !== 'object') return;
-    Object.keys(obj).forEach((key) => {
-      if (key === 'googleTasksSync' || key.startsWith('googleTasksSync.')) {
-        delete obj[key];
-      }
-    });
-  };
-
-  /**
-   * Solo objeto completo en $set — nunca dotted paths.
-   * Evita ConflictingUpdateOperators (objeto + googleTasksSync.*).
-   */
-  const applyGoogleSyncObject = (fields) => {
-    const prevDoc = plainGoogleSync(docToUpdate.googleTasksSync);
-    const next = { ...prevDoc, ...plainGoogleSync(fields) };
-    stripGoogleTasksSyncKeys(update);
-    if (update.$set) stripGoogleTasksSyncKeys(update.$set);
-    applyField('googleTasksSync', next);
-  };
-
-  const applyGooglePendingFields = (extra = {}) => {
-    const prevDoc = plainGoogleSync(docToUpdate.googleTasksSync);
-    const prevVersion = prevDoc.localVersion || 0;
-    const pending = {
-      needsSync: true,
-      syncStatus: 'pending',
-      localVersion: prevVersion + 1,
-      ...extra,
-    };
-
-    const incoming = patch.googleTasksSync
-      && typeof patch.googleTasksSync === 'object'
-      && !Array.isArray(patch.googleTasksSync)
-      ? plainGoogleSync(patch.googleTasksSync)
-      : {};
-
-    applyGoogleSyncObject({ ...incoming, ...pending });
-  };
-
-  /**
-   * Colapsa bare keys + $set en un único $set limpio, con googleTasksSync
-   * como un solo objeto (sin paths dotted).
-   */
-  const normalizeGoogleTasksSyncUpdate = () => {
-    const raw = this.getUpdate() || {};
-    const $set = {};
-    const rest = {};
-
-    Object.entries(raw).forEach(([key, value]) => {
-      if (key === '$set' && value && typeof value === 'object' && !Array.isArray(value)) {
-        Object.assign($set, value);
-      } else if (key.startsWith('$')) {
-        rest[key] = value;
-      } else {
-        $set[key] = value;
-      }
-    });
-
-    let whole = null;
-    const dotted = {};
-    Object.keys($set).forEach((key) => {
-      if (key === 'googleTasksSync'
-        && $set[key]
-        && typeof $set[key] === 'object'
-        && !Array.isArray($set[key])) {
-        whole = { ...(whole || {}), ...plainGoogleSync($set[key]) };
-        delete $set[key];
-      } else if (key.startsWith('googleTasksSync.')) {
-        dotted[key.slice('googleTasksSync.'.length)] = $set[key];
-        delete $set[key];
-      }
-    });
-
-    if (rest.$unset && typeof rest.$unset === 'object') {
-      stripGoogleTasksSyncKeys(rest.$unset);
-      if (Object.keys(rest.$unset).length === 0) delete rest.$unset;
+  }
+  Object.keys(patch).forEach((key) => {
+    if (key.startsWith('googleTasksSync.')) {
+      incomingSync[key.slice('googleTasksSync.'.length)] = patch[key];
     }
+  });
 
-    if (whole || Object.keys(dotted).length > 0) {
-      $set.googleTasksSync = {
-        ...plainGoogleSync(docToUpdate.googleTasksSync),
-        ...(whole || {}),
-        ...dotted,
-      };
-    }
+  const prevSync = docToUpdate.googleTasksSync || {};
 
-    // Defensa final: nunca dejar googleTasksSync.* sueltos fuera de $set
-    Object.keys(rest).forEach((op) => {
-      if (rest[op] && typeof rest[op] === 'object' && !Array.isArray(rest[op])) {
-        stripGoogleTasksSyncKeys(rest[op]);
-        if (Object.keys(rest[op]).length === 0) delete rest[op];
-      }
-    });
-
-    this.setUpdate({ ...rest, $set });
-  };
-
-  const newObjetivoId = patch.objetivo;
-  if (
-    newObjetivoId
-    && docToUpdate.objetivo
-    && String(newObjetivoId) !== String(docToUpdate.objetivo)
-  ) {
+  const objetivoChanged = patch.objetivo !== undefined
+    && String(patch.objetivo?._id || patch.objetivo || '') !== String(docToUpdate.objetivo || '');
+  if (objetivoChanged && patch.objetivo && !prevSync.googleTaskId) {
+    // Con googleTaskId la lista guardada no cambia hasta que el export mueve la tarea.
     const Objetivos = mongoose.model('Objetivos');
-    const objetivo = await Objetivos.findById(newObjetivoId);
+    const objetivo = await Objetivos.findById(patch.objetivo?._id || patch.objetivo);
     const listId = objetivo?.googleTasksSync?.googleTaskListId;
-    if (listId) {
-      const syncEnabled = patch.googleTasksSync?.enabled
-        ?? patch['googleTasksSync.enabled']
-        ?? docToUpdate.googleTasksSync?.enabled;
-      if (syncEnabled) {
-        applyGooglePendingFields({ googleTaskListId: listId });
-      } else if (patch.googleTasksSync && typeof patch.googleTasksSync === 'object') {
-        applyGoogleSyncObject({
-          ...plainGoogleSync(patch.googleTasksSync),
-          googleTaskListId: listId,
-        });
-      } else {
-        applyGoogleSyncObject({ googleTaskListId: listId });
-      }
-    }
+    if (listId) incomingSync.googleTaskListId = listId;
   }
 
-  // findByIdAndUpdate bypasses pre('save'); mark Google export when local fields change
-  const syncEnabled = patch['googleTasksSync.enabled']
-    ?? patch.googleTasksSync?.enabled
-    ?? docToUpdate.googleTasksSync?.enabled;
-  if (syncEnabled) {
-    const nextCompletada = patch.completada;
-    const nextEstado = patch.estado;
-    const completadaChanged = nextCompletada !== undefined
-      && Boolean(nextCompletada) !== Boolean(docToUpdate.completada);
-    const estadoChanged = nextEstado !== undefined
-      && String(nextEstado) !== String(docToUpdate.estado || '');
-    const subtareasTouched = update.subtareas !== undefined || patch.subtareas !== undefined;
+  const estadoChanged = patch.estado !== undefined
+    && String(patch.estado) !== String(docToUpdate.estado || '');
 
+  // Reactivar una tarea archivada por borrado en Google: queda solo local.
+  if (
+    prevSync.syncStatus === 'unlinked'
+    && estadoChanged
+    && patch.estado !== 'CANCELADA'
+    && incomingSync.syncStatus === undefined
+  ) {
+    incomingSync.syncStatus = 'synced';
+  }
+
+  // findByIdAndUpdate no pasa por pre('save'): marcar el export cuando cambian campos locales
+  if (incomingSync.enabled ?? prevSync.enabled) {
     const sameInstant = (a, b) => {
       if (a == null && b == null) return true;
       if (a == null || b == null) return false;
@@ -604,39 +500,61 @@ tareaSchema.pre('findOneAndUpdate', async function() {
       }
       return da.getTime() === db.getTime();
     };
-
-    const tituloChanged = patch.titulo !== undefined
-      && String(patch.titulo) !== String(docToUpdate.titulo || '');
-    const descripcionChanged = patch.descripcion !== undefined
-      && String(patch.descripcion) !== String(docToUpdate.descripcion || '');
-    const fechaInicioChanged = patch.fechaInicio !== undefined
-      && !sameInstant(patch.fechaInicio, docToUpdate.fechaInicio);
-    const fechaFinChanged = patch.fechaFin !== undefined
-      && !sameInstant(patch.fechaFin, docToUpdate.fechaFin);
-    const fechaVencimientoChanged = patch.fechaVencimiento !== undefined
-      && !sameInstant(patch.fechaVencimiento, docToUpdate.fechaVencimiento);
-
-    const alreadyPending = patch['googleTasksSync.needsSync'] === true
-      || patch.googleTasksSync?.needsSync === true;
+    const textChanged = (key) => patch[key] !== undefined
+      && String(patch[key] ?? '') !== String(docToUpdate[key] || '');
+    const dateChanged = (key) => patch[key] !== undefined
+      && !sameInstant(patch[key], docToUpdate[key]);
 
     if (
-      !alreadyPending
-      && (
-        completadaChanged
-        || estadoChanged
-        || subtareasTouched
-        || tituloChanged
-        || descripcionChanged
-        || fechaInicioChanged
-        || fechaFinChanged
-        || fechaVencimientoChanged
-      )
+      incomingSync.needsSync === true
+      || objetivoChanged
+      || estadoChanged
+      || (patch.completada !== undefined
+        && Boolean(patch.completada) !== Boolean(docToUpdate.completada))
+      || patch.subtareas !== undefined
+      || textChanged('titulo')
+      || textChanged('descripcion')
+      || dateChanged('fechaInicio')
+      || dateChanged('fechaFin')
+      || dateChanged('fechaVencimiento')
     ) {
-      applyGooglePendingFields();
+      // La versión siempre avanza: así un export en curso detecta que quedó viejo.
+      incomingSync.needsSync = true;
+      incomingSync.syncStatus = 'pending';
+      incomingSync.localVersion = (prevSync.localVersion || 0) + 1;
     }
   }
 
-  normalizeGoogleTasksSyncUpdate();
+  // Un único $set, con paths: no pisa campos que otro proceso escribe a la vez
+  // (p. ej. googleTaskId) ni mezcla objeto completo + paths (ConflictingUpdateOperators).
+  const isSyncKey = (key) => key === 'googleTasksSync' || key.startsWith('googleTasksSync.');
+  const $set = {};
+  Object.keys(patch).forEach((key) => {
+    if (!isSyncKey(key)) $set[key] = patch[key];
+  });
+  const syncKeys = Object.keys(incomingSync);
+  if (syncKeys.length > 0) {
+    if (docToUpdate.googleTasksSync && typeof docToUpdate.googleTasksSync === 'object') {
+      syncKeys.forEach((key) => {
+        $set[`googleTasksSync.${key}`] = incomingSync[key];
+      });
+    } else {
+      $set.googleTasksSync = incomingSync;
+    }
+  }
+
+  const rest = {};
+  Object.entries(update).forEach(([key, value]) => {
+    if (!key.startsWith('$') || key === '$set') return;
+    if (value && typeof value === 'object' && !Array.isArray(value)) {
+      const clean = Object.fromEntries(Object.entries(value).filter(([k]) => !isSyncKey(k)));
+      if (Object.keys(clean).length > 0) rest[key] = clean;
+    } else {
+      rest[key] = value;
+    }
+  });
+
+  this.setUpdate({ ...rest, $set });
 });
 
 // Middleware para validar que el objetivo pertenezca al usuario
@@ -659,18 +577,10 @@ tareaSchema.pre('save', async function(next) {
         if (!this.googleTasksSync) {
           this.googleTasksSync = { enabled: false };
         }
-        const prevListId = this.googleTasksSync.googleTaskListId;
-        this.googleTasksSync.googleTaskListId = listId;
-        if (
-          !this.isNew
-          && this.isModified('objetivo')
-          && prevListId
-          && prevListId !== listId
-          && this.googleTasksSync.enabled
-        ) {
-          this.googleTasksSync.needsSync = true;
-          this.googleTasksSync.syncStatus = 'pending';
-          this.googleTasksSync.localVersion = (this.googleTasksSync.localVersion || 0) + 1;
+        // Con googleTaskId, la lista guardada es donde vive hoy la tarea en Google:
+        // el export la compara con la del objetivo para moverla en vez de duplicarla.
+        if (!this.googleTasksSync.googleTaskId || !this.googleTasksSync.googleTaskListId) {
+          this.set('googleTasksSync.googleTaskListId', listId);
         }
       }
     } catch (error) {

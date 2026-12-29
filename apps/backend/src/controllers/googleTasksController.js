@@ -4,10 +4,7 @@ import autoSyncService from '../services/autoSyncService.js';
 import { getUserId } from '../utils/authUtils.js';
 import { spawn } from 'child_process';
 import path from 'path';
-import {
-  CALENDAR_OAUTH_STATE_PREFIX,
-  completeCalendarOAuth,
-} from './googleCalendarController.js';
+import { completeCalendarOAuth } from './googleCalendarController.js';
 import { signOAuthState, verifyOAuthState } from '../utils/oauthState.js';
 
 const postMessageOrigin = () => {
@@ -106,7 +103,6 @@ async function enableGoogleTasksForExistingUser(userId) {
       
       await Users.findByIdAndUpdate(userId, {
         'googleTasksConfig.enabled': true,
-        'googleTasksConfig.lastSync': new Date()
       });
 
       if (googleTasksService) {
@@ -248,8 +244,7 @@ export const handleCallback = async (req, res) => {
         'Error: Sesión OAuth inválida o expirada. Cierra esta ventana e intenta de nuevo.'
       ));
     }
-    const isCalendarAuth = verified.kind === 'cal'
-      || String(state || '').startsWith(CALENDAR_OAUTH_STATE_PREFIX);
+    const isCalendarAuth = verified.kind === 'cal';
     const userId = verified.userId;
     console.log('🔍 userId final extraído:', userId, isCalendarAuth ? '(Calendar)' : '(Tasks)');
     
@@ -282,7 +277,6 @@ export const handleCallback = async (req, res) => {
     const tokenUpdate = {
       'googleTasksConfig.enabled': true,
       'googleTasksConfig.accessToken': tokens.access_token,
-      'googleTasksConfig.lastSync': new Date(),
       'googleTasksConfig.syncDirection': 'bidirectional',
     };
     if (tokens.refresh_token) {
@@ -298,7 +292,7 @@ export const handleCallback = async (req, res) => {
     let syncResults = null;
     if (googleTasksService) {
       try {
-        syncResults = await googleTasksService.fullSync(userId);
+        syncResults = await googleTasksService.fullSync(userId, { fullImport: true });
       } catch (syncError) {
         console.warn('Error en sincronización inicial:', syncError);
       }
@@ -589,7 +583,6 @@ export const manualSync = async (req, res) => {
     // Pasar el usuario completo en lugar de solo el ID para evitar consultas adicionales
     const fullImport = req.body?.fullImport === true;
     const syncResults = await googleTasksService.fullSyncWithUser(req.user, { fullImport });
-    // lastSync lo actualiza el service solo si no hubo quotaHit (evitar saltar pendientes)
 
     // Preparar mensaje informativo
     let message = 'Sincronización completada correctamente';

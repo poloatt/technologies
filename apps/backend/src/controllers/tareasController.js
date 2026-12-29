@@ -43,6 +43,30 @@ class TareasController extends BaseController {
   }
 
   /**
+   * El cliente puede tener una copia vieja de googleTasksSync (sin googleTaskId recién
+   * asignado, o con la lista del objetivo nuevo). Solo se aceptan sus preferencias.
+   */
+  keepClientGoogleSyncFields(body) {
+    if (!body) return;
+    const incoming = {
+      ...(body.googleTasksSync && typeof body.googleTasksSync === 'object' ? body.googleTasksSync : {}),
+    };
+    delete body.googleTasksSync;
+    Object.keys(body).forEach((key) => {
+      if (!key.startsWith('googleTasksSync.')) return;
+      incoming[key.slice('googleTasksSync.'.length)] = body[key];
+      delete body[key];
+    });
+    const allowed = {};
+    if (incoming.enabled !== undefined) allowed.enabled = Boolean(incoming.enabled);
+    if (incoming.hasTimedSchedule !== undefined) {
+      allowed.hasTimedSchedule = Boolean(incoming.hasTimedSchedule);
+    }
+    if (incoming.needsSync === true) allowed.needsSync = true;
+    if (Object.keys(allowed).length > 0) body.googleTasksSync = allowed;
+  }
+
+  /**
    * PUT /api/tareas/:id — imports de Google Calendar son read-only (scope calendar.readonly).
    */
   async update(req, res) {
@@ -58,6 +82,7 @@ class TareasController extends BaseController {
           code: 'GOOGLE_CALENDAR_READONLY',
         });
       }
+      this.keepClientGoogleSyncFields(req.body);
       return super.update(req, res);
     } catch (error) {
       console.error('Error en update tarea:', error);
