@@ -4,13 +4,12 @@ import { useSnackbar } from 'notistack';
 import clienteAxios from '../config/axios';
 import { startOfDay } from 'date-fns';
 import { getNormalizedToday, toISODateString, parseAPIDate, formatDateForAPI } from '../utils/dateUtils';
-import { resolveHabitConfigApplyFrom, getRutinaDayMode, buildHistoricalFranjaMigrationPayload, buildHabitDeferralUpdate, HABIT_DEFERRAL_ACTION, buildDeferralPayload } from '@shared/habits';
-import { getCachedHabitsPreferences, fetchHabitsPreferencesFromApi } from '../hooks/useHabitsPreferences.js';
+import { resolveHabitConfigApplyFrom, getRutinaDayMode, buildDraftRutinaForDate, getRutinaDayKey, isRutinaDraftId, buildHabitDeferralUpdate, HABIT_DEFERRAL_ACTION, buildDeferralPayload } from '@shared/habits';
 import rutinasService from '../services/rutinasService';
 import { UISettingsContext } from './UISettingsContext';
 import { isHabitCompletedForHistorial, ensureHabitCompletionShape, rutinaItemValuesDiffer } from '../habits/domain/habitCompletionUtils.js';
 import { normalizeTimeOfDay } from '../utils/timeOfDayUtils';
-import { invalidateHabitsPreferencesCache } from '../hooks/useHabitsPreferences.js';
+import { getCachedHabitsPreferences, invalidateHabitsPreferencesCache } from '../hooks/useHabitsPreferences.js';
 import { resolveUndoScope } from '../config/undoScopeConfig';
 import { useScopedActionHistory } from '../hooks/useScopedUndo';
 import { ACTION_TYPES } from './ActionHistoryContext';
@@ -43,8 +42,8 @@ const RUTINA_HISTORIAL_SKIP_KEYS = new Set([
   'historial',
   'completacionesSemana',
   '_expandedSections',
-  '_page',
-  '_totalPages',
+  'postponedFranjas',
+  'habitDeferrals',
 ]);
 
 function collectRutinaHistorialSections(rutina = {}) {
@@ -62,67 +61,37 @@ function collectRutinaHistorialSections(rutina = {}) {
 }
 
 /**
- * Integra respuesta de markComplete sin pisar otras secciones/ítems en vuelos concurrentes.
- * `inFlightBySection` preserva valores optimistas de clicks todavía en vuelo.
+ * Integra la respuesta de una marca. Solo toma lo que esa petición cambió: el resto de la
+ * respuesta puede ser anterior a otras marcas y desharía clicks más nuevos.
  */
-function mergeRutinaServerResponse(prev, response, inFlightBySection = null) {
-  if (!prev) return response;
+function mergeMarkResponse(prev, response, section, itemIds) {
   if (!response || typeof response !== 'object') return prev;
-
-  const next = { ...prev };
-  Object.entries(response).forEach(([key, value]) => {
-    if (key === '_id' || key === 'id') return;
-    if (value == null || Array.isArray(value) || typeof value !== 'object') {
-      if (value !== undefined) next[key] = value;
-      return;
-    }
-
-    if (key === 'config') {
-      const prevConfig = prev.config && typeof prev.config === 'object' ? prev.config : {};
-      const mergedConfig = { ...prevConfig };
-      Object.entries(value).forEach(([section, items]) => {
-        if (!items || typeof items !== 'object' || Array.isArray(items)) {
-          mergedConfig[section] = items;
-          return;
-        }
-        const prevSection = prevConfig[section] && typeof prevConfig[section] === 'object'
-          ? prevConfig[section]
-          : {};
-        mergedConfig[section] = { ...prevSection };
-        Object.entries(items).forEach(([itemId, cfg]) => {
-          mergedConfig[section][itemId] = {
-            ...(prevSection[itemId] || {}),
-            ...(cfg && typeof cfg === 'object' ? cfg : {}),
-          };
-        });
-      });
-      next.config = mergedConfig;
-      return;
-    }
-
-    const prevSection = prev[key] && typeof prev[key] === 'object' && !Array.isArray(prev[key])
-      ? prev[key]
-      : {};
-    const mergedSection = { ...prevSection, ...value };
-    const inFlightSection = inFlightBySection?.[key];
-    if (inFlightSection) {
-      Object.entries(inFlightSection).forEach(([itemId, pendingValue]) => {
-        mergedSection[itemId] = pendingValue;
-      });
-    }
-    next[key] = mergedSection;
+  // Primer guardado de un borrador: adoptar el registro del servidor sin perder lo marcado aquí
+  const base = isRutinaDraftId(prev._id) ? { ...response, ...prev, isDraft: undefined } : prev;
+  const next = { ...base, _id: response._id || prev._id };
+  ['completitud', 'completitudPorSeccion', 'updatedAt'].forEach((key) => {
+    if (response[key] !== undefined) next[key] = response[key];
   });
 
-  if (inFlightBySection) {
-    Object.entries(inFlightBySection).forEach(([sec, overrides]) => {
-      if (response[sec] !== undefined) return;
-      const baseSection = next[sec] && typeof next[sec] === 'object' && !Array.isArray(next[sec])
-        ? next[sec]
-        : {};
-      next[sec] = { ...baseSection, ...overrides };
+  const config = { ...(base.config || {}) };
+  if (isRutinaDraftId(prev._id)) {
+    Object.entries(response.config || {}).forEach(([key, items]) => {
+      config[key] = { ...(config[key] || {}), ...items };
     });
   }
-
+  const nextSection = { ...(base[section] || {}) };
+  itemIds.forEach((itemId) => {
+    if (response[section]?.[itemId] !== undefined) nextSection[itemId] = response[section][itemId];
+    const itemConfig = response.config?.[section]?.[itemId];
+    if (itemConfig) {
+      config[section] = {
+        ...(config[section] || {}),
+        [itemId]: { ...(config[section]?.[itemId] || {}), ...itemConfig },
+      };
+    }
+  });
+  next.config = config;
+  if (itemIds.length > 0) next[section] = nextSection;
   return next;
 }
 
@@ -157,23 +126,12 @@ const buildHistorialFromRutinas = (rutinasList = []) => {
 
 const attachHistorial = (rutinasList = []) => {
   const historial = buildHistorialFromRutinas(rutinasList);
-  const rutinasWithHist = rutinasList.map(r => ({ ...r, historial }));
-  return { historial, rutinasWithHist };
+  return rutinasList.map(r => ({ ...r, historial }));
 };
 
-function syncCurrentRutinaFromList(rutinasWithHist, rutinaId, setRutina) {
-  const merged = rutinasWithHist.find((r) => r?._id === rutinaId);
-  if (!merged) return;
-
-  setRutina((prev) => {
-    if (!prev || prev._id !== rutinaId) return prev;
-    return {
-      ...merged,
-      _page: prev._page,
-      _totalPages: prev._totalPages,
-    };
-  });
-}
+const sortByFechaDesc = (list) => [...list].sort(
+  (a, b) => parseAPIDate(b.fecha) - parseAPIDate(a.fecha),
+);
 
 const RUTINAS_CACHE_KEY = 'attadia_rutinas_v1';
 const INITIAL_RUTINAS_LIMIT = 14;
@@ -191,41 +149,6 @@ function getCurrentCachedUserId() {
   }
 }
 
-function selectRutinaSnapshot(rutinasWithHist, historial) {
-  const totalRutinas = rutinasWithHist.length;
-  if (totalRutinas === 0) {
-    return { selectedRutina: null, selectedPage: 1, selectedViewDate: null };
-  }
-  const todayStr = toISODateString(getNormalizedToday());
-  const indexToday = rutinasWithHist.findIndex((r) => {
-    try {
-      return toISODateString(parseAPIDate(r.fecha)) === todayStr;
-    } catch {
-      return false;
-    }
-  });
-  const selectedIndex = indexToday >= 0 ? indexToday : 0;
-  const selected = rutinasWithHist[selectedIndex];
-  let selectedViewDate = null;
-  if (selected?.fecha) {
-    try {
-      selectedViewDate = startOfDay(parseAPIDate(selected.fecha));
-    } catch {
-      selectedViewDate = null;
-    }
-  }
-  return {
-    selectedRutina: {
-      ...selected,
-      historial,
-      _page: selectedIndex + 1,
-      _totalPages: totalRutinas,
-    },
-    selectedPage: selectedIndex + 1,
-    selectedViewDate,
-  };
-}
-
 function readRutinasStorageCache() {
   if (typeof window === 'undefined') return null;
   const userId = getCurrentCachedUserId();
@@ -237,15 +160,7 @@ function readRutinasStorageCache() {
     if (!parsed || parsed.userId !== userId || !Array.isArray(parsed.docs) || parsed.docs.length === 0) {
       return null;
     }
-    const { historial, rutinasWithHist } = attachHistorial(parsed.docs);
-    const { selectedRutina, selectedPage, selectedViewDate } = selectRutinaSnapshot(rutinasWithHist, historial);
-    return {
-      rutinas: rutinasWithHist,
-      rutina: selectedRutina,
-      currentPage: selectedPage,
-      totalPages: rutinasWithHist.length,
-      viewDate: selectedViewDate,
-    };
+    return attachHistorial(parsed.docs);
   } catch {
     return null;
   }
@@ -257,9 +172,12 @@ function writeRutinasStorageCache(rutinasList) {
   if (!userId) return;
   try {
     // Guardar solo la ventana reciente sin el historial derivado para carga instantánea (SWR)
-    const compactDocs = rutinasList.slice(0, INITIAL_RUTINAS_LIMIT).map((doc) => {
+    const compactDocs = rutinasList
+      .filter((doc) => !isRutinaDraftId(doc?._id))
+      .slice(0, INITIAL_RUTINAS_LIMIT)
+      .map((doc) => {
       if (!doc || typeof doc !== 'object') return doc;
-      const { historial: _omitHist, _page: _omitPage, _totalPages: _omitTotal, ...rest } = doc;
+      const { historial: _omitHist, ...rest } = doc;
       return rest;
     });
     localStorage.setItem(RUTINAS_CACHE_KEY, JSON.stringify({
@@ -272,37 +190,31 @@ function writeRutinasStorageCache(rutinasList) {
   }
 }
 
-function applyInFlightOverridesToList(rutinasList, inFlightMap) {
-  if (!inFlightMap || inFlightMap.size === 0) return rutinasList;
-  const byRutina = new Map();
-  inFlightMap.forEach((entry, key) => {
-    const firstSep = key.indexOf(':');
-    if (firstSep < 0) return;
-    const rutinaId = key.slice(0, firstSep);
-    const rest = key.slice(firstSep + 1);
-    const secondSep = rest.indexOf(':');
-    if (secondSep < 0) return;
-    const section = rest.slice(0, secondSep);
-    const itemId = rest.slice(secondSep + 1);
-    if (!byRutina.has(rutinaId)) byRutina.set(rutinaId, {});
-    const overrides = byRutina.get(rutinaId);
-    if (!overrides[section]) overrides[section] = {};
-    overrides[section][itemId] = entry.value;
-  });
+/** Cuánto se recuerda una marca ya guardada, para no deshacerla con una lectura que salió antes. */
+const MARK_MEMORY_MS = 60_000;
+const SAVE_RETRY_DELAYS_MS = [1000, 3000];
 
-  if (byRutina.size === 0) return rutinasList;
-  return rutinasList.map((r) => {
-    const overrides = r?._id ? byRutina.get(r._id) : null;
-    if (!overrides) return r;
-    const next = { ...r };
-    Object.entries(overrides).forEach(([sec, items]) => {
-      const baseSec = next[sec] && typeof next[sec] === 'object' && !Array.isArray(next[sec])
-        ? next[sec]
-        : {};
-      next[sec] = { ...baseSec, ...items };
-    });
-    return next;
+/**
+ * Lista del servidor + lo que aún no puede reflejar: marcas en vuelo o guardadas después de
+ * pedirla (`since`), días recién creados y días sueltos anteriores a lo que devuelve la lista.
+ */
+function reconcileServerList(serverList, localList, marks, since) {
+  const pending = [...marks.values()].filter((m) => !m.doneAt || m.doneAt >= since);
+  const byDay = new Map(serverList.map((r) => [getRutinaDayKey(r), r]));
+  const oldest = serverList.length > 0
+    ? serverList.reduce((min, r) => (getRutinaDayKey(r) < min ? getRutinaDayKey(r) : min), '9999')
+    : '';
+
+  localList.forEach((r) => {
+    const day = getRutinaDayKey(r);
+    if (!day || byDay.has(day)) return;
+    if (day < oldest || pending.some((m) => m.day === day)) byDay.set(day, r);
   });
+  pending.forEach(({ day, section, itemId, value }) => {
+    const r = byDay.get(day);
+    if (r) byDay.set(day, { ...r, [section]: { ...(r[section] || {}), [itemId]: value } });
+  });
+  return [...byDay.values()];
 }
 
 // Crear el contexto
@@ -332,14 +244,21 @@ export const RutinasProvider = ({ children }) => {
   const initialCache = initialCacheRef.current;
 
   // Estados básicos (hidratados desde caché local SWR si existe para el usuario actual)
-  const [rutina, setRutina] = useState(() => initialCache?.rutina ?? null);
-  const [rutinas, setRutinas] = useState(() => initialCache?.rutinas ?? []);
+  const [rutinas, setRutinas] = useState(() => initialCache ?? []);
   const [loading, setLoading] = useState(() => !initialCache);
   const [error, setError] = useState(null);
-  const [currentPage, setCurrentPage] = useState(() => initialCache?.currentPage ?? 1);
-  const [totalPages, setTotalPages] = useState(() => initialCache?.totalPages ?? 1);
-  const [viewDate, setViewDate] = useState(() => initialCache?.viewDate ?? startOfDay(getNormalizedToday()));
-  
+  const [today, setToday] = useState(() => formatDateForAPI(getNormalizedToday()));
+  const [viewDate, setViewDateState] = useState(() => startOfDay(getNormalizedToday()));
+  // Desde qué día se sabe si hay registro: null = aún sin cargar, '' = todo el historial
+  const [loadedFrom, setLoadedFrom] = useState(null);
+  const [checkedDays, setCheckedDays] = useState(() => new Set());
+
+  // El día que se ve lo decide solo la navegación; una recarga de datos nunca lo cambia
+  const rutina = useMemo(() => {
+    const day = formatDateForAPI(viewDate);
+    return rutinas.find((r) => getRutinaDayKey(r) === day) ?? null;
+  }, [rutinas, viewDate]);
+
   const { enqueueSnackbar } = useSnackbar();
   const uiContext = React.useContext(UISettingsContext);
   const autoUpdateHabitPreferences = uiContext?.autoUpdateHabitPreferences || (() => {});
@@ -347,25 +266,80 @@ export const RutinasProvider = ({ children }) => {
   // Mantener referencias estables para evitar recrear callbacks en cada toggle
   const rutinasRef = React.useRef(rutinas);
   const rutinaRef = React.useRef(rutina);
-  const initialHydratedRutinasRef = React.useRef(initialCache?.rutinas ?? null);
+  const initialHydratedRutinasRef = React.useRef(initialCache ?? null);
   const fullHistoryLoadedRef = React.useRef(false);
+  const serverLoadedRef = React.useRef(false);
   const backgroundHistoryInFlightRef = React.useRef(false);
   const backgroundHistoryTimerRef = React.useRef(null);
-  // Tracking de marks en vuelo: `${rutinaId}:${section}:${itemId}` -> { seq, value }
+  // Marcas recientes: `${day}:${section}:${itemId}` -> { seq, value, day, section, itemId, doneAt }
   // Impide que una respuesta vieja del servidor pise un click optimista más nuevo.
-  const inFlightMarksRef = React.useRef(new Map());
+  const marksRef = React.useRef(new Map());
   const markSeqRef = React.useRef(0);
   // Deduplica llamadas concurrentes a fetchRutinas (AgendaCalendarPage + HabitCarouselStrip la disparan al montar)
   const fetchRutinasInFlightRef = React.useRef(null);
   useEffect(() => {
-    rutinasRef.current = rutinas;
     if (rutinas.length > 0 && rutinas !== initialHydratedRutinasRef.current) {
       writeRutinasStorageCache(rutinas);
     }
   }, [rutinas]);
+  rutinaRef.current = rutina;
+
+  /** Único punto que cambia la lista. El ref se actualiza ya: dos clicks seguidos no se pisan. */
+  const updateRutinas = useCallback((updater) => {
+    const next = attachHistorial(sortByFechaDesc(updater(rutinasRef.current)));
+    rutinasRef.current = next;
+    setRutinas(next);
+  }, []);
+
+  /** Guardados con la misma clave, uno detrás de otro. */
+  const saveQueuesRef = React.useRef(new Map());
+  const enqueueSave = useCallback((key, save) => {
+    const queues = saveQueuesRef.current;
+    // Sin respuesta del servidor (corte breve de señal) se reintenta: guardar dos veces lo mismo no cambia nada
+    const saveWithRetry = async (attempt = 0) => {
+      try {
+        return await save();
+      } catch (error) {
+        const status = error?.response?.status;
+        const isTransient = !status || status === 502 || status === 503 || status === 504;
+        if (!isTransient || attempt >= SAVE_RETRY_DELAYS_MS.length) throw error;
+        await new Promise((resolve) => { setTimeout(resolve, SAVE_RETRY_DELAYS_MS[attempt]); });
+        return saveWithRetry(attempt + 1);
+      }
+    };
+    const run = (queues.get(key) ?? Promise.resolve()).catch(() => {}).then(() => saveWithRetry());
+    queues.set(key, run);
+    const clear = () => { if (queues.get(key) === run) queues.delete(key); };
+    run.then(clear, clear);
+    return run;
+  }, []);
+
+  const setViewDate = useCallback((date) => {
+    if (!date) return;
+    const next = startOfDay(date);
+    setViewDateState((prev) => (prev.getTime() === next.getTime() ? prev : next));
+  }, []);
+
+  // Al cambiar el día (medianoche o volver a la app), avanzar solo si se estaba viendo «hoy»
   useEffect(() => {
-    rutinaRef.current = rutina;
-  }, [rutina]);
+    const syncToday = () => {
+      if (document.visibilityState === 'hidden') return;
+      const now = getNormalizedToday();
+      const nowStr = formatDateForAPI(now);
+      if (nowStr === today) return;
+      setToday(nowStr);
+      setViewDateState((prev) => (formatDateForAPI(prev) === today ? startOfDay(now) : prev));
+    };
+    const timer = setInterval(syncToday, 30_000);
+    document.addEventListener('visibilitychange', syncToday);
+    window.addEventListener('focus', syncToday);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', syncToday);
+      window.removeEventListener('focus', syncToday);
+    };
+  }, [today]);
+
   useEffect(() => () => {
     if (backgroundHistoryTimerRef.current != null) {
       if (typeof window !== 'undefined' && typeof window.cancelIdleCallback === 'function') {
@@ -384,30 +358,14 @@ export const RutinasProvider = ({ children }) => {
     enqueueSnackbar(message, { variant: 'error' });
   }, [enqueueSnackbar]);
 
-  const applyRutinasFromServer = useCallback((rutinaList, { preserveInFlight = false } = {}) => {
-    const mergedList = preserveInFlight
-      ? applyInFlightOverridesToList(rutinaList, inFlightMarksRef.current)
-      : rutinaList;
-
-    // Ordenar rutinas por fecha (más reciente primero)
-    const rutinasOrdenadas = [...mergedList].sort((a, b) => {
-      const da = parseAPIDate(a.fecha);
-      const db = parseAPIDate(b.fecha);
-      return db - da;
-    });
-
-    const { historial, rutinasWithHist } = attachHistorial(rutinasOrdenadas);
-    const totalRutinas = rutinasWithHist.length;
-    setTotalPages(totalRutinas);
-    setRutinas(rutinasWithHist);
-
-    const { selectedRutina, selectedPage, selectedViewDate } = selectRutinaSnapshot(rutinasWithHist, historial);
-    setRutina(selectedRutina);
-    setCurrentPage(selectedPage);
-    if (selectedViewDate) {
-      setViewDate(selectedViewDate);
-    }
-  }, []);
+  const applyRutinasFromServer = useCallback((rutinaList, { since, limit }) => {
+    serverLoadedRef.current = true;
+    updateRutinas((local) => reconcileServerList(rutinaList, local, marksRef.current, since));
+    const from = rutinaList.length < limit
+      ? ''
+      : rutinaList.map(getRutinaDayKey).sort()[0];
+    setLoadedFrom((prev) => (prev === null || from < prev ? from : prev));
+  }, [updateRutinas]);
 
   // Hidratación diferida del historial completo (90 días) sin bloquear el carrusel inicial
   const scheduleFullHistoryHydration = useCallback(() => {
@@ -419,11 +377,12 @@ export const RutinasProvider = ({ children }) => {
       if (fullHistoryLoadedRef.current || backgroundHistoryInFlightRef.current) return;
       backgroundHistoryInFlightRef.current = true;
       try {
+        const since = Date.now();
         const data = await rutinasService.getRutinas({ limit: FULL_RUTINAS_LIMIT });
         const rutinaList = Array.isArray(data) ? data : (data?.docs || []);
         if (!Array.isArray(rutinaList)) return;
         fullHistoryLoadedRef.current = true;
-        applyRutinasFromServer(rutinaList, { preserveInFlight: true });
+        applyRutinasFromServer(rutinaList, { since, limit: FULL_RUTINAS_LIMIT });
       } catch (err) {
         if (!err?.cancelado) {
           console.warn('[RutinasContext] Hidratación lazy de historial falló:', err);
@@ -456,6 +415,7 @@ export const RutinasProvider = ({ children }) => {
       const shouldFetchFull = Boolean(forceReload || fullHistoryLoadedRef.current);
       const limit = shouldFetchFull ? FULL_RUTINAS_LIMIT : INITIAL_RUTINAS_LIMIT;
 
+      const since = Date.now();
       const data = await rutinasService.getRutinas({ limit });
       const rutinaList = Array.isArray(data) ? data : (data.docs || []);
       
@@ -468,7 +428,7 @@ export const RutinasProvider = ({ children }) => {
         fullHistoryLoadedRef.current = true;
       }
 
-      applyRutinasFromServer(rutinaList, { preserveInFlight: true });
+      applyRutinasFromServer(rutinaList, { since, limit });
 
       if (!fullHistoryLoadedRef.current) {
         scheduleFullHistoryHydration();
@@ -493,193 +453,116 @@ export const RutinasProvider = ({ children }) => {
     }
   }, [enqueueSnackbar, applyRutinasFromServer, scheduleFullHistoryHydration]);
 
-  // Cargar una rutina específica por ID
+  /** Incorpora un registro del servidor sin cambiar el día que se está viendo. */
+  const upsertRutina = useCallback((doc) => {
+    const day = getRutinaDayKey(doc);
+    if (!day) return;
+    updateRutinas((list) => {
+      const local = list.find((r) => getRutinaDayKey(r) === day);
+      const [merged] = reconcileServerList([doc], local ? [local] : [], marksRef.current, 0);
+      return [...list.filter((r) => r !== local), merged];
+    });
+  }, [updateRutinas]);
+
+  /** ¿Se sabe si ese día tiene registro? Si no, no se lo puede mostrar como vacío. */
+  const isDayKnown = useCallback((day) => (
+    checkedDays.has(day)
+    || (loadedFrom !== null && day >= loadedFrom)
+    || rutinas.some((r) => getRutinaDayKey(r) === day)
+  ), [checkedDays, loadedFrom, rutinas]);
+
+  const dayRequestsRef = React.useRef(new Map());
+  const requestDay = useCallback((day, request) => {
+    const inFlight = dayRequestsRef.current.get(day);
+    if (inFlight) return inFlight;
+    const run = request().finally(() => dayRequestsRef.current.delete(day));
+    dayRequestsRef.current.set(day, run);
+    return run;
+  }, []);
+
+  /** Consulta un día anterior a lo cargado. No lo crea. */
+  const loadDay = useCallback((day) => requestDay(day, async () => {
+    const doc = await rutinasService.getDay(day);
+    if (doc) upsertRutina(doc);
+    setCheckedDays((prev) => new Set(prev).add(day));
+    return doc;
+  }), [requestDay, upsertRutina]);
+
+  /** Crea el registro de hoy si falta. Los días pasados se crean con su primera marca. */
+  const ensureToday = useCallback(async () => {
+    const day = formatDateForAPI(getNormalizedToday());
+    // Primero la lista del servidor: la caché local no alcanza para saber si hoy ya existe
+    if (!serverLoadedRef.current) await fetchRutinas();
+    if (!serverLoadedRef.current) return null;
+    const existing = rutinasRef.current.find((r) => getRutinaDayKey(r) === day);
+    if (existing && !isRutinaDraftId(existing._id)) return existing;
+    return requestDay(day, async () => {
+      const doc = await rutinasService.saveDay(day, {});
+      upsertRutina(doc);
+      return doc;
+    });
+  }, [fetchRutinas, requestDay, upsertRutina]);
+
+  // Cargar una rutina específica por ID y verla
   const getRutinaById = useCallback(async (rutinaId) => {
+    if (!rutinaId) return null;
     try {
-      if (!rutinaId) {
-        console.error('[RutinasContext] ID de rutina no proporcionado');
-        enqueueSnackbar('Error: ID de rutina no proporcionado', { variant: 'error' });
-        return null;
+      let doc = rutinasRef.current.find((r) => r._id === rutinaId);
+      if (!doc) {
+        doc = await rutinasService.getRutinaById(rutinaId);
+        upsertRutina(doc);
       }
-
-      // Verificar si ya tenemos esta rutina en nuestro array (usando ref estable)
-      const rutinaEnCache = rutinasRef.current.find(r => r._id === rutinaId);
-      
-      let rutinaData;
-      if (rutinaEnCache) {
-        rutinaData = rutinaEnCache;
-      } else {
-        setLoading(true);
-        const response = await rutinasService.getRutinaById(rutinaId);
-        rutinaData = response;
-      }
-
-      let migrated = false;
-
-      if (rutinaData?.fecha && getRutinaDayMode(rutinaData.fecha) === 'historical') {
-        let prefs = getCachedHabitsPreferences();
-        if (!prefs) {
-          const fetched = await fetchHabitsPreferencesFromApi();
-          prefs = fetched?.habits ?? fetched ?? {};
-        }
-        const migrationPayload = buildHistoricalFranjaMigrationPayload(rutinaData, prefs);
-        if (migrationPayload) {
-          try {
-            await clienteAxios.put(`/api/rutinas/${rutinaData._id}`, migrationPayload);
-            if (migrationPayload.config) {
-              rutinaData = {
-                ...rutinaData,
-                config: {
-                  ...(rutinaData.config || {}),
-                  ...Object.fromEntries(
-                    Object.entries(migrationPayload.config).map(([section, items]) => [
-                      section,
-                      { ...(rutinaData.config?.[section] || {}), ...items },
-                    ]),
-                  ),
-                },
-              };
-            }
-            Object.keys(migrationPayload).forEach((key) => {
-              if (key === '_id' || key === 'config') return;
-              rutinaData = {
-                ...rutinaData,
-                [key]: { ...(rutinaData[key] || {}), ...migrationPayload[key] },
-              };
-            });
-            migrated = true;
-          } catch (migrationError) {
-            console.warn('[RutinasContext] No se pudo migrar franjas históricas:', migrationError);
-          }
-        }
-      }
-
-      if (!rutinaEnCache || migrated) {
-        // Actualizar el array de rutinas y recalcular historial
-        const base = Array.isArray(rutinasRef.current) ? rutinasRef.current : [];
-        const newRutinas = [...base];
-        const existingIndex = newRutinas.findIndex(r => r._id === rutinaData._id);
-        if (existingIndex >= 0) newRutinas[existingIndex] = rutinaData;
-        else newRutinas.push(rutinaData);
-
-        newRutinas.sort((a, b) => {
-          const da = parseAPIDate(a.fecha);
-          const db = parseAPIDate(b.fecha);
-          return db - da;
-        });
-
-        const { historial, rutinasWithHist } = attachHistorial(newRutinas);
-        setRutinas(rutinasWithHist);
-        rutinaData = { ...rutinaData, historial };
-      }
-      
-      // Encontrar índice para calcular la página (usando ref estable)
-      const index = (rutinasRef.current || []).findIndex(r => r._id === rutinaId);
-      const page = index >= 0 ? index + 1 : 1;
-      
-      // Actualizar la rutina actual
-      const rutinaActualizada = {
-        ...rutinaData,
-        _page: page,
-        _totalPages: (rutinasRef.current?.length || 1)
-      };
-      
-      setRutina(rutinaActualizada);
-      setCurrentPage(page);
-      if (rutinaData?.fecha) {
-        try {
-          setViewDate(startOfDay(parseAPIDate(rutinaData.fecha)));
-        } catch {
-          // mantener viewDate actual
-        }
-      }
-
-      return rutinaActualizada;
+      setViewDate(parseAPIDate(doc.fecha));
+      return doc;
     } catch (error) {
       console.error(`[RutinasContext] Error al cargar rutina con ID ${rutinaId}:`, error);
       enqueueSnackbar(`Error al cargar rutina: ${error.message}`, { variant: 'error' });
       return null;
-    } finally {
-      setLoading(false);
     }
-  }, [enqueueSnackbar]);
+  }, [enqueueSnackbar, setViewDate, upsertRutina]);
 
-  const previewRutinaDate = useCallback((date) => {
-    if (!date) return;
-    setViewDate(startOfDay(date));
-    setRutina(null);
+  /** Registro de un id, real o borrador. El id de un borrador sigue valiendo tras guardarse. */
+  const resolveRecord = useCallback((rutinaId) => {
+    const list = rutinasRef.current;
+    if (!isRutinaDraftId(rutinaId)) {
+      const record = list.find((r) => r._id === rutinaId) || null;
+      return { day: getRutinaDayKey(record), record };
+    }
+    const day = rutinaId.slice(rutinaId.indexOf(':') + 1);
+    return { day, record: list.find((r) => getRutinaDayKey(r) === day) || null };
   }, []);
 
-  // Navegación entre rutinas (legacy por índice — preferir useRutinaDateNav)
-  const handlePrevious = useCallback(() => {
-    if (currentPage > 1 && !loading) {
-      const newPage = currentPage - 1;
-      const index = newPage - 1;
-      const targetRutina = rutinas[index];
-      
-      if (targetRutina && targetRutina._id) {
-        setRutina({
-          ...targetRutina,
-          _page: newPage,
-          _totalPages: totalPages
-        });
-        setCurrentPage(newPage);
+  /** Cambia un día en la lista; si no tenía registro, agrega el borrador. */
+  const patchDay = useCallback((day, patch) => {
+    updateRutinas((list) => {
+      if (list.some((r) => getRutinaDayKey(r) === day)) {
+        return list.map((r) => (getRutinaDayKey(r) === day ? patch(r) : r));
       }
-    } else {
-      enqueueSnackbar('Ya estás en la rutina más reciente', { variant: 'info' });
-    }
-  }, [currentPage, totalPages, loading, rutinas, enqueueSnackbar]);
-
-  const handleNext = useCallback(() => {
-    if (currentPage < totalPages && !loading) {
-      const newPage = currentPage + 1;
-      const index = newPage - 1;
-      const targetRutina = rutinas[index];
-      
-      if (targetRutina && targetRutina._id) {
-        setRutina({
-          ...targetRutina,
-          _page: newPage,
-          _totalPages: totalPages
-        });
-        setCurrentPage(newPage);
-      }
-    } else {
-      enqueueSnackbar('Ya estás en la rutina más antigua', { variant: 'info' });
-    }
-  }, [currentPage, totalPages, loading, rutinas, enqueueSnackbar]);
+      const draft = buildDraftRutinaForDate({
+        date: day,
+        habits: null,
+        habitsPreferences: getCachedHabitsPreferences() || {},
+        rutinas: list,
+      });
+      return [...list, patch(draft)];
+    });
+  }, [updateRutinas]);
 
   // Parche local de sección (checkmarks) para que la navegación (% y contadores) se actualice sin refresh global
   const patchRutinaSection = useCallback((rutinaId, section, nextSectionData, options = {}) => {
     if (!rutinaId || !section || !nextSectionData) return;
 
     const { recordUndo = false } = options;
+    const { day, record } = resolveRecord(rutinaId);
+    if (!day) return;
 
     if (recordUndo && undoScope && SCOPES_WITH_SECTION_UNDO.has(undoScope)) {
-      const rutinaBefore = rutinas.find((r) => r._id === rutinaId)
-        || (rutina?._id === rutinaId ? rutina : null);
-      const beforeSection = (rutinaBefore?.[section] && typeof rutinaBefore[section] === 'object')
-        ? rutinaBefore[section]
-        : {};
-      const afterSection = { ...beforeSection, ...(nextSectionData || {}) };
-      recordRutinaSectionDiff(undoRecorder, rutinaId, section, beforeSection, afterSection);
+      const beforeSection = record?.[section] || {};
+      recordRutinaSectionDiff(undoRecorder, rutinaId, section, beforeSection, { ...beforeSection, ...nextSectionData });
     }
 
-    setRutinas(prevList => {
-      if (!Array.isArray(prevList)) return prevList;
-      const updated = prevList.map(r => {
-        if (!r || r._id !== rutinaId) return r;
-        // Importante: merge para soportar updates parciales (ej. { [itemId]: true/false })
-        // sin pisar el resto de ítems ya marcados en esa sección.
-        const prevSection = (r && r[section] && typeof r[section] === 'object') ? r[section] : {};
-        return { ...r, [section]: { ...prevSection, ...(nextSectionData || {}) } };
-      });
-      // Recalcular historial para PERSONALIZADO y coherencia de completion
-      const { rutinasWithHist } = attachHistorial(updated);
-      syncCurrentRutinaFromList(rutinasWithHist, rutinaId, setRutina);
-      return rutinasWithHist;
-    });
-  }, [rutinas, rutina, undoScope, undoRecorder]);
+    patchDay(day, (r) => ({ ...r, [section]: { ...(r[section] || {}), ...nextSectionData } }));
+  }, [patchDay, resolveRecord, undoScope, undoRecorder]);
 
   // Marcar un ítem como completado (optimista + protegido contra respuestas viejas en vuelo)
   const markItemComplete = useCallback(async (rutinaId, section, data) => {
@@ -688,89 +571,57 @@ export const RutinasProvider = ({ children }) => {
       return;
     }
 
-    const currentList = rutinasRef.current || [];
-    const currentRutina = rutinaRef.current;
-    const rutinaBefore = currentList.find((r) => r._id === rutinaId)
-      || (currentRutina?._id === rutinaId ? currentRutina : null);
+    const { day, record } = resolveRecord(rutinaId);
+    if (!day) return;
 
     const entries = Object.entries(data);
+    const itemIds = entries.map(([itemId]) => itemId);
     const previousValues = Object.fromEntries(
-      entries.map(([itemId]) => [itemId, rutinaBefore?.[section]?.[itemId]]),
+      itemIds.map((itemId) => [itemId, record?.[section]?.[itemId]]),
     );
+
+    const marks = marksRef.current;
+    const now = Date.now();
+    marks.forEach((mark, key) => {
+      if (mark.doneAt && now - mark.doneAt > MARK_MEMORY_MS) marks.delete(key);
+    });
 
     const seq = markSeqRef.current + 1;
     markSeqRef.current = seq;
-    entries.forEach(([itemId, newValue]) => {
-      inFlightMarksRef.current.set(`${rutinaId}:${section}:${itemId}`, { seq, value: newValue });
+    const keyOf = (itemId) => `${day}:${section}:${itemId}`;
+    const isCurrent = (itemId) => marks.get(keyOf(itemId))?.seq === seq;
+    entries.forEach(([itemId, value]) => {
+      marks.set(keyOf(itemId), { seq, value, day, section, itemId, doneAt: null });
     });
-
-    const collectInFlightForRutina = () => {
-      const prefix = `${rutinaId}:`;
-      const overrides = {};
-      let hasAny = false;
-      inFlightMarksRef.current.forEach((entry, key) => {
-        if (!key.startsWith(prefix)) return;
-        const rest = key.slice(prefix.length);
-        const sepIdx = rest.indexOf(':');
-        if (sepIdx < 0) return;
-        const sec = rest.slice(0, sepIdx);
-        const id = rest.slice(sepIdx + 1);
-        if (!overrides[sec]) overrides[sec] = {};
-        overrides[sec][id] = entry.value;
-        hasAny = true;
-      });
-      return hasAny ? overrides : null;
-    };
 
     // 1) Optimista inmediato: una sola fuente de verdad para Ahora, Luego, Hecho y contadores.
-    setRutinas((prevList) => {
-      if (!Array.isArray(prevList)) return prevList;
-      const updated = prevList.map((r) => {
-        if (!r || r._id !== rutinaId) return r;
-        return {
-          ...r,
-          [section]: {
-            ...((r[section] && typeof r[section] === 'object') ? r[section] : {}),
-            ...data,
-          },
-        };
-      });
-      const { rutinasWithHist } = attachHistorial(updated);
-      syncCurrentRutinaFromList(rutinasWithHist, rutinaId, setRutina);
-      return rutinasWithHist;
-    });
+    patchDay(day, (r) => ({ ...r, [section]: { ...(r[section] || {}), ...data } }));
 
     try {
-      const response = await rutinasService.markComplete(rutinaId, section, data);
-
-      // Liberar solo las claves que siguen perteneciendo a este request (no pisar clicks más nuevos).
-      entries.forEach(([itemId]) => {
-        const key = `${rutinaId}:${section}:${itemId}`;
-        if (inFlightMarksRef.current.get(key)?.seq === seq) {
-          inFlightMarksRef.current.delete(key);
-        }
+      // Las marcas del mismo hábito se guardan en orden: si no, un doble toque podría quedar al revés
+      const response = await enqueueSave(`${day}:${section}:${itemIds.join()}`, () => {
+        const latest = resolveRecord(rutinaId).record;
+        return latest && !isRutinaDraftId(latest._id)
+          ? rutinasService.updateRutina(latest._id, { [section]: data })
+          : rutinasService.saveDay(day, { [section]: data });
       });
 
-      const remainingInFlight = collectInFlightForRutina();
-
-      // 2) Reconciliar respuesta del servidor preservando cualquier otro ítem aún en vuelo.
-      setRutinas((prevList) => {
-        if (!Array.isArray(prevList)) return prevList;
-        const updated = prevList.map((r) => {
-          if (!r || r._id !== rutinaId) return r;
-          return response && typeof response === 'object'
-            ? mergeRutinaServerResponse(r, response, remainingInFlight)
-            : r;
+      // 2) Reconciliar solo lo que ningún click posterior haya cambiado.
+      const settled = itemIds.filter(isCurrent);
+      settled.forEach((itemId) => {
+        const mark = marks.get(keyOf(itemId));
+        marks.set(keyOf(itemId), {
+          ...mark,
+          value: response?.[section]?.[itemId] ?? mark.value,
+          doneAt: Date.now(),
         });
-        const { rutinasWithHist } = attachHistorial(updated);
-        syncCurrentRutinaFromList(rutinasWithHist, rutinaId, setRutina);
-        return rutinasWithHist;
       });
+      patchDay(day, (r) => mergeMarkResponse(r, response, section, settled));
 
       if (undoScope && SCOPES_WITH_SECTION_UNDO.has(undoScope)) {
         entries.forEach(([itemId, newValue]) => {
           recordRutinaSectionAction(undoRecorder, {
-            rutinaId,
+            rutinaId: response?._id || rutinaId,
             section,
             itemId,
             newValue,
@@ -782,87 +633,58 @@ export const RutinasProvider = ({ children }) => {
       return response;
     } catch (error) {
       // Revertir solo los ítems que no hayan sido sobreescritos por un click posterior.
-      const rollbackPatch = {};
-      entries.forEach(([itemId]) => {
-        const key = `${rutinaId}:${section}:${itemId}`;
-        if (inFlightMarksRef.current.get(key)?.seq === seq) {
-          inFlightMarksRef.current.delete(key);
-          rollbackPatch[itemId] = previousValues[itemId];
-        }
-      });
-
-      if (Object.keys(rollbackPatch).length > 0) {
-        setRutinas((prevList) => {
-          if (!Array.isArray(prevList)) return prevList;
-          const updated = prevList.map((r) => {
-            if (!r || r._id !== rutinaId) return r;
-            const nextSection = {
-              ...((r[section] && typeof r[section] === 'object') ? r[section] : {}),
-            };
-            Object.entries(rollbackPatch).forEach(([itemId, prevVal]) => {
-              if (prevVal === undefined) delete nextSection[itemId];
-              else nextSection[itemId] = prevVal;
-            });
-            return { ...r, [section]: nextSection };
+      const failed = itemIds.filter(isCurrent);
+      failed.forEach((itemId) => marks.delete(keyOf(itemId)));
+      if (failed.length > 0) {
+        patchDay(day, (r) => {
+          const nextSection = { ...(r[section] || {}) };
+          failed.forEach((itemId) => {
+            if (previousValues[itemId] === undefined) delete nextSection[itemId];
+            else nextSection[itemId] = previousValues[itemId];
           });
-          const { rutinasWithHist } = attachHistorial(updated);
-          syncCurrentRutinaFromList(rutinasWithHist, rutinaId, setRutina);
-          return rutinasWithHist;
+          return { ...r, [section]: nextSection };
         });
       }
 
       console.error('[RutinasContext] Error al marcar ítem:', error);
-      enqueueSnackbar('Error al marcar ítem', { variant: 'error' });
+      enqueueSnackbar('No se pudo guardar la marca', { variant: 'error', preventDuplicate: true });
       throw error;
     }
-  }, [enqueueSnackbar, undoScope, undoRecorder]);
+  }, [enqueueSave, enqueueSnackbar, patchDay, resolveRecord, undoScope, undoRecorder]);
 
   const deferHabitItem = useCallback(async (rutinaId, section, itemId, action, options = {}) => {
     if (!rutinaId || !section || !itemId || !action) return null;
 
-    const rutinaBefore = rutinas.find((r) => r._id === rutinaId)
-      || (rutina?._id === rutinaId ? rutina : null);
-    if (!rutinaBefore) return null;
-
     const payload = buildDeferralPayload(action, options);
-    if (!payload) return null;
+    const { day, record } = resolveRecord(rutinaId);
+    if (!payload || !day) return null;
 
-    const habitDeferrals = buildHabitDeferralUpdate(rutinaBefore, section, itemId, payload);
+    const previous = record?.habitDeferrals?.[section]?.[itemId];
+    patchDay(day, (r) => ({ ...r, habitDeferrals: buildHabitDeferralUpdate(r, section, itemId, payload) }));
 
     try {
-      const response = await rutinasService.updateRutina(rutinaId, { habitDeferrals });
-
-      if (response && typeof response === 'object') {
-        setRutinas((prevList) => {
-          if (!Array.isArray(prevList)) return prevList;
-          const updated = prevList.map((r) => (r && r._id === rutinaId ? { ...r, ...response } : r));
-          const { rutinasWithHist } = attachHistorial(updated);
-          syncCurrentRutinaFromList(rutinasWithHist, rutinaId, setRutina);
-          return rutinasWithHist;
-        });
-      } else {
-        setRutina((prev) => {
-          if (!prev || prev._id !== rutinaId) return prev;
-          return { ...prev, habitDeferrals };
-        });
-        setRutinas((prevList) => {
-          if (!Array.isArray(prevList)) return prevList;
-          const updated = prevList.map((r) => (
-            r && r._id === rutinaId ? { ...r, habitDeferrals } : r
-          ));
-          const { rutinasWithHist } = attachHistorial(updated);
-          syncCurrentRutinaFromList(rutinasWithHist, rutinaId, setRutina);
-          return rutinasWithHist;
-        });
-      }
-
+      // En orden y leyendo lo último: cada guardado envía todos los aplazamientos del día
+      const response = await enqueueSave(`${day}:habitDeferrals`, () => {
+        const latest = resolveRecord(rutinaId).record;
+        const body = { habitDeferrals: latest?.habitDeferrals || {} };
+        return latest && !isRutinaDraftId(latest._id)
+          ? rutinasService.updateRutina(latest._id, body)
+          : rutinasService.saveDay(day, body);
+      });
+      patchDay(day, (r) => mergeMarkResponse(r, response, section, []));
       return response;
     } catch (error) {
+      patchDay(day, (r) => {
+        const items = { ...(r.habitDeferrals?.[section] || {}) };
+        if (previous === undefined) delete items[itemId];
+        else items[itemId] = previous;
+        return { ...r, habitDeferrals: { ...(r.habitDeferrals || {}), [section]: items } };
+      });
       console.error('[RutinasContext] Error al aplazar hábito:', error);
       enqueueSnackbar('No se pudo actualizar el hábito', { variant: 'error' });
       throw error;
     }
-  }, [rutinas, rutina, enqueueSnackbar]);
+  }, [enqueueSave, enqueueSnackbar, patchDay, resolveRecord]);
 
   /** @deprecated use deferHabitItem with HABIT_DEFERRAL_ACTION.POSTPONE */
   const postponeHabitFranja = useCallback(async (rutinaId, section, itemId, franja) => {
@@ -875,52 +697,17 @@ export const RutinasProvider = ({ children }) => {
       return;
     }
 
-    // 1) Rutina seleccionada - CRÍTICO: Crear nuevo objeto para forzar re-render
-    setRutina(prev => {
-      if (!prev || prev._id !== rutinaId) {
-        return prev;
-      }
-      const prevConfig = prev.config || {};
-      const prevSection = prevConfig[section] || {};
-      const updated = {
-        ...prev,
-        config: {
-          ...prevConfig,
-          [section]: {
-            ...prevSection,
-            [itemId]: {
-              ...(prevSection[itemId] || {}),
-              ...nextConfig
-            }
-          }
-        }
-      };
-      return updated;
-    });
-
-    // 2) Lista de rutinas (para que navegación muestre el cambio sin fetch)
-    setRutinas(prevList => {
-      if (!Array.isArray(prevList) || prevList.length === 0) return prevList;
-      return prevList.map(r => {
-        if (!r || r._id !== rutinaId) return r;
-        const rConfig = r.config || {};
-        const rSection = rConfig[section] || {};
-        return {
-          ...r,
-          config: {
-            ...rConfig,
-            [section]: {
-              ...rSection,
-              [itemId]: {
-                ...(rSection[itemId] || {}),
-                ...nextConfig
-              }
-            }
-          }
-        };
-      });
-    });
-  }, []);
+    updateRutinas((list) => list.map((r) => (r._id !== rutinaId ? r : {
+      ...r,
+      config: {
+        ...(r.config || {}),
+        [section]: {
+          ...(r.config?.[section] || {}),
+          [itemId]: { ...(r.config?.[section]?.[itemId] || {}), ...nextConfig },
+        },
+      },
+    })));
+  }, [updateRutinas]);
 
   // Actualizar preferencia de hábito del usuario (preferencias globales + rutina actual)
   // IMPORTANTE: Esta función debe definirse ANTES de updateItemConfiguration porque updateItemConfiguration la usa
@@ -959,8 +746,20 @@ export const RutinasProvider = ({ children }) => {
 
       invalidateHabitsPreferencesCache();
 
-      if (applyToCurrentRutina && rutina?._id) {
-        patchRutinaItemConfig(rutina._id, section, itemId, normalizedConfig);
+      if (applyToCurrentRutina) {
+        // Mismos días que cambia el servidor, sin importar cuál se esté viendo
+        updateRutinas((list) => list.map((r) => {
+          const day = getRutinaDayKey(r);
+          const applies = scope === 'day' ? day === applyFrom : day >= applyFrom;
+          if (!applies) return r;
+          return {
+            ...r,
+            config: {
+              ...(r.config || {}),
+              [section]: { ...(r.config?.[section] || {}), [itemId]: normalizedConfig },
+            },
+          };
+        }));
       }
 
       return { updated: true, config: normalizedConfig, applyScope: scope };
@@ -969,7 +768,7 @@ export const RutinasProvider = ({ children }) => {
       enqueueSnackbar('Error al actualizar preferencia', { variant: 'error' });
       return { updated: false, error: error.message };
     }
-  }, [rutina, enqueueSnackbar, patchRutinaItemConfig]);
+  }, [enqueueSnackbar, updateRutinas]);
 
   // Actualizar configuración de ítems
   const updateItemConfiguration = useCallback(async (section, itemId, config, options = {}) => {
@@ -991,17 +790,16 @@ export const RutinasProvider = ({ children }) => {
       return { updated: false, error: "No hay rutina actual" };
     }
 
-    const targetRutinaRecord = rutinas.find((r) => r._id === targetRutinaId)
-      || (rutina?._id === targetRutinaId ? rutina : null);
-    const effectiveApplyFrom = applyFromDate || resolveHabitConfigApplyFrom(targetRutinaRecord?.fecha || rutina?.fecha);
-    const dayMode = getRutinaDayMode(targetRutinaRecord?.fecha || rutina?.fecha);
+    const { day: targetDay, record: targetRutinaRecord } = resolveRecord(targetRutinaId);
+    const effectiveApplyFrom = applyFromDate || resolveHabitConfigApplyFrom(targetDay);
+    const dayMode = getRutinaDayMode(targetDay);
     // Histórico: solo ese día. Hoy/futuro: forward (default). Override vía options.applyScope.
     const effectiveApplyScope = applyScopeOption
       || (dayMode === 'historical' ? 'day' : 'forward');
 
     try {
-      const originalConfig = rutina?.config?.[section]?.[itemId]
-        ? { ...rutina.config[section][itemId] }
+      const originalConfig = targetRutinaRecord?.config?.[section]?.[itemId]
+        ? { ...targetRutinaRecord.config[section][itemId] }
         : null;
 
       // Normalizar configuración - incluir todos los campos necesarios
@@ -1036,27 +834,24 @@ export const RutinasProvider = ({ children }) => {
         }
       }
 
-      const currentSectionConfig = (rutina?.config?.[section]) || {};
-      const mergedSectionConfig = {
-        ...currentSectionConfig,
-        [itemId]: normalizedConfig,
-      };
-
       const updateData = {
-        _id: targetRutinaId,
         config: {
-          [section]: mergedSectionConfig,
+          [section]: { [itemId]: normalizedConfig },
         },
       };
 
-      const currentItemValue = rutina?.[section]?.[itemId];
+      const currentItemValue = targetRutinaRecord?.[section]?.[itemId];
       const reshapedValue = ensureHabitCompletionShape(currentItemValue, normalizedConfig);
       if (rutinaItemValuesDiffer(currentItemValue, reshapedValue)) {
         updateData[section] = { [itemId]: reshapedValue };
       }
 
-      await clienteAxios.put(`/api/rutinas/${targetRutinaId}`, updateData);
-      patchRutinaItemConfig(targetRutinaId, section, itemId, normalizedConfig);
+      if (targetRutinaRecord && !isRutinaDraftId(targetRutinaRecord._id)) {
+        await rutinasService.updateRutina(targetRutinaRecord._id, updateData);
+        patchRutinaItemConfig(targetRutinaRecord._id, section, itemId, normalizedConfig);
+      } else {
+        upsertRutina(await rutinasService.saveDay(targetDay, updateData));
+      }
 
       if (undoScope === 'rutinas') {
         recordRutinaConfigAction(undoRecorder, {
@@ -1088,7 +883,7 @@ export const RutinasProvider = ({ children }) => {
       handleError(error, 'updateItemConfiguration', 'Error inesperado al actualizar configuración');
       return { updated: false, error: error.message };
     }
-  }, [rutina, rutinas, enqueueSnackbar, handleError, autoUpdateHabitPreferences, patchRutinaItemConfig, updateUserHabitPreference, undoScope, undoRecorder]);
+  }, [rutina, enqueueSnackbar, handleError, autoUpdateHabitPreferences, patchRutinaItemConfig, resolveRecord, updateUserHabitPreference, upsertRutina, undoScope, undoRecorder]);
 
   // Eliminar una rutina
   const deleteRutina = useCallback(async (rutinaId) => {
@@ -1100,25 +895,7 @@ export const RutinasProvider = ({ children }) => {
       setLoading(true);
       const rutinaToDelete = rutinas.find((r) => r._id === rutinaId) || rutina;
       await rutinasService.deleteRutina(rutinaId);
-      setRutinas(prevRutinas => {
-        const newRutinas = prevRutinas.filter(r => r._id !== rutinaId);
-        const { rutinasWithHist } = attachHistorial(newRutinas);
-        if (rutina && rutina._id === rutinaId) {
-          if (rutinasWithHist.length > 0) {
-            setRutina({
-              ...rutinasWithHist[0],
-              _page: 1,
-              _totalPages: rutinasWithHist.length
-            });
-            setCurrentPage(1);
-          } else {
-            setRutina(null);
-            setCurrentPage(1);
-          }
-        }
-        setTotalPages(rutinasWithHist.length);
-        return rutinasWithHist;
-      });
+      updateRutinas((list) => list.filter((r) => r._id !== rutinaId));
       if (undoScope === 'rutinas' && rutinaToDelete) {
         recordRutinaCrudAction(undoRecorder, ACTION_TYPES.DELETE, null, rutinaToDelete);
       }
@@ -1131,7 +908,7 @@ export const RutinasProvider = ({ children }) => {
     } finally {
       setLoading(false);
     }
-  }, [rutina, rutinas, enqueueSnackbar, undoScope, undoRecorder]);
+  }, [rutina, rutinas, enqueueSnackbar, undoScope, undoRecorder, updateRutinas]);
 
   // Sincronizar rutina con configuración global
   const syncRutinaWithGlobal = useCallback(async (rutinaId) => {
@@ -1172,19 +949,18 @@ export const RutinasProvider = ({ children }) => {
     rutinas,
     loading,
     error,
-    currentPage,
-    totalPages,
+    today,
     viewDate,
     setViewDate,
-    previewRutinaDate,
-    setRutina,
+    isDayKnown,
+    historyReady: loadedFrom !== null,
+    loadDay,
+    ensureToday,
     fetchRutinas,
     getRutinaById,
     markItemComplete,
     deferHabitItem,
     postponeHabitFranja,
-    handlePrevious,
-    handleNext,
     updateItemConfiguration,
     patchRutinaItemConfig,
     patchRutinaSection,
@@ -1196,18 +972,18 @@ export const RutinasProvider = ({ children }) => {
     rutinas,
     loading,
     error,
-    currentPage,
-    totalPages,
+    today,
     viewDate,
-    previewRutinaDate,
-    setRutina,
+    setViewDate,
+    isDayKnown,
+    loadedFrom,
+    loadDay,
+    ensureToday,
     fetchRutinas,
     getRutinaById,
     markItemComplete,
     deferHabitItem,
     postponeHabitFranja,
-    handlePrevious,
-    handleNext,
     updateItemConfiguration,
     patchRutinaItemConfig,
     patchRutinaSection,

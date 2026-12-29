@@ -1,4 +1,4 @@
-import { addDays, format, isAfter, startOfDay, subDays } from 'date-fns';
+import { format } from 'date-fns';
 import { es } from '../../utils/localeEs.js';
 import { formatDateForAPI, getNormalizedToday, parseAPIDate } from '../../utils/dateUtils.js';
 import { normalizeTimeOfDay, VALID_TIME_OF_DAY } from '../../utils/timeOfDayUtils.js';
@@ -11,6 +11,7 @@ import {
 import { isHabitCompletedOnRutinaDay } from '../desktop/rutinaDesktopUtils.js';
 import { isHabitHiddenByDeferral } from './rutinaPostponeUtils.js';
 import { getRutinaDayMode } from '../../utils/rutinaDayMode.js';
+import { isFlexiblePeriodic } from '../engine/habitVisibilityEngine.js';
 
 export {
   getRutinaDayMode,
@@ -34,6 +35,37 @@ function resolveEffectiveDailyHorarios(config = {}, itemValue) {
   return [];
 }
 
+const ANY_TIME_GROUP = 'GENERAL';
+
+/**
+ * Hábitos de un día pasado agrupados por franja, hechos y pendientes juntos y siempre en el
+ * mismo orden: al marcar rápido, ningún icono cambia de lugar bajo el dedo.
+ * @returns {{ key: string, entries: object[] }[]}
+ */
+export function groupHistoricalDayEntriesByFranja({ rutina, cadenceBuckets = [], allRutinas = [] }) {
+  const { visibleItems } = calculateDayLinkedVisibleItems(rutina, null, {}, {
+    cadenceBuckets, allRutinas, includeOptional: true,
+  });
+  const visible = new Set(visibleItems.map((v) => `${v.section}:${v.itemId}:${v.franjaKey ?? ''}`));
+  const groups = new Map([...VALID_TIME_OF_DAY, ANY_TIME_GROUP].map((key) => [key, []]));
+
+  cadenceBuckets.flatMap((bucket) => bucket.items || []).forEach((entry) => {
+    const base = `${entry.section}:${entry.itemId}:`;
+    VALID_TIME_OF_DAY.forEach((franja) => {
+      if (visible.has(base + franja)) groups.get(franja).push({ ...entry, franjaKey: franja });
+    });
+    if (visible.has(base)) {
+      const horarios = normalizeTimeOfDay(entry.config?.horarios);
+      const key = horarios.length === 1 ? horarios[0] : ANY_TIME_GROUP;
+      groups.get(key).push(entry);
+    }
+  });
+
+  return [...groups]
+    .filter(([, entries]) => entries.length > 0)
+    .map(([key, entries]) => ({ key, entries }));
+}
+
 /**
  * Ítems/franjas visibles vinculados al día (hoy e histórico).
  * - Cuenta por franja (slot) en hábitos diarios multi-franja.
@@ -50,9 +82,11 @@ export function calculateDayLinkedVisibleItems(
     return { visibleItems: [], completedItems: [], deferredCount: 0 };
   }
 
-  const { customSections = [], allRutinas = [] } = options || {};
+  const {
+    customSections = [], allRutinas = [], includeOptional = false, cadenceBuckets = null,
+  } = options || {};
 
-  const buckets = groupRutinaHabitsByCadence({
+  const buckets = cadenceBuckets ?? groupRutinaHabitsByCadence({
     rutina,
     habits: customHabits,
     habitsPreferences,
@@ -60,6 +94,7 @@ export function calculateDayLinkedVisibleItems(
     iconsMap: null,
   });
 
+  const isHistorical = getRutinaDayMode(rutina.fecha) === 'historical';
   const visibleItems = [];
   const completedItems = [];
   const seen = new Set();
@@ -132,6 +167,10 @@ export function calculateDayLinkedVisibleItems(
       }
 
       const isCompleted = isHabitMarkedCompleteForConfig(entry.config, itemValue);
+      // En un día pasado, un hábito sin día fijo se ofrece pero no era obligatorio ese día
+      const isOptional = isHistorical && !isCompleted && isFlexiblePeriodic(entry.config);
+      if (isOptional && !includeOptional) return;
+
       if (
         !isCompleted
         && isHabitHiddenByDeferral({
@@ -219,30 +258,6 @@ export function findRutinaByDateStr(rutinas = [], dateStr) {
   }) ?? null;
 }
 
-export function normalizeRutinaNavigateDate(date) {
-  if (!date) return formatDateForAPI(getNormalizedToday());
-  try {
-    return formatDateForAPI(parseAPIDate(date));
-  } catch {
-    return formatDateForAPI(getNormalizedToday());
-  }
-}
-
-function getActiveDateStr({ activeDate, activeRutinaId, rutinas = [] }) {
-  if (activeDate) return normalizeRutinaNavigateDate(activeDate);
-  if (activeRutinaId) {
-    const active = rutinas.find((r) => r._id === activeRutinaId);
-    if (active?.fecha) {
-      try {
-        return formatDateForAPI(parseAPIDate(active.fecha));
-      } catch {
-        // fall through
-      }
-    }
-  }
-  return formatDateForAPI(getNormalizedToday());
-}
-
 export function resolveHabitConfigApplyFrom(rutinaOrDate, today = getNormalizedToday()) {
   const fallback = formatDateForAPI(today);
   if (!rutinaOrDate) return fallback;
@@ -257,45 +272,4 @@ export function resolveHabitConfigApplyFrom(rutinaOrDate, today = getNormalizedT
 export function isForwardConfigScope(scope) {
   const normalized = (scope || 'forward').toString().toLowerCase();
   return normalized === 'forward' || normalized === 'today';
-}
-
-export function resolveRutinaNavigateTarget({
-  direction,
-  date,
-  rutinas = [],
-  activeRutinaId,
-  activeDate,
-  today = getNormalizedToday(),
-}) {
-  const todayStart = startOfDay(today);
-
-  if (direction === 'today' || direction === 'pick') {
-    const targetStr = normalizeRutinaNavigateDate(date);
-    const cached = findRutinaByDateStr(rutinas, targetStr);
-    if (cached?._id) {
-      return { type: 'select', rutinaId: cached._id, date: targetStr };
-    }
-    const targetDay = startOfDay(parseAPIDate(targetStr));
-    if (isAfter(targetDay, todayStart)) {
-      return { type: 'preview', date: targetStr };
-    }
-    return { type: 'ensure', date: targetStr };
-  }
-
-  if (direction === 'prev' || direction === 'next') {
-    const activeStr = getActiveDateStr({ activeDate, activeRutinaId, rutinas });
-    const activeDay = startOfDay(parseAPIDate(activeStr));
-    const shifted = direction === 'prev' ? subDays(activeDay, 1) : addDays(activeDay, 1);
-    const targetStr = formatDateForAPI(shifted);
-    const cached = findRutinaByDateStr(rutinas, targetStr);
-    if (cached?._id) {
-      return { type: 'select', rutinaId: cached._id, date: targetStr };
-    }
-    if (isAfter(shifted, todayStart)) {
-      return { type: 'preview', date: targetStr };
-    }
-    return { type: 'ensure', date: targetStr };
-  }
-
-  return { type: 'noop' };
 }

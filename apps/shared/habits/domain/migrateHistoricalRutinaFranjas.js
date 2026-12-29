@@ -59,3 +59,18 @@ export function buildHistoricalFranjaMigrationPayload(
   if (!hasConfigChange) delete updatePayload.config;
   return updatePayload;
 }
+
+/** Rutina histórica con las franjas completadas para mostrarla. No guarda nada. */
+export function withHistoricalFranjas(rutina, habitsPreferences = {}, habits = null) {
+  const payload = buildHistoricalFranjaMigrationPayload(rutina, habitsPreferences, habits);
+  if (!payload) return rutina;
+  const { _id: _omitId, config = {}, ...sections } = payload;
+  const next = { ...rutina, config: { ...(rutina.config || {}) } };
+  Object.entries(config).forEach(([section, items]) => {
+    next.config[section] = { ...(next.config[section] || {}), ...items };
+  });
+  Object.entries(sections).forEach(([section, items]) => {
+    next[section] = { ...(next[section] || {}), ...items };
+  });
+  return next;
+}

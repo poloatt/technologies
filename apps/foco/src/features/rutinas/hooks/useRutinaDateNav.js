@@ -1,81 +1,27 @@
 import { useCallback, useMemo, useState } from 'react';
-import { startOfDay } from 'date-fns';
-import { useRutinas, useHabits } from '@shared/context';
-import useHabitsPreferences from '@shared/hooks/useHabitsPreferences';
-import { formatDateForAPI, getNormalizedToday, parseAPIDate } from '@shared/utils/dateUtils';
+import { addDays, subDays } from 'date-fns';
+import { useRutinas } from '@shared/context';
+import { formatDateForAPI, getNormalizedToday } from '@shared/utils/dateUtils';
 import { RUTINA_FUTURE_PREVIEW_COPY, RUTINA_HISTORICAL_COPY } from '@shared/copy/agendaTerminology';
-import {
-  getRutinaCompletionStats,
-  getRutinaDayMode,
-  resolveRutinaNavigateTarget,
-  resolveEffectiveRutinaView,
-} from '@shared/habits';
-import { ensureRutinaForDate } from '../lib/ensureRutinaForDate';
+import { getRutinaCompletionStats } from '@shared/habits';
+import useRutinaDay from './useRutinaDay';
 
 /**
  * Navegación diaria del date hero de rutinas (fecha, Hoy, ‹ ›, picker).
  */
 export function useRutinaDateNav() {
+  const { viewDate, today, setViewDate } = useRutinas();
+  const day = formatDateForAPI(viewDate);
   const {
-    rutina,
-    rutinas,
-    loading,
-    viewDate,
-    previewRutinaDate,
-    getRutinaById,
-    fetchRutinas,
-  } = useRutinas();
-  const { habits, customSections } = useHabits();
-  const { habitsPreferences, prefsReady } = useHabitsPreferences();
-  const habitPrefs = prefsReady ? (habitsPreferences || {}) : {};
+    rutina: effectiveRutina, dayMode, loading, habits, habitPrefs, customSections, rutinas,
+  } = useRutinaDay(day);
 
   const [datePickerAnchor, setDatePickerAnchor] = useState(null);
   const datePickerOpen = Boolean(datePickerAnchor);
 
-  const applyNavigateTarget = useCallback(async (target) => {
-    if (!target || target.type === 'noop') return;
-
-    if (target.type === 'select') {
-      await getRutinaById(target.rutinaId);
-      return;
-    }
-
-    if (target.type === 'preview') {
-      previewRutinaDate(parseAPIDate(target.date));
-      return;
-    }
-
-    if (target.type === 'ensure') {
-      await ensureRutinaForDate(parseAPIDate(target.date), {
-        rutinas,
-        getRutinaById,
-        fetchRutinas,
-      });
-    }
-  }, [fetchRutinas, getRutinaById, previewRutinaDate, rutinas]);
-
-  const resolveTarget = useCallback((direction, date) => resolveRutinaNavigateTarget({
-    direction,
-    date,
-    rutinas,
-    activeRutinaId: rutina?._id,
-    activeDate: viewDate,
-  }), [rutina?._id, rutinas, viewDate]);
-
-  const onPrevious = useCallback(async () => {
-    if (loading) return;
-    await applyNavigateTarget(resolveTarget('prev'));
-  }, [applyNavigateTarget, loading, resolveTarget]);
-
-  const onNext = useCallback(async () => {
-    if (loading) return;
-    await applyNavigateTarget(resolveTarget('next'));
-  }, [applyNavigateTarget, loading, resolveTarget]);
-
-  const goToToday = useCallback(async () => {
-    if (loading) return;
-    await applyNavigateTarget(resolveTarget('today', getNormalizedToday()));
-  }, [applyNavigateTarget, loading, resolveTarget]);
+  const onPrevious = useCallback(() => setViewDate(subDays(viewDate, 1)), [setViewDate, viewDate]);
+  const onNext = useCallback(() => setViewDate(addDays(viewDate, 1)), [setViewDate, viewDate]);
+  const goToToday = useCallback(() => setViewDate(getNormalizedToday()), [setViewDate]);
 
   const handleDateClick = useCallback((event) => {
     setDatePickerAnchor(event.currentTarget);
@@ -85,54 +31,21 @@ export function useRutinaDateNav() {
     setDatePickerAnchor(null);
   }, []);
 
-  const handleDateChange = useCallback(async (newDate) => {
+  const handleDateChange = useCallback((newDate) => {
     if (!newDate) return;
-    try {
-      await applyNavigateTarget(resolveTarget('pick', startOfDay(newDate)));
-    } finally {
-      handleDatePickerClose();
-    }
-  }, [applyNavigateTarget, handleDatePickerClose, resolveTarget]);
-
-  const currentDate = useMemo(
-    () => startOfDay(viewDate || getNormalizedToday()),
-    [viewDate],
-  );
-
-  const viewingToday = useMemo(() => {
-    try {
-      return formatDateForAPI(currentDate) === formatDateForAPI(getNormalizedToday());
-    } catch {
-      return false;
-    }
-  }, [currentDate]);
-
-  const dayMode = useMemo(
-    () => getRutinaDayMode(currentDate),
-    [currentDate],
-  );
-
-  const effectiveView = useMemo(
-    () => resolveEffectiveRutinaView({
-      rutina,
-      viewDate,
-      habits,
-      habitsPreferences: habitPrefs,
-      rutinas,
-      customSections,
-    }),
-    [rutina, viewDate, habits, habitPrefs, rutinas, customSections],
-  );
+    setViewDate(newDate);
+    handleDatePickerClose();
+  }, [handleDatePickerClose, setViewDate]);
 
   const completionStats = useMemo(
-    () => getRutinaCompletionStats(effectiveView.rutina, habits, habitPrefs, {
+    () => getRutinaCompletionStats(effectiveRutina, habits, habitPrefs, {
       customSections,
       allRutinas: rutinas,
     }),
-    [effectiveView.rutina, habits, habitPrefs, customSections, rutinas],
+    [effectiveRutina, habits, habitPrefs, customSections, rutinas],
   );
 
-  const completionPercentage = effectiveView.rutina ? completionStats.percentage : 0;
+  const completionPercentage = completionStats.percentage;
   const totalCompleted = completionStats.completed;
   const totalVisible = completionStats.total;
   const deferredCount = completionStats.deferredCount || 0;
@@ -156,13 +69,11 @@ export function useRutinaDateNav() {
     onNext,
     prevTooltip: 'Día anterior',
     nextTooltip: 'Día siguiente',
-    prevDisabled: loading,
-    nextDisabled: loading,
-  }), [loading, onNext, onPrevious]);
+  }), [onNext, onPrevious]);
 
   return {
-    currentDate,
-    viewingToday,
+    currentDate: viewDate,
+    viewingToday: day === today,
     dayMode,
     loading,
     completionPercentage,

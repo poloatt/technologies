@@ -14,6 +14,7 @@ import {
 } from '../utils/rutinaCompletitudUtils.js';
 import logger from '../utils/logger.js';
 import mongoose from 'mongoose';
+import { plainCloneDeep } from '@attadia/shared/habits';
 import { toLogicalDayUtcStart, toLogicalDayUtcEnd } from '@attadia/shared/utils/dateUtils.js';
 
 class RutinasController extends BaseController {
@@ -28,6 +29,8 @@ class RutinasController extends BaseController {
     this.getAdminStats = this.getAdminStats.bind(this);
     this.create = this.create.bind(this);
     this.update = this.update.bind(this);
+    this.getByDay = this.getByDay.bind(this);
+    this.upsertDay = this.upsertDay.bind(this);
     this.getAll = this.getAll.bind(this);
     this.verifyDate = this.verifyDate.bind(this);
     this.getById = this.getById.bind(this);
@@ -79,6 +82,148 @@ class RutinasController extends BaseController {
         details: error.message 
       });
     }
+  }
+
+  /** Crea el registro de un día con la configuración de hábitos vigente. */
+  async crearRutinaDelDia(usuarioId, fecha, { nombre, reqConfig, useGlobalConfig = true } = {}) {
+    const usuarioConfig = await Users.findById(usuarioId)
+      .select('customHabits preferences.rutinasConfig preferences.customHabitSections')
+      .lean();
+    const seccionesValidas = getValidHabitSections(usuarioConfig);
+    // Función helper para normalizar horarios
+    const normalizeHorarios = (horarios) => {
+      if (!horarios) return [];
+      if (typeof horarios === 'string') horarios = [horarios];
+      if (!Array.isArray(horarios)) return [];
+      
+      const validHorarios = ['MAÑANA', 'TARDE', 'NOCHE'];
+      return horarios
+        .map(h => String(h).toUpperCase())
+        .filter(h => validHorarios.includes(h))
+        .filter((h, index, arr) => arr.indexOf(h) === index) // Eliminar duplicados
+        .sort();
+    };
+
+    const normalizeItemConfig = (cfg = {}, defaultTipo = 'DIARIO') => {
+      const tipo = String(cfg?.tipo || defaultTipo).toUpperCase();
+      const frecuencia = Number(cfg?.frecuencia || 1);
+      const activo = cfg?.activo !== false;
+      const diasSemana = Array.isArray(cfg?.diasSemana) ? cfg.diasSemana : [];
+      const diasMes = Array.isArray(cfg?.diasMes) ? cfg.diasMes : [];
+      const horarios = normalizeHorarios(cfg?.horarios);
+      // periodo por defecto según tipo
+      const periodo =
+        cfg?.periodo ||
+        (tipo === 'SEMANAL' ? 'CADA_SEMANA' : (tipo === 'MENSUAL' ? 'CADA_MES' : 'CADA_DIA'));
+
+      return {
+        tipo,
+        diasSemana,
+        diasMes,
+        horarios,
+        frecuencia: Number.isFinite(frecuencia) ? Math.max(1, frecuencia) : 1,
+        periodo,
+        activo
+      };
+    };
+
+    const buildDefaultFullConfig = async () => {
+      const full = {};
+      seccionesValidas.forEach((section) => {
+        full[section] = {};
+      });
+
+      try {
+        applyCustomHabitsToRutinaConfig(
+          usuarioConfig?.customHabits,
+          usuarioConfig?.preferences?.rutinasConfig,
+          seccionesValidas,
+          normalizeItemConfig,
+          full,
+        );
+      } catch (error) {
+        logger.warn('[rutinasController] Error al obtener hábitos personalizados al crear rutina', error);
+      }
+
+      return full;
+    };
+
+    // Skip ObjectId-shaped / metadata keys that can appear in corrupted rutinasConfig
+    const CONFIG_SECTION_SKIP = new Set(['_metadata', '_id', 'buffer']);
+
+    const mergeConfigInto = (target, source) => {
+      if (!source || typeof source !== 'object') return target;
+      Object.keys(source).forEach((section) => {
+        if (CONFIG_SECTION_SKIP.has(section) || !source[section] || typeof source[section] !== 'object' || Array.isArray(source[section])) return;
+        if (!target[section]) target[section] = {};
+        Object.entries(source[section]).forEach(([itemId, cfg]) => {
+          if (CONFIG_SECTION_SKIP.has(itemId) || !cfg || typeof cfg !== 'object' || Array.isArray(cfg)) return;
+          if (!target[section][itemId]) {
+            target[section][itemId] = normalizeItemConfig(cfg);
+            return;
+          }
+          target[section][itemId] = {
+            ...target[section][itemId],
+            ...normalizeItemConfig(cfg, target[section][itemId]?.tipo || 'DIARIO'),
+          };
+        });
+      });
+      return target;
+    };
+
+    // Base defaults (ahora incluye hábitos personalizados y sus configuraciones globales)
+    const configCompleta = await buildDefaultFullConfig();
+    
+    logger.dev('[rutinasController] Configuración inicial construida', {
+      sections: Object.keys(configCompleta),
+      bodyCareCount: Object.keys(configCompleta.bodyCare || {}).length,
+      nutricionCount: Object.keys(configCompleta.nutricion || {}).length,
+      ejercicioCount: Object.keys(configCompleta.ejercicio || {}).length,
+      cleaningCount: Object.keys(configCompleta.cleaning || {}).length
+    });
+
+    // 1) Si el frontend envía config explícita (RutinaForm), mergearla sobre la base
+    const hasReqConfig = reqConfig && typeof reqConfig === 'object' && Object.keys(reqConfig).length > 0;
+
+    if (hasReqConfig) {
+      logger.dev('[rutinasController] Usando config enviada por el cliente al crear rutina');
+      mergeConfigInto(configCompleta, reqConfig);
+    }
+
+    // 2) Re-aplicar plantilla global solo si se pide y no vino config del cliente
+    //    (buildDefaultFullConfig ya incluye prefs; evita pisar overrides del request)
+    if (useGlobalConfig && !hasReqConfig) {
+      const globalConfig = usuarioConfig?.preferences?.rutinasConfig;
+      if (globalConfig) {
+        logger.dev('[rutinasController] Re-aplicando configuración global a nueva rutina');
+        mergeConfigInto(configCompleta, globalConfig);
+      }
+    }
+
+    // Strip keys that break Mongoose ObjectId casting if they leaked into config
+    if (configCompleta && typeof configCompleta === 'object') {
+      delete configCompleta._id;
+      delete configCompleta.buffer;
+      delete configCompleta._metadata;
+    }
+
+    const completionSections = buildEmptyCompletionSections(
+      usuarioConfig?.customHabits,
+      seccionesValidas,
+      configCompleta,
+    );
+
+    const nuevaRutina = new this.Model({
+      nombre: nombre || 'Mi Rutina',
+      // Guardar SIEMPRE la fecha normalizada al inicio del día del usuario
+      fecha,
+      usuario: usuarioId,
+      config: configCompleta,
+      ...completionSections,
+    });
+
+    await nuevaRutina.save();
+    return nuevaRutina;
   }
 
   async create(req, res) {
@@ -136,148 +281,14 @@ class RutinasController extends BaseController {
         });
       }
       
-      // --- Construir configuración completa (evitar config vacío/incompleto) ---
-      const usuarioConfig = await Users.findById(req.user.id)
-        .select('customHabits preferences.rutinasConfig preferences.customHabitSections')
-        .lean();
-      const seccionesValidas = getValidHabitSections(usuarioConfig);
-      // Función helper para normalizar horarios
-      const normalizeHorarios = (horarios) => {
-        if (!horarios) return [];
-        if (typeof horarios === 'string') horarios = [horarios];
-        if (!Array.isArray(horarios)) return [];
-        
-        const validHorarios = ['MAÑANA', 'TARDE', 'NOCHE'];
-        return horarios
-          .map(h => String(h).toUpperCase())
-          .filter(h => validHorarios.includes(h))
-          .filter((h, index, arr) => arr.indexOf(h) === index) // Eliminar duplicados
-          .sort();
-      };
-
-      const normalizeItemConfig = (cfg = {}, defaultTipo = 'DIARIO') => {
-        const tipo = String(cfg?.tipo || defaultTipo).toUpperCase();
-        const frecuencia = Number(cfg?.frecuencia || 1);
-        const activo = cfg?.activo !== false;
-        const diasSemana = Array.isArray(cfg?.diasSemana) ? cfg.diasSemana : [];
-        const diasMes = Array.isArray(cfg?.diasMes) ? cfg.diasMes : [];
-        const horarios = normalizeHorarios(cfg?.horarios);
-        // periodo por defecto según tipo
-        const periodo =
-          cfg?.periodo ||
-          (tipo === 'SEMANAL' ? 'CADA_SEMANA' : (tipo === 'MENSUAL' ? 'CADA_MES' : 'CADA_DIA'));
-
-        return {
-          tipo,
-          diasSemana,
-          diasMes,
-          horarios,
-          frecuencia: Number.isFinite(frecuencia) ? Math.max(1, frecuencia) : 1,
-          periodo,
-          activo
-        };
-      };
-
-      const buildDefaultFullConfig = async () => {
-        const full = {};
-        seccionesValidas.forEach((section) => {
-          full[section] = {};
-        });
-
-        try {
-          applyCustomHabitsToRutinaConfig(
-            usuarioConfig?.customHabits,
-            usuarioConfig?.preferences?.rutinasConfig,
-            seccionesValidas,
-            normalizeItemConfig,
-            full,
-          );
-        } catch (error) {
-          logger.warn('[rutinasController] Error al obtener hábitos personalizados al crear rutina', error);
-        }
-
-        return full;
-      };
-
-      // Skip ObjectId-shaped / metadata keys that can appear in corrupted rutinasConfig
-      const CONFIG_SECTION_SKIP = new Set(['_metadata', '_id', 'buffer']);
-
-      const mergeConfigInto = (target, source) => {
-        if (!source || typeof source !== 'object') return target;
-        Object.keys(source).forEach((section) => {
-          if (CONFIG_SECTION_SKIP.has(section) || !source[section] || typeof source[section] !== 'object' || Array.isArray(source[section])) return;
-          if (!target[section]) target[section] = {};
-          Object.entries(source[section]).forEach(([itemId, cfg]) => {
-            if (CONFIG_SECTION_SKIP.has(itemId) || !cfg || typeof cfg !== 'object' || Array.isArray(cfg)) return;
-            if (!target[section][itemId]) {
-              target[section][itemId] = normalizeItemConfig(cfg);
-              return;
-            }
-            target[section][itemId] = {
-              ...target[section][itemId],
-              ...normalizeItemConfig(cfg, target[section][itemId]?.tipo || 'DIARIO'),
-            };
-          });
-        });
-        return target;
-      };
-
-      // Base defaults (ahora incluye hábitos personalizados y sus configuraciones globales)
-      const configCompleta = await buildDefaultFullConfig();
-      
-      logger.dev('[rutinasController] Configuración inicial construida', {
-        sections: Object.keys(configCompleta),
-        bodyCareCount: Object.keys(configCompleta.bodyCare || {}).length,
-        nutricionCount: Object.keys(configCompleta.nutricion || {}).length,
-        ejercicioCount: Object.keys(configCompleta.ejercicio || {}).length,
-        cleaningCount: Object.keys(configCompleta.cleaning || {}).length
+      const nuevaRutina = await this.crearRutinaDelDia(req.user.id, fechaNormalizada, {
+        nombre,
+        reqConfig: req.body?.config,
+        useGlobalConfig,
       });
 
-      // 1) Si el frontend envía config explícita (RutinaForm), mergearla sobre la base
-      const reqConfig = req.body?.config;
-      const hasReqConfig = reqConfig && typeof reqConfig === 'object' && Object.keys(reqConfig).length > 0;
-
-      if (hasReqConfig) {
-        logger.dev('[rutinasController] Usando config enviada por el cliente al crear rutina');
-        mergeConfigInto(configCompleta, reqConfig);
-      }
-
-      // 2) Re-aplicar plantilla global solo si se pide y no vino config del cliente
-      //    (buildDefaultFullConfig ya incluye prefs; evita pisar overrides del request)
-      if (useGlobalConfig && !hasReqConfig) {
-        const globalConfig = usuarioConfig?.preferences?.rutinasConfig;
-        if (globalConfig) {
-          logger.dev('[rutinasController] Re-aplicando configuración global a nueva rutina');
-          mergeConfigInto(configCompleta, globalConfig);
-        }
-      }
-
-      // Strip keys that break Mongoose ObjectId casting if they leaked into config
-      if (configCompleta && typeof configCompleta === 'object') {
-        delete configCompleta._id;
-        delete configCompleta.buffer;
-        delete configCompleta._metadata;
-      }
-
-      const completionSections = buildEmptyCompletionSections(
-        usuarioConfig?.customHabits,
-        seccionesValidas,
-        configCompleta,
-      );
-
-      const nuevaRutina = new this.Model({
-        nombre: nombre || 'Mi Rutina',
-        // Guardar SIEMPRE la fecha normalizada al inicio del día del usuario
-        fecha: fechaNormalizada,
-        usuario: req.user.id,
-        config: configCompleta,
-        ...completionSections,
-      });
-
-      await nuevaRutina.save();
-      
       logger.info(`[rutinasController] Rutina creada`, { id: nuevaRutina._id, fecha: fechaNormalizada.toISOString() });
-      
+
       // Convertir el objeto a un objeto plano y asegurar que el _id sea un string
       const rutinaResponse = nuevaRutina.toObject();
       rutinaResponse._id = rutinaResponse._id.toString();
@@ -351,6 +362,76 @@ class RutinasController extends BaseController {
     }
   }
 
+  /** Aplica marcas, configuración y aplazamientos, y recalcula la completitud. */
+  async aplicarCambios(currentRutina, body) {
+    const filtro = { _id: currentRutina._id, usuario: currentRutina.usuario };
+    const sectionKeys = collectRutinaUpdateSectionKeys(currentRutina, body);
+    const patches = buildRutinaUpdatePatches(currentRutina, body, sectionKeys);
+    const updateOps = buildRutinaUpdateSetOps(patches, body, currentRutina);
+
+    const updated = await this.Model.findOneAndUpdate(filtro, { $set: updateOps }, { new: true, lean: true });
+    if (!updated) return null;
+
+    // Copia: el cálculo completa configuraciones faltantes en el objeto que recibe
+    const { _id, usuario, ...datos } = updated;
+    const completitudFields = calculateRutinaCompletitud(plainCloneDeep(datos));
+    await this.Model.updateOne(filtro, { $set: completitudFields });
+    return { ...updated, ...completitudFields, _id: updated._id.toString() };
+  }
+
+  /** Día YYYY-MM-DD de la ruta como medianoche UTC; null si no es una fecha real. */
+  parseDia(valor) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(valor || '')) return null;
+    const fecha = new Date(`${valor}T00:00:00.000Z`);
+    return !Number.isNaN(fecha.getTime()) && fecha.toISOString().startsWith(valor) ? fecha : null;
+  }
+
+  // GET /api/rutinas/dia/:fecha — registro del día o null (no lo crea)
+  async getByDay(req, res) {
+    try {
+      const fecha = this.parseDia(req.params.fecha);
+      if (!fecha) return res.status(400).json({ error: 'Fecha inválida' });
+      res.json(await this.Model.findOne({ fecha, usuario: req.user.id }).lean());
+    } catch (error) {
+      console.error('Error al obtener la rutina del día:', error);
+      res.status(500).json({ error: 'Error al obtener la rutina del día' });
+    }
+  }
+
+  // PUT /api/rutinas/dia/:fecha — guarda cambios en el día y lo crea si aún no existe
+  async upsertDay(req, res) {
+    try {
+      const fecha = this.parseDia(req.params.fecha);
+      if (!fecha) return res.status(400).json({ error: 'Fecha inválida' });
+
+      const usuario = req.user.id;
+      const buscar = () => this.Model.findOne({ fecha, usuario });
+      let rutina = await buscar();
+      if (!rutina) {
+        const user = await Users.findById(usuario).select('preferences.timezone');
+        const hoy = timezoneUtils.normalizeToStartOfDay(new Date(), timezoneUtils.getUserTimezone(user));
+        if (fecha > hoy) {
+          return res.status(400).json({ error: 'No se puede registrar un día futuro' });
+        }
+        try {
+          rutina = await this.crearRutinaDelDia(usuario, fecha);
+        } catch (error) {
+          // Dos marcas a la vez sobre un día nuevo: la segunda usa el registro de la primera
+          rutina = await buscar();
+          if (!rutina) throw error;
+        }
+      }
+
+      const { fecha: _fecha, ...cambios } = req.body || {};
+      const responseObj = await this.aplicarCambios(rutina, cambios);
+      if (!responseObj) return res.status(404).json({ error: 'Rutina no encontrada' });
+      res.json(responseObj);
+    } catch (error) {
+      console.error('Error al guardar el día:', error);
+      res.status(500).json({ error: 'Error al guardar el día' });
+    }
+  }
+
   async update(req, res) {
     try {
       const { id } = req.params;
@@ -392,34 +473,10 @@ class RutinasController extends BaseController {
         req.body.fecha = fechaNormalizada;
       }
 
-      const sectionKeys = collectRutinaUpdateSectionKeys(currentRutina, req.body);
-      const patches = buildRutinaUpdatePatches(currentRutina, req.body, sectionKeys);
-      const updateOps = buildRutinaUpdateSetOps(patches, req.body, currentRutina);
-
-      let updatedRutina = await this.Model.findOneAndUpdate(
-        { _id: id, usuario: req.user.id },
-        { $set: updateOps },
-        { new: true },
-      );
-
-      if (!updatedRutina) {
-        return res.status(404).json({ error: 'Rutina no encontrada' });
-      }
-
-      const completitudFields = calculateRutinaCompletitud(updatedRutina);
-      updatedRutina = await this.Model.findOneAndUpdate(
-        { _id: id, usuario: req.user.id },
-        { $set: completitudFields },
-        { new: true },
-      );
-
-      logger.info('Rutina actualizada', { id: updatedRutina._id });
-
-      const responseObj = await this.Model.findById(updatedRutina._id).lean();
+      const responseObj = await this.aplicarCambios(currentRutina, req.body);
       if (!responseObj) {
         return res.status(404).json({ error: 'Rutina no encontrada' });
       }
-      responseObj._id = responseObj._id.toString();
 
       res.json(responseObj);
     } catch (error) {

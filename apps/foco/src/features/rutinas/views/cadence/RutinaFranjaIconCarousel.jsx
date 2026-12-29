@@ -11,7 +11,6 @@ import { RoutineCarouselStackCluster } from '@shared/components/habits/routines'
 import useHorizontalDragScroll from '@shared/hooks/useHorizontalDragScroll';
 import useResponsive from '@shared/hooks/useResponsive';
 import { getRutinaHabitCarouselSurface } from '@shared/styles/habitCarouselStyles';
-import { hubSectionBg } from '@shared/styles/hubSectionStyles';
 
 function resolveEntryHorario(entry) {
   const focusHorario = resolveEntryFranjaFocusHorario(entry);
@@ -93,7 +92,7 @@ export default function RutinaFranjaIconCarousel({
     gap: 0.5,
     overflowX: 'auto',
     overflowY: 'hidden',
-    touchAction: 'pan-x',
+    touchAction: 'pan-x pan-y',
     overscrollBehaviorX: 'contain',
     WebkitOverflowScrolling: 'touch',
     cursor: isDragging ? 'grabbing' : 'grab',
@@ -180,7 +179,6 @@ export default function RutinaFranjaIconCarousel({
   return (
     <HabitCarouselScrollTrack
       itemCount={displayRows.length}
-      fadeColor={hubSectionBg}
       theme={theme}
       scrollTrackSx={scrollTrackSx}
       enableDragScroll={!readOnly}

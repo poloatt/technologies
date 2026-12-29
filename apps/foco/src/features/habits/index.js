@@ -15,8 +15,6 @@ export { useHabitsAgendaView } from './hooks/useHabitsAgendaView';
 // Re-exports de compatibilidad — preferir `@foco/features/rutinas`
 export {
   RutinasPage,
-  ensureRutinaForDate,
-  useEnsureRutinaForDate,
   useRutinaItemToggle,
   useRutinaBucketLocalData,
 } from '../rutinas';

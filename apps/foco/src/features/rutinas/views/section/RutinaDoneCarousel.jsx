@@ -62,7 +62,7 @@ export default function RutinaDoneCarousel({
     gap: 0.5,
     overflowX: 'auto',
     overflowY: 'hidden',
-    touchAction: 'pan-x',
+    touchAction: 'pan-x pan-y',
     overscrollBehaviorX: 'contain',
     WebkitOverflowScrolling: 'touch',
     cursor: isDragging ? 'grabbing' : 'grab',

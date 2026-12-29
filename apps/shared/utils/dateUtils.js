@@ -24,6 +24,22 @@ export const setUserTimezone = (timezone) => {
  */
 export const getUserTimezone = () => userTimezone;
 
+// Crear un Intl.DateTimeFormat es caro y getNormalizedToday se llama cientos de veces por render
+let dayFormatter = null;
+let dayFormatterTimezone = null;
+const getUserDayFormatter = () => {
+  if (dayFormatterTimezone !== userTimezone) {
+    dayFormatter = new Intl.DateTimeFormat('en-CA', {
+      timeZone: userTimezone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    });
+    dayFormatterTimezone = userTimezone;
+  }
+  return dayFormatter;
+};
+
 /**
  * Formatea una fecha para la API usando el timezone del usuario
  * Maneja específicamente el caso donde el usuario selecciona una fecha en el date picker
@@ -63,12 +79,7 @@ export const formatDateForAPI = (date) => {
     let month;
     let day;
     if (typeof date === 'string' && date.includes('T')) {
-      const formatter = new Intl.DateTimeFormat('en-CA', {
-        timeZone: userTimezone,
-        year: 'numeric',
-        month: '2-digit',
-        day: '2-digit',
-      });
+      const formatter = getUserDayFormatter();
       const parts = formatter.formatToParts(inputDate);
       year = parts.find((p) => p.type === 'year').value;
       month = parts.find((p) => p.type === 'month').value;
@@ -96,13 +107,7 @@ export const getNormalizedToday = () => {
     const now = new Date();
     
     // Obtener la fecha actual en el timezone del usuario
-    const formatter = new Intl.DateTimeFormat('en-CA', {
-      timeZone: userTimezone,
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit'
-    });
-    
+    const formatter = getUserDayFormatter();
     const parts = formatter.formatToParts(now);
     const year = parseInt(parts.find(part => part.type === 'year').value);
     const month = parseInt(parts.find(part => part.type === 'month').value) - 1; // Mes 0-indexado

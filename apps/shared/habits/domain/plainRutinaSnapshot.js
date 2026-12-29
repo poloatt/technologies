@@ -71,10 +71,11 @@ export function toPlainRutinaSnapshot(rutina) {
     plain.config = plainCloneDeep(rutina.config);
   }
 
-  Object.keys(rutina).forEach((key) => {
+  const data = rutina._doc ?? rutina;
+  Object.keys(data).forEach((key) => {
     if (RUTINA_SNAPSHOT_SKIP_KEYS.has(key)) return;
 
-    const value = rutina[key];
+    const value = data[key];
     if (value && typeof value === 'object' && !Array.isArray(value) && !(value instanceof Date)) {
       plain[key] = plainCloneDeep(value);
     }

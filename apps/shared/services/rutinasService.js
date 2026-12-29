@@ -285,69 +285,16 @@ class RutinasService {
     return false;
   }
 
-  /**
-   * Versión mejorada de markComplete que maneja el progreso
-   */
-  async markComplete(id, section, data) {
-    let itemId;
-    try {
-      if (!id || !section || !data) {
-        throw new Error('Parámetros inválidos');
-      }
+  /** Registro de un día (YYYY-MM-DD) o null si no existe. No lo crea. */
+  async getDay(day) {
+    const response = await clienteAxios.get(`/api/rutinas/dia/${day}`);
+    return response.data || null;
+  }
 
-      itemId = Object.keys(data)[0];
-      if (!itemId) throw new Error('No se proporcionó ID de ítem');
-      
-      const itemValue = data[itemId];
-      
-      // Detectar formato: objeto (nuevo formato con horarios) o boolean (legacy)
-      const isObjectFormat = typeof itemValue === 'object' && itemValue !== null && !Array.isArray(itemValue);
-      const isBooleanFormat = typeof itemValue === 'boolean';
-      
-      // Determinar si está completado para el caché y logs
-      let isCompleted = false;
-      if (isObjectFormat) {
-        // Si es objeto, verificar si algún horario está completado
-        isCompleted = Object.values(itemValue).some(Boolean);
-      } else if (isBooleanFormat) {
-        isCompleted = itemValue === true;
-      }
-      
-      // Actualizar caché local inmediatamente
-      const cacheKey = `${section}_${itemId}_completado`;
-      this.cache.set(cacheKey, isCompleted);
-      
-      // Payload: enviar el valor tal cual (objeto o boolean)
-      const payload = {
-        [section]: {
-          [itemId]: itemValue
-        },
-        _metadata: {
-          timestamp: Date.now(),
-          action: isCompleted ? 'COMPLETE' : 'UNCOMPLETE',
-          format: isObjectFormat ? 'object' : 'boolean'
-        }
-      };
-
-      const response = await clienteAxios.put(`/api/rutinas/${id}`, payload);
-      
-      if (response.data) {
-        // Invalidar caché de historial
-        this.invalidateCache(section, itemId);
-        
-        // Log simplificado: solo tick o cross
-        return response.data;
-      }
-
-      throw new Error('No se recibió respuesta del servidor');
-    } catch (error) {
-      if (itemId) {
-        this.cache.delete(`${section}_${itemId}_completado`);
-      }
-      
-      console.error(`[RutinasService] ❌ Error al marcar completación:`, error);
-      throw error;
-    }
+  /** Guarda cambios en un día y crea su registro si aún no existe. */
+  async saveDay(day, changes) {
+    const response = await clienteAxios.put(`/api/rutinas/dia/${day}`, changes);
+    return response.data;
   }
 
   /**

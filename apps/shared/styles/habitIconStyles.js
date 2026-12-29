@@ -200,7 +200,7 @@ export function getHabitCarouselIconButtonSx({
     maxWidth: size,
     maxHeight: size,
     boxSizing: 'border-box',
-    touchAction: 'pan-x',
+    touchAction: 'pan-x pan-y',
     cursor: interactive && !isDeferred ? 'pointer' : 'default',
     ...(!tone && !isDeferred && requireExpand && !isCompleted ? { opacity: 0.72 } : null),
     ...(dashed ? { borderStyle: 'dashed' } : null),

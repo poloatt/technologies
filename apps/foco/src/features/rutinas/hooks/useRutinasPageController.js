@@ -2,45 +2,28 @@ import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useSnackbar } from 'notistack';
 import { useResponsive, useScopedPageHistory } from '@shared/hooks';
 import { useRutinas, useHabits } from '@shared/context';
-import useHabitsPreferences from '@shared/hooks/useHabitsPreferences';
-import { getNormalizedToday, parseAPIDate } from '@shared/utils/dateUtils';
-import {
-  getRutinaCompletionStats,
-  getRutinaDayMode,
-  isRutinaHistorical,
-  isRutinaToday,
-  resolveRutinaNavigateTarget,
-  resolveEffectiveRutinaView,
-} from '@shared/habits';
-import { ensureRutinaForDate } from '../lib/ensureRutinaForDate';
-import useEnsureRutinaForDate from './useEnsureRutinaForDate';
+import { formatDateForAPI } from '@shared/utils/dateUtils';
+import useEnsureTodayRutina from './useEnsureTodayRutina';
 import { listenOpenHabitsManager } from '../../habits/manager';
 
 /**
  * Estado, eventos toolbar y helpers compartidos para la página Rutinas.
- * Bootstrap de datos: solo useEnsureRutinaForDate (fetch + ensure del día).
+ * Bootstrap de datos: useEnsureTodayRutina. Cada día se resuelve con useRutinaDay.
  */
 export function useRutinasPageController() {
   const { enqueueSnackbar } = useSnackbar();
-  const { isMobile, isMobileOrTablet } = useResponsive();
+  const { isMobileOrTablet } = useResponsive();
   const {
     rutina,
-    rutinas,
-    loading,
-    error,
     viewDate,
     fetchRutinas,
-    getRutinaById,
-    previewRutinaDate,
     markItemComplete,
     patchRutinaSection,
     updateItemConfiguration,
   } = useRutinas();
-  const { habits, fetchHabits, customSections } = useHabits();
-  const { habitsPreferences, prefsReady } = useHabitsPreferences();
-  const habitPrefs = prefsReady ? (habitsPreferences || {}) : {};
+  const { fetchHabits } = useHabits();
 
-  useEnsureRutinaForDate(getNormalizedToday());
+  useEnsureTodayRutina();
 
   const fetchRutinasStable = useCallback(async () => {
     await Promise.all([
@@ -80,45 +63,6 @@ export function useRutinasPageController() {
     setEditMode(true);
   }, [rutina]);
 
-  const applyNavigateTarget = useCallback(async (target) => {
-    if (!target || target.type === 'noop') return;
-
-    if (target.type === 'select') {
-      await getRutinaById(target.rutinaId);
-      return;
-    }
-
-    if (target.type === 'preview') {
-      previewRutinaDate(parseAPIDate(target.date));
-      return;
-    }
-
-    if (target.type === 'ensure') {
-      await ensureRutinaForDate(parseAPIDate(target.date), {
-        rutinas,
-        getRutinaById,
-        fetchRutinas,
-      });
-    }
-  }, [fetchRutinas, getRutinaById, previewRutinaDate, rutinas]);
-
-  const handleNavigateEvent = useCallback(async (event) => {
-    const { direction, date } = event.detail || {};
-    const target = resolveRutinaNavigateTarget({
-      direction,
-      date,
-      rutinas,
-      activeRutinaId: rutina?._id,
-      activeDate: viewDate,
-    });
-
-    try {
-      await applyNavigateTarget(target);
-    } catch {
-      // navegación silenciosa
-    }
-  }, [applyNavigateTarget, rutina?._id, rutinas, viewDate]);
-
   useEffect(() => {
     const onOpenAddHabit = () => setHabitFormOpen(true);
     const onOpenHabitsManager = () => setHabitsManagerOpen(true);
@@ -127,57 +71,16 @@ export function useRutinasPageController() {
     window.addEventListener('openAddHabit', onOpenAddHabit);
     const removeHabitsManagerListener = listenOpenHabitsManager(onOpenHabitsManager);
     window.addEventListener('editRutina', onEditRutina);
-    window.addEventListener('navigate', handleNavigateEvent);
 
     return () => {
       window.removeEventListener('openAddHabit', onOpenAddHabit);
       removeHabitsManagerListener();
       window.removeEventListener('editRutina', onEditRutina);
-      window.removeEventListener('navigate', handleNavigateEvent);
     };
-  }, [handleEditRutina, handleNavigateEvent]);
-
-  const activeFecha = rutina?.fecha ?? viewDate;
-
-  const effectiveView = useMemo(
-    () => resolveEffectiveRutinaView({
-      rutina,
-      viewDate,
-      habits,
-      habitsPreferences: habitPrefs,
-      rutinas,
-      customSections,
-    }),
-    [rutina, viewDate, habits, habitPrefs, rutinas, customSections],
-  );
-
-  const effectiveRutina = effectiveView.rutina;
-
-  const completionStats = useMemo(
-    () => getRutinaCompletionStats(effectiveRutina, habits, habitPrefs, {
-      customSections,
-      allRutinas: rutinas,
-    }),
-    [effectiveRutina, habits, habitPrefs, customSections, rutinas],
-  );
-
-  const dayMode = useMemo(
-    () => effectiveView.dayMode || getRutinaDayMode(activeFecha),
-    [effectiveView.dayMode, activeFecha],
-  );
-
-  const isViewingFutureWithoutRecord = effectiveView.isPreview;
-  const rutinaReadOnly = effectiveView.readOnly;
+  }, [handleEditRutina]);
 
   return {
-    rutina,
-    effectiveRutina,
-    rutinaReadOnly,
-    isPreview: effectiveView.isPreview,
-    rutinas,
-    loading,
-    error,
-    viewDate,
+    day: formatDateForAPI(viewDate),
     editMode,
     rutinaToEdit,
     habitsManagerOpen,
@@ -185,13 +88,6 @@ export function useRutinasPageController() {
     habitFormOpen,
     setHabitFormOpen,
     handleCloseForm,
-    handleEditRutina,
-    completionStats,
-    dayMode,
-    isViewingFutureWithoutRecord,
-    isToday: isRutinaToday(activeFecha),
-    isHistorical: isRutinaHistorical(activeFecha),
-    isMobile,
     isMobileOrTablet,
   };
 }

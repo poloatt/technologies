@@ -684,7 +684,7 @@ describe('rutinaDesktopUtils', () => {
       jest.useRealTimers();
     });
 
-    it('flexible monthly: hidden on historical Aug 30, visible in DIARIO on today Aug 31', () => {
+    it('flexible monthly: con cuota pendiente se ofrece en el pasado (Aug 30) y visible in DIARIO on today Aug 31', () => {
       jest.useFakeTimers();
       jest.setSystemTime(new Date(2026, 7, 31, 12, 0, 0));
 
@@ -714,7 +714,7 @@ describe('rutinaDesktopUtils', () => {
         habits: habitsPelu,
         iconsMap: iconsPelu,
       });
-      expect(historicalGrouped.today.map((h) => h.itemId)).not.toContain('peluqueria');
+      expect(historicalGrouped.today.map((h) => h.itemId)).toContain('peluqueria');
 
       const todayRutina = {
         ...historicalRutina,

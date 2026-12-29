@@ -2,13 +2,11 @@ import React, { useMemo, useRef, useCallback } from 'react';
 import { Box, Skeleton } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
 import { useRutinas, useHabits } from '@shared/context';
-import { resolveRutinaForDate } from '@shared/habits';
 import { buildHabitSectionIconsMap } from '@shared/utils/habitSectionIcons';
-import { getNormalizedToday } from '@shared/utils/dateUtils';
+import { formatDateForAPI } from '@shared/utils/dateUtils';
 import { getCurrentTimeOfDay } from '@shared/utils/timeOfDayUtils';
-import { isSameDay } from 'date-fns';
 import useHorizontalDragScroll from '@shared/hooks/useHorizontalDragScroll';
-import { useEnsureRutinaForDate } from '../../rutinas';
+import { useEnsureTodayRutina, useRutinaDay } from '../../rutinas';
 import useHabitsPreferences from '@shared/hooks/useHabitsPreferences';
 import { getHabitCarouselSurface } from '@shared/styles/habitCarouselStyles';
 import useHabitCarouselItems from './useHabitCarouselItems';
@@ -34,7 +32,7 @@ export default function HabitCarouselRow({
 }) {
   const theme = useTheme();
   const {
-    rutina,
+    today,
     rutinas,
     loading: rutinasLoading,
     error: rutinasError,
@@ -52,23 +50,13 @@ export default function HabitCarouselRow({
     thresholdPx: 12,
   });
 
-  const resolvedTargetDate = useMemo(
-    () => targetDate || getNormalizedToday(),
-    [targetDate],
-  );
-  const isTargetToday = useMemo(
-    () => isSameDay(resolvedTargetDate, getNormalizedToday()),
-    [resolvedTargetDate],
-  );
+  useEnsureTodayRutina();
+  const day = targetDate ? formatDateForAPI(targetDate) : today;
+  const isTargetToday = day === today;
   const currentTimeOfDay = isTargetToday ? getCurrentTimeOfDay() : 'MAÑANA';
   const isInteractive = interactive && isTargetToday;
 
-  const rutinaHoy = useMemo(
-    () => resolveRutinaForDate({ rutina, rutinas, targetDate: resolvedTargetDate }),
-    [rutina, rutinas, resolvedTargetDate],
-  );
-
-  useEnsureRutinaForDate(resolvedTargetDate);
+  const { rutina: rutinaHoy, loading: dayLoading } = useRutinaDay(day);
 
   const sectionIconsMap = useMemo(
     () => buildHabitSectionIconsMap(habits),
@@ -115,7 +103,7 @@ export default function HabitCarouselRow({
     !rutinasError
     && pendingItems.length === 0
     && completedTodayItems.length === 0
-    && (!prefsReady || !habitsReady || (!rutinaHoy && (rutinasLoading || habitsLoading)))
+    && (!prefsReady || !habitsReady || dayLoading || (!rutinaHoy && (rutinasLoading || habitsLoading)))
   );
 
   if (isInitialLoading) {

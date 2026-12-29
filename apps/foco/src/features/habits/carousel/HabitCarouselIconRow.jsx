@@ -165,7 +165,7 @@ function HabitCarouselIconRow({
     gap: mobile ? 0.5 : (dense ? 0.25 : 0.5),
     overflowX: 'auto',
     overflowY: 'hidden',
-    touchAction: 'pan-x',
+    touchAction: 'pan-x pan-y',
     overscrollBehaviorX: 'contain',
     WebkitOverflowScrolling: 'touch',
     cursor: enableDragScroll ? (isDragging ? 'grabbing' : 'grab') : 'auto',

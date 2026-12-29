@@ -19,7 +19,6 @@ import { useObjetivosLight } from '../tasks/hooks/useObjetivosLight';
 import { useTasksForCalendar } from '../tasks/hooks/useTasksForCalendar';
 import { HabitsManagerHost } from '../habits';
 import HabitFormDialog from '@shared/components/HabitFormDialog';
-import { ensureRutinaForDate } from '../rutinas';
 import AgendaDayView from './AgendaDayView';
 import AgendaWeekView from './AgendaWeekView';
 import { useAgendaCalendar } from './useAgendaCalendar';
@@ -29,7 +28,7 @@ import { saveHabitFromForm } from '@shared/habits/form';
 export default function AgendaCalendarPage() {
   const { isMobile } = useResponsive();
   const { enqueueSnackbar } = useSnackbar();
-  const { rutinas, fetchRutinas, getRutinaById, updateUserHabitPreference } = useRutinas();
+  const { updateUserHabitPreference } = useRutinas();
   const { habits, addHabit, fetchHabits } = useHabits();
 
   const [selectedDate, setSelectedDate] = useState(() => startOfDay(getNormalizedToday()));
@@ -98,28 +97,6 @@ export default function AgendaCalendarPage() {
   });
 
   useEffect(() => {
-    // fetchRutinas es el único responsable de "asegurar la rutina de hoy":
-    // auto-crea (guard ensureTodayAttemptedRef) y la selecciona. Evita la carrera
-    // de doble POST y el GET /verify redundante de un ensureRutinaForDate extra.
-    fetchRutinas?.();
-  }, []);
-
-  const syncRutinaForDate = useCallback(async (date) => {
-    const normalized = startOfDay(date);
-    setSelectedDate(normalized);
-
-    try {
-      await ensureRutinaForDate(normalized, {
-        rutinas,
-        getRutinaById,
-        fetchRutinas,
-      });
-    } catch {
-      // noop
-    }
-  }, [rutinas, getRutinaById, fetchRutinas]);
-
-  useEffect(() => {
     window.dispatchEvent(new CustomEvent('agendaCalendarState', {
       detail: {
         date: selectedDate.toISOString(),
@@ -129,19 +106,14 @@ export default function AgendaCalendarPage() {
   }, [selectedDate, viewMode]);
 
   useEffect(() => {
-    const handleNavigateEvent = async (event) => {
+    const handleNavigateEvent = (event) => {
       const { date } = event.detail || {};
-      if (!date) return;
-      try {
-        await syncRutinaForDate(new Date(date));
-      } catch {
-        // noop
-      }
+      if (date) setSelectedDate(startOfDay(new Date(date)));
     };
 
     window.addEventListener('navigate', handleNavigateEvent);
     return () => window.removeEventListener('navigate', handleNavigateEvent);
-  }, [syncRutinaForDate]);
+  }, []);
 
   const openQuickCreate = useCallback((anchorEl, initialStart = null, tipo = 'EVENTO') => {
     setEditingTarea(null);

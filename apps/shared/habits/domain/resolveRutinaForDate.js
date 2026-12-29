@@ -1,13 +1,12 @@
-import { isSameDay } from 'date-fns';
 import { formatDateForAPI, getNormalizedToday, parseAPIDate } from '../../utils/dateUtils.js';
 
 /**
  * Busca la rutina del día en contexto con comparación de fecha robusta.
+ * Nunca devuelve la de otro día: lo marcado se guardaría en la fecha equivocada.
  */
 export function resolveRutinaForDate({ rutina, rutinas, targetDate }) {
   const resolvedTargetDate = targetDate || getNormalizedToday();
   const targetDateStr = formatDateForAPI(resolvedTargetDate);
-  const isTargetToday = isSameDay(resolvedTargetDate, getNormalizedToday());
 
   const sameDay = (r) => {
     if (!r?.fecha) return false;
@@ -21,10 +20,5 @@ export function resolveRutinaForDate({ rutina, rutinas, targetDate }) {
   if (rutina && sameDay(rutina)) return rutina;
 
   const list = Array.isArray(rutinas) ? rutinas : [];
-  const found = list.find(sameDay);
-  if (found) return found;
-
-  if (isTargetToday && rutina?._id) return rutina;
-
-  return null;
+  return list.find(sameDay) ?? null;
 }

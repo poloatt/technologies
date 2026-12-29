@@ -22,10 +22,8 @@ import {
   rutinaChecklistRowSx,
   rutinaChecklistIconColumnSx,
   getRutinaChecklistDragHandleSlotSx,
-  rutinaRoutineGroupShellSx,
-  rutinaRoutineGroupBodySx,
 } from '@shared/styles/rutinaPageStyles';
-import { HubSectionHeader } from '@shared/components/hub';
+import { RoutineGroupPill } from '@shared/components/habits/routines';
 import { getHabitIconTokens } from '@shared/styles/habitIconStyles';
 import { getRutinaDragHandleGlyph } from '@shared/styles/rutinaIconTokens';
 import { useResponsive, useHabitItemContextMenu } from '@shared/hooks';
@@ -82,7 +80,7 @@ export default function RutinaStackHabitRow({
   showTitleBar = true,
 }) {
   const { rutinas } = useRutinas();
-  const { isMobileOrTablet } = useResponsive();
+  const { isMobileOrTablet, theme } = useResponsive();
   const { menuState, closeMenu, getPostponeHandlers } = useHabitItemContextMenu({
     enabled: allowPostpone && !readOnly,
   });
@@ -327,6 +325,7 @@ export default function RutinaStackHabitRow({
     <HabitIconScrollRow
       itemCount={visibleEntries.length}
       iconSize={iconSize}
+      fadeColor={theme.palette.background.default}
       sx={{ mr: 0 }}
     >
       {(guardClick) => visibleEntries.map((entry) => renderStackIcon(entry, guardClick))}
@@ -364,27 +363,16 @@ export default function RutinaStackHabitRow({
           ) : null}
         </Box>
         {showTitleBar ? (
-          <Box
-            sx={{
-              ...rutinaRoutineGroupShellSx,
-              ...(allCompleted ? { opacity: 0.72 } : null),
-            }}
-          >
-            <HubSectionHeader
-              title={routineName}
-              titleSx={allCompleted ? { textDecoration: 'line-through' } : undefined}
-            />
-            <Box sx={rutinaRoutineGroupBodySx}>
-              <Box sx={rutinaChecklistIconColumnSx({
-                compact: isCompact,
-                mobile: isMobileOrTablet,
-                fluid: useFluidIconColumn,
-              })}
-              >
-                {iconColumnContent}
-              </Box>
+          <RoutineGroupPill label={routineName} completed={allCompleted}>
+            <Box sx={rutinaChecklistIconColumnSx({
+              compact: isCompact,
+              mobile: isMobileOrTablet,
+              fluid: useFluidIconColumn,
+            })}
+            >
+              {iconColumnContent}
             </Box>
-          </Box>
+          </RoutineGroupPill>
         ) : (
           <Box
             sx={{

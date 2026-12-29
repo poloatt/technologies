@@ -34,7 +34,7 @@ export default function HabitIconScrollRow({
     gap,
     overflowX: 'auto',
     overflowY: 'hidden',
-    touchAction: 'pan-x',
+    touchAction: 'pan-x pan-y',
     overscrollBehaviorX: 'contain',
     WebkitOverflowScrolling: 'touch',
     cursor: enableDragScroll ? (isDragging ? 'grabbing' : 'grab') : 'auto',

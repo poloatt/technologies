@@ -2,9 +2,6 @@ import { alpha } from '@mui/material/styles';
 import {
   HUB_SECTION,
   hubSectionBg,
-  hubSectionShellSx,
-  hubSectionHeaderSx,
-  hubSectionTitleSx,
   hubGridContainerSx,
   hubGridItemSx,
   getHubSubsectionSx,
@@ -13,7 +10,11 @@ import {
   taskFormCaptionTextSx,
   taskFormBodyTextSx,
   taskFormHeaderActionIconSx,
+  taskFormTipoFloatingLabelSx,
   TASK_FORM_CAPTION_FONT_SIZE,
+  TASK_FORM_PILL_BORDER_RADIUS,
+  TASK_FORM_PILL_BORDER_WIDTH,
+  TASK_FORM_PILL_OUTLINE_BORDER,
 } from '../components/forms/tareaFormTokens';
 import {
   getRutinaHabitIconTokens,
@@ -64,6 +65,7 @@ export * from './rutinaIconTokens';
 export const rutinaPageMainSx = {
   width: '100%',
   flex: 1,
+  minHeight: 0,
   display: 'flex',
   flexDirection: 'column',
 };
@@ -420,24 +422,29 @@ export const rutinaStackRowHeaderSx = {
   minWidth: 0,
 };
 
-/** Contenedor de rutina con cabecera de sección hub + cuerpo de hábitos. */
-export const rutinaRoutineGroupShellSx = {
-  ...hubSectionShellSx,
-  mb: 0,
-  display: 'flex',
-  flexDirection: 'column',
-  alignItems: 'stretch',
+/** Pill con outline que agrupa los hábitos de una rutina; sin fondo. */
+export const rutinaRoutineGroupPillSx = {
+  m: 0,
+  p: 0,
   minWidth: 0,
-  width: '100%',
-  flex: '1 1 auto',
+  maxWidth: '100%',
+  width: 'fit-content',
+  boxSizing: 'border-box',
+  border: `${TASK_FORM_PILL_BORDER_WIDTH} solid ${TASK_FORM_PILL_OUTLINE_BORDER}`,
+  borderRadius: TASK_FORM_PILL_BORDER_RADIUS,
+  bgcolor: 'transparent',
 };
 
-/** Barra superior con el nombre de la rutina — SSOT desde hubSectionStyles. */
-export const rutinaRoutineGroupTitleBarSx = hubSectionHeaderSx;
-
-export const rutinaRoutineGroupTitleTextSx = {
-  ...hubSectionTitleSx,
-  maxWidth: '100%',
+/** Título flotante sobre el borde, desplazado para no caer en la curva. */
+export const rutinaRoutineGroupPillLabelSx = {
+  ...taskFormTipoFloatingLabelSx,
+  mx: 2.5,
+  px: 0.5,
+  maxWidth: 240,
+  overflow: 'hidden',
+  textOverflow: 'ellipsis',
+  whiteSpace: 'nowrap',
+  color: 'text.secondary',
 };
 
 export const rutinaRoutineGroupBodySx = {
@@ -445,8 +452,8 @@ export const rutinaRoutineGroupBodySx = {
   flexDirection: 'row',
   alignItems: 'center',
   gap: 0.75,
-  px: 0.5,
-  py: 0.35,
+  px: 1.75,
+  pb: 0.25,
   minWidth: 0,
 };
 

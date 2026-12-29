@@ -14,6 +14,10 @@ router.use(checkAuth);
 // Ruta para verificar si existe una rutina para una fecha específica
 router.get('/verify', rutinasController.verifyDate);
 
+// Registro por día: leer sin crear, y guardar creando si hace falta
+router.get('/dia/:fecha', rutinasController.getByDay);
+router.put('/dia/:fecha', rutinasController.upsertDay);
+
 // Rutas administrativas
 router.get('/admin/all', [checkRole([ROLES.ADMIN])], rutinasController.getAllAdmin);
 router.get('/admin/stats', [checkRole([ROLES.ADMIN])], rutinasController.getAdminStats);

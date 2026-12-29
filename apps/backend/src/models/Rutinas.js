@@ -171,8 +171,9 @@ rutinaSchema.pre('save', function(next) {
     if (!this.isModified(section)) return;
 
     this.markModified(section);
-    if (this[section] && typeof this[section] === 'object') {
-      Object.keys(this[section]).forEach((field) => {
+    const sectionData = this.get(section);
+    if (sectionData && typeof sectionData === 'object') {
+      Object.keys(sectionData).forEach((field) => {
         if (this.isModified(`${section}.${field}`)) {
           this.markModified(`${section}.${field}`);
         }
@@ -181,9 +182,9 @@ rutinaSchema.pre('save', function(next) {
   });
 
   sections.forEach((section) => {
-    const sectionData = this[section] && typeof this[section] === 'object'
-      ? this[section]
-      : {};
+    // get(): las secciones propias no están en el schema (strict: false)
+    const value = this.get(section);
+    const sectionData = value && typeof value === 'object' ? value : {};
 
     Object.keys(sectionData).forEach((field) => {
       if (!this.config) this.config = {};

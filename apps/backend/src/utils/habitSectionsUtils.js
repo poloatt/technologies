@@ -21,6 +21,8 @@ const RUTINA_DOC_META_KEYS = new Set([
   'historial',
   'completacionesSemana',
   '_expandedSections',
+  'postponedFranjas',
+  'habitDeferrals',
 ]);
 
 export function getCustomHabitSections(user) {
@@ -43,7 +45,9 @@ export function isValidHabitSection(user, section) {
 }
 
 /** Secciones de una rutina: built-in + claves dinámicas en config y en el documento. */
-export function collectRutinaSectionKeys(rutinaDoc = {}) {
+export function collectRutinaSectionKeys(source = {}) {
+  // En un documento Mongoose, Object.keys devuelve sus internos ($__, _doc…), no las secciones
+  const rutinaDoc = source?._doc ?? source;
   const keys = new Set(BUILTIN_HABIT_SECTIONS);
 
   const config = rutinaDoc?.config;

@@ -18,6 +18,7 @@ import {
 import { resolveRutinaItemConfig } from './resolveRutinaItemConfig.js';
 import { getHabitSectionItemIds, getHabitSectionKeys } from './habitSectionIds.js';
 import { isHabitCompletedForHistorial } from './habitCompletionUtils.js';
+import { withHistoricalFranjas } from './migrateHistoricalRutinaFranjas.js';
 import { isFlexiblePeriodic, resolveFlexiblePeriodicPlan } from '../engine/habitVisibilityEngine.js';
 
 function normalizeCadenciaDate(targetDate) {
@@ -224,8 +225,9 @@ function shouldSuppressForSingleActiveSurface(
     if (isDailyConfig(config)) {
       return openOnAnchor.reason === 'debt';
     }
+    // Sin día fijo: se pudo hacer cualquier día, así que se ofrece también en los pasados
     if (isFlexiblePeriodic(config)) {
-      return true;
+      return false;
     }
     return openOnAnchor.reason === 'debt';
   }
@@ -285,7 +287,8 @@ export function resolveDayLinkedQuota({
         fecha: formatDateForAPI(fecha),
       };
       const plan = resolveFlexiblePeriodicPlan(config, rutinaAtDate, section, itemId);
-      const visible = Boolean(plan?.showToday);
+      // El reparto sugerido solo sirve hacia adelante; atrás importa si queda cuota del período
+      const visible = (plan?.remainingQuota ?? 0) > 0;
       return {
         visible,
         quotaSlot: null,
@@ -345,11 +348,14 @@ export function resolveDayLinkedQuota({
 export function mergeHistorialUpToDate(rutinas = [], targetDate, sections = []) {
   const target = normalizeCadenciaDate(parseAPIDate(targetDate) || targetDate);
   const merged = {};
+  // Las rutinas del contexto comparten el mismo historial: fusionarlo una sola vez
+  const seen = new Set();
 
   (rutinas || []).forEach((rutina) => {
-    if (!rutina?.historial) return;
+    if (!rutina?.historial || seen.has(rutina.historial)) return;
     const rutinaDate = parseAPIDate(rutina.fecha);
     if (!rutinaDate || isAfter(normalizeCadenciaDate(rutinaDate), target)) return;
+    seen.add(rutina.historial);
 
     sections.forEach((section) => {
       const sectionHist = rutina.historial[section];
@@ -368,6 +374,32 @@ export function mergeHistorialUpToDate(rutinas = [], targetDate, sections = []) 
   });
 
   return merged;
+}
+
+const DRAFT_ID_PREFIX = 'draft:';
+
+/** Id local de un día sin registro; se reemplaza por el real al guardar la primera marca. */
+export function getRutinaDraftId(dateStr) {
+  return `${DRAFT_ID_PREFIX}${dateStr}`;
+}
+
+export function isRutinaDraftId(id) {
+  return typeof id === 'string' && id.startsWith(DRAFT_ID_PREFIX);
+}
+
+/** Día (YYYY-MM-DD) de una rutina; en borradores sale del id. */
+export function getRutinaDayKey(rutina) {
+  if (!rutina?.fecha) return null;
+  const date = parseAPIDate(rutina.fecha);
+  return date ? formatDateForAPI(date) : null;
+}
+
+/** Día pasado o de hoy sin registro: editable, y no se guarda hasta la primera marca. */
+export function buildDraftRutinaForDate(params) {
+  const preview = buildPreviewRutinaForDate(params);
+  if (!preview) return null;
+  const { isPreview: _isPreview, ...draft } = preview;
+  return { ...draft, _id: getRutinaDraftId(draft.fecha), isDraft: true };
 }
 
 /**
@@ -411,7 +443,7 @@ export function buildPreviewRutinaForDate({
 }
 
 /**
- * Resuelve rutina efectiva: log real o preview futuro.
+ * Resuelve rutina efectiva: log real, borrador (hoy o pasado sin registro) o preview futuro.
  */
 export function resolveEffectiveRutinaView({
   rutina,
@@ -421,19 +453,48 @@ export function resolveEffectiveRutinaView({
   rutinas = [],
   customSections = [],
 } = {}) {
-  const dayMode = getRutinaDayMode(rutina?.fecha ?? viewDate);
+  const dayMode = getRutinaDayMode(viewDate ? formatDateForAPI(viewDate) : null);
+  // Un borrador en curso solo guarda lo marcado: los hábitos se arman con la configuración actual
+  if (isRutinaDraftId(rutina?._id)) {
+    const draft = buildDraftRutinaForDate({
+      date: rutina.fecha, habits, habitsPreferences, rutinas, customSections,
+    });
+    const merged = { ...draft, habitDeferrals: rutina.habitDeferrals };
+    getHabitSectionKeys(habits).forEach((section) => {
+      merged[section] = { ...draft[section], ...rutina[section] };
+    });
+    return { rutina: merged, dayMode, isPreview: false, readOnly: false };
+  }
+
   if (rutina?._id) {
     return {
-      rutina,
+      rutina: dayMode === 'historical'
+        ? withHistoricalFranjas(rutina, habitsPreferences, habits)
+        : rutina,
       dayMode: getRutinaDayMode(rutina.fecha),
       isPreview: false,
       readOnly: false,
     };
   }
 
-  if (getRutinaDayMode(viewDate) === 'future') {
+  if (dayMode === 'historical' || dayMode === 'today') {
+    return {
+      rutina: buildDraftRutinaForDate({
+        date: formatDateForAPI(viewDate),
+        habits,
+        habitsPreferences,
+        rutinas,
+        customSections,
+      }),
+      dayMode,
+      isPreview: false,
+      readOnly: false,
+    };
+  }
+
+  if (dayMode === 'future') {
     const preview = buildPreviewRutinaForDate({
-      date: viewDate,
+      date: formatDateForAPI(viewDate),
       habits,
       habitsPreferences,
       rutinas,

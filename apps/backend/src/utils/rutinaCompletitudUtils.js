@@ -64,9 +64,11 @@ export function calculateRutinaCompletitud(rutinaDoc) {
       rutina.config[section] = rutina.config[section] || {};
       rutina.config[section][field] = itemConfig;
 
-      if (!shouldShowRutinaItem(section, field, rutina)) return;
-
       const fieldValue = sectionData[field];
+      // Lo ya hecho deja de mostrarse como pendiente, pero cuenta
+      const isDone = getHabitCompletedSlotCount(fieldValue, itemConfig) > 0;
+      if (!isDone && !shouldShowRutinaItem(section, field, rutina)) return;
+
       const isObjectFormat = typeof fieldValue === 'object' && fieldValue !== null && !Array.isArray(fieldValue);
       const isBooleanFormat = typeof fieldValue === 'boolean';
 

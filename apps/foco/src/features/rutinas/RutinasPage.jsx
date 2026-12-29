@@ -1,45 +1,28 @@
 import React from 'react';
-import { Box, Typography, CircularProgress, Paper } from '@mui/material';
+import { Box } from '@mui/material';
 import RutinaDayView from './RutinaDayView';
+import RutinaDayFeed from './views/feed/RutinaDayFeed';
+import RutinaDayStatus from './components/RutinaDayStatus';
 import { RutinaForm } from './dialogs/RutinaForm';
 import { HabitsManager } from '../habits/manager';
 import HabitFormDialog from '@shared/components/HabitFormDialog';
+import useRutinaDay from './hooks/useRutinaDay';
 import { useRutinasPageController } from './hooks/useRutinasPageController';
 import {
   rutinaPageMainSx,
   getRutinaPageContentShellSx,
   rutinaPageScrollSx,
-  rutinaPageLoaderSx,
-  rutinaErrorStatePaperSx,
 } from '@shared/styles/rutinaPageStyles';
-import { Info as InfoIcon } from '@mui/icons-material';
 
-function PageStatusMessage({ error }) {
-  if (error) {
-    return (
-      <Paper elevation={0} sx={rutinaErrorStatePaperSx}>
-        <InfoIcon color="error" />
-        <Typography variant="body2">{error}</Typography>
-      </Paper>
-    );
-  }
-
-  return (
-    <Box sx={rutinaPageLoaderSx}>
-      <CircularProgress size={32} />
-      <Typography variant="body2" color="text.secondary" sx={{ mt: 1.5 }}>
-        Preparando el registro del día…
-      </Typography>
-    </Box>
-  );
+function RutinaSingleDay({ day }) {
+  const { rutina, isPreview, readOnly, loading, failed, retry } = useRutinaDay(day);
+  if (loading) return <RutinaDayStatus failed={failed} onRetry={retry} />;
+  return <RutinaDayView rutina={rutina} readOnly={readOnly} isPreview={isPreview} />;
 }
 
 const RutinasWithContext = () => {
   const {
-    effectiveRutina,
-    rutinaReadOnly,
-    isPreview,
-    error,
+    day,
     editMode,
     rutinaToEdit,
     habitsManagerOpen,
@@ -50,43 +33,35 @@ const RutinasWithContext = () => {
     isMobileOrTablet,
   } = useRutinasPageController();
 
-  // Mantener el día anterior mientras carga el siguiente (evita flash de spinner).
-  const showRutinaContent = Boolean(effectiveRutina) && !editMode;
-  const showStatus = !showRutinaContent && !editMode;
-
   return (
     <Box component="main" className="page-main-content" sx={rutinaPageMainSx}>
-      <Box sx={{
-        ...getRutinaPageContentShellSx(isMobileOrTablet),
-        flex: 1,
-        minHeight: 0,
-        py: 0,
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 0,
-      }}
-      >
-        <Box sx={rutinaPageScrollSx(isMobileOrTablet)}>
-          {showStatus && <PageStatusMessage error={error} />}
-
-          {showRutinaContent && (
-            <RutinaDayView
-              rutina={effectiveRutina}
-              readOnly={rutinaReadOnly}
-              isPreview={isPreview}
-            />
-          )}
-
-          {editMode && (
-            <RutinaForm
-              open
-              onClose={handleCloseForm}
-              initialData={rutinaToEdit}
-              isEditing={!!rutinaToEdit}
-            />
-          )}
+      {isMobileOrTablet && !editMode ? (
+        <RutinaDayFeed />
+      ) : (
+        <Box sx={{
+          ...getRutinaPageContentShellSx(isMobileOrTablet),
+          flex: 1,
+          minHeight: 0,
+          py: 0,
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 0,
+        }}
+        >
+          <Box sx={rutinaPageScrollSx(isMobileOrTablet)}>
+            {editMode ? (
+              <RutinaForm
+                open
+                onClose={handleCloseForm}
+                initialData={rutinaToEdit}
+                isEditing={!!rutinaToEdit}
+              />
+            ) : (
+              <RutinaSingleDay day={day} />
+            )}
+          </Box>
         </Box>
-      </Box>
+      )}
 
       <HabitsManager
         open={habitsManagerOpen}

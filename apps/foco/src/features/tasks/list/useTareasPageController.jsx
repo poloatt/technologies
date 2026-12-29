@@ -10,7 +10,7 @@ import { buildTareaPayload, syncTareaToGoogleInBackground } from '../form';
 
 /**
  * Estado, handlers y toolbar compartidos de la página Tareas.
- * Bootstrap de hábitos/rutina: HabitCarouselRow → useEnsureRutinaForDate.
+ * Bootstrap de hábitos/rutina: HabitCarouselRow → useEnsureTodayRutina.
  */
 export function useTareasPageController() {
   const { tasks: tareas, setTasks: setTareas, loading, isFetching, refetch: refetchTareas } = useTasksForList();

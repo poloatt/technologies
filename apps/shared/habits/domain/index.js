@@ -61,7 +61,7 @@ export {
   shouldShowRutinaItem,
 } from './resolveItemVisibility.js';
 
-export { buildHistoricalFranjaMigrationPayload } from './migrateHistoricalRutinaFranjas.js';
+export { buildHistoricalFranjaMigrationPayload, withHistoricalFranjas } from './migrateHistoricalRutinaFranjas.js';
 export { buildHabitSectionLabelsMap } from './buildHabitSectionLabelsMap.js';
 export {
   resolveHabitSections,
@@ -77,6 +77,10 @@ export {
   resolveDayLinkedQuota,
   mergeHistorialUpToDate,
   buildPreviewRutinaForDate,
+  buildDraftRutinaForDate,
+  getRutinaDraftId,
+  isRutinaDraftId,
+  getRutinaDayKey,
   resolveEffectiveRutinaView,
   getHistorialDatesForItem,
   isEntryDayLinked,

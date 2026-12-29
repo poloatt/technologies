@@ -38,7 +38,8 @@ export default function useRutinaCadenceBucketController({ rutina, readOnly = fa
   });
 
   const handleItemClick = useCallback((section, itemId, event, horario = null) => {
-    toggleItem(section, itemId, horario, event);
+    // El contexto ya revierte la marca y avisa
+    toggleItem(section, itemId, horario, event).catch(() => {});
   }, [toggleItem]);
 
   const handleDoneToggle = useCallback((entrySection, itemId, horario) => {

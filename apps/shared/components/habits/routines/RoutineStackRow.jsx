@@ -1,14 +1,12 @@
 import React from 'react';
 import { Box } from '@mui/material';
-import HubSectionHeader from '../../hub/HubSectionHeader';
+import RoutineGroupPill from './RoutineGroupPill';
 import {
   rutinaStackRowSx,
   rutinaStackRowInlineSx,
   rutinaStackRowCompactSx,
   rutinaStackRowWrapSx,
   rutinaStackRowWrapCompactSx,
-  rutinaRoutineGroupShellSx,
-  rutinaRoutineGroupBodySx,
 } from '@shared/styles/rutinaPageStyles';
 
 /**
@@ -38,12 +36,9 @@ export default function RoutineStackRow({
         data-habit-stack={chainId}
         id={rowKeyPrefix ? `habit-stack-row-${rowKeyPrefix}-${chainId}` : `habit-stack-row-${chainId}`}
       >
-        <Box sx={rutinaRoutineGroupShellSx}>
-          {chainLabel ? <HubSectionHeader title={chainLabel} /> : null}
-          <Box sx={{ ...rutinaRoutineGroupBodySx, ...rowSx }}>
-            {children}
-          </Box>
-        </Box>
+        <RoutineGroupPill label={chainLabel} bodySx={rowSx}>
+          {children}
+        </RoutineGroupPill>
       </Box>
     );
   }
