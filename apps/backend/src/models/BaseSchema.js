@@ -182,7 +182,7 @@ export const timezoneUtils = {
    * @returns {string} Timezone del usuario o por defecto
    */
   getUserTimezone: (user) => {
-    return user?.preferences?.timezone || 'America/Santiago';
+    return user?.preferences?.timezone || 'America/Argentina/Buenos_Aires';
   },
 
   /**

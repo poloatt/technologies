@@ -11,8 +11,9 @@ import {
 import UnfoldMoreIcon from '@mui/icons-material/UnfoldMore';
 import { useResponsive } from '@shared/hooks';
 import {
-  addDays, addMonths, isBefore, isThisMonth, isThisWeek, isToday,
+  addDays, addMonths, format, isBefore, isSameDay, isSameMonth, isThisMonth, isThisWeek, isToday,
 } from 'date-fns';
+import { es } from 'date-fns/locale';
 import { parseAPIDate } from '@shared/utils/dateUtils';
 import AdaptiveSections from './AdaptiveSections';
 import SwipePanels from './SwipePanels';
@@ -23,11 +24,14 @@ import { RutinaDayStrip } from '../../rutinas';
 
 const TareaDetailPopup = React.lazy(() => import('./TareaDetailPopup'));
 import {
+  formatTaskWeekday,
   getAgendaSortKey,
   isTaskArchived,
   parseTaskDate,
 } from '@shared/utils/agendaRules';
-import { getUpcomingGroupCopy, TASK_HORIZON_COPY } from '@shared/copy/agendaTerminology';
+import { getUpcomingGroupCopy, PLANNED_TURN_COPY, TASK_HORIZON_COPY } from '@shared/copy/agendaTerminology';
+import { getUpcomingItems, isPlannedTurn } from '@shared/utils/recurringTurns';
+import { getDefaultListRangeDates } from '../../../domain/agendaHorizons';
 import { CADENCIA_WEEK_STARTS_ON } from '@shared/habits';
 import { normalizeTaskList } from '@shared/utils/taskListUtils';
 import { TaskList, TaskGroupSection, TaskStatusSection } from '@shared/components/tasks';
@@ -72,6 +76,22 @@ const ordenarTareas = (tareas) => tareas.sort((a, b) => {
   if (!bRef) return -1;
   return aRef - bRef;
 });
+
+/** Días que abarca un tramo de «Luego»: «4 – 10 ene». El último llega hasta donde alcanza la lista. */
+const formatTramo = ({ desde, hasta }) => {
+  const day = (date, pattern = 'd MMM') => format(date, pattern, { locale: es });
+  if (!hasta) return `hasta el ${day(getDefaultListRangeDates().to)}`;
+  if (isSameDay(desde, hasta)) return day(hasta, 'EEE d MMM');
+  return `${day(desde, isSameMonth(desde, hasta) ? 'd' : 'd MMM')} – ${day(hasta)}`;
+};
+
+/** «4 – 10 ene · 3 + 2 previstos» */
+const formatTramoCount = (grupo) => {
+  const previstos = grupo.tareas.filter(isPlannedTurn).length;
+  const reales = grupo.tareas.length - previstos;
+  const total = [reales || null, previstos ? PLANNED_TURN_COPY.count(previstos) : null].filter(Boolean).join(' + ');
+  return `${formatTramo(grupo)} · ${total}`;
+};
 
 const SIN_TAREAS = [];
 const SECTION_GAP_PX = 8;
@@ -207,7 +227,7 @@ const TareasTable = ({
   const findTarea = (id) => [
     ...archivadas,
     ...Object.values(dia || {}).flat(),
-    ...(luego || []).flatMap((grupo) => grupo.tareas),
+    ...getUpcomingItems(luego),
     ...(backlog || []),
   ].find((t) => String(t._id || t.id) === String(id));
 
@@ -415,7 +435,10 @@ const TareasTable = ({
         ? (isFetchingLuego ? renderCargando() : renderVacio('Nada para más adelante'))
         : null}
       <Stack spacing={stackTokens.spacing} sx={{ pb: stackTokens.pb }}>
-        {luego.map(({ key, tareas: items }) => {
+        {luego.map((grupo) => {
+          const { key, tareas: items, repeticiones, desde, hasta } = grupo;
+          // El mes va en la fila solo si el título abarca más de uno
+          const withMonth = !hasta || !isSameMonth(desde, hasta);
           const title = getUpcomingGroupCopy(key, { fromToday: luegoFromToday });
           const expanded = seccionesAbiertas[key] ?? !luegoCollapsed;
           const sectionDay = key === 'siguiente' && luegoDay ? addDays(parseAPIDate(luegoDay), 1) : undefined;
@@ -423,13 +446,23 @@ const TareasTable = ({
             <TaskGroupSection
               key={key}
               title={title}
-              count={items.length}
+              count={formatTramoCount(grupo)}
               isMobile={isMobile}
               collapsible
               expanded={expanded}
               onToggle={() => setSeccionesAbiertas((prev) => ({ ...prev, [key]: !expanded }))}
             >
-              <TaskList floating label={title} tareas={items} rowProps={{ ...commonRowProps, sectionDay }} />
+              <TaskList
+                floating
+                label={title}
+                tareas={items}
+                rowProps={{
+                  ...commonRowProps,
+                  sectionDay,
+                  formatDay: (date) => formatTaskWeekday(date, { withMonth }),
+                }}
+                getRowProps={(tarea) => ({ repeticion: repeticiones?.get(tarea) })}
+              />
             </TaskGroupSection>
           );
         })}

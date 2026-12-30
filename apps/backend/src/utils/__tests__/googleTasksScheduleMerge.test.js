@@ -1,3 +1,4 @@
+import { Tareas } from '../../models/index.js';
 import { mergeGoogleDueWithLocalSchedule } from '../googleTasksScheduleMerge.js';
 
 describe('mergeGoogleDueWithLocalSchedule', () => {
@@ -29,6 +30,19 @@ describe('mergeGoogleDueWithLocalSchedule', () => {
     expect(tarea.fechaInicio.getDate()).toBe(20);
     expect(tarea.fechaInicio.getUTCHours()).toBe(12);
     expect(tarea.googleTasksSync.hasTimedSchedule).toBe(true);
+  });
+
+  test('una hora de la noche se queda en el día de Google, esté donde esté el servidor', () => {
+    const tarea = {
+      fechaInicio: new Date('2027-05-10T00:00:00.000Z'), // 9 may 21:00 en Buenos Aires
+      fechaFin: new Date('2027-05-10T00:30:00.000Z'),
+      fechaVencimiento: new Date('2027-05-10T00:30:00.000Z'),
+      googleTasksSync: { hasTimedSchedule: true },
+    };
+    mergeGoogleDueWithLocalSchedule(tarea, '2027-05-10T00:00:00.000Z');
+    expect(tarea.fechaInicio.toISOString()).toBe('2027-05-11T00:00:00.000Z');
+    expect(tarea.fechaFin.toISOString()).toBe('2027-05-11T00:30:00.000Z');
+    expect(Tareas.formatGoogleDueDateOnly(tarea.fechaInicio)).toBe('2027-05-10T00:00:00.000Z');
   });
 
   test('date-only Google due sets noon local start/end', () => {

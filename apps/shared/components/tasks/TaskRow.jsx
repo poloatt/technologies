@@ -25,7 +25,10 @@ import {
   getTaskRowObjetivoChipSx,
   getTaskRowCellPadding,
 } from '../../styles/taskListStyles';
+import TaskRecurrence from './TaskRecurrence';
 import TaskStatusIcon from './TaskStatusIcon';
+import { PLANNED_TURN_COPY } from '../../copy/agendaTerminology';
+import { isPlannedTurn } from '../../utils/recurringTurns';
 import { ensureTaskListAnimations } from './taskListAnimations';
 import { FONT_SIZE } from '../../tipografia';
 
@@ -39,6 +42,8 @@ const LONG_PRESS_MS = 400;
  * Mobile y desktop comparten el mismo componente; el padding/tipografía responde a `isMobile`.
  * `showDelay`: días de atraso en lugar de la fecha.
  * `showObjetivo`: chip con el objetivo / lista en lugar de la fecha (tareas sin fecha).
+ * `repeticion`: { frecuencia, siguientes } de una recurrente, en una segunda línea.
+ * Un turno previsto todavía no es una tarea: solo se lee.
  * `onToggleComplete`: el icono de estado pasa a ser el botón que la completa o la reabre.
  * Los eventos de Google Calendar solo se abren: ni acciones ni selección.
  * Con ratón: clic abre el detalle y clic derecho las acciones rápidas (`onOpenActions`).
@@ -61,6 +66,9 @@ export function TaskRow({
   showObjetivo = false,
   /** Día que ya nombra la sección: la fila no lo repite. Por defecto, hoy. */
   sectionDay,
+  /** Cómo escribir el día; por defecto «06 Ene». */
+  formatDay,
+  repeticion,
 }) {
   const [prioridadLocal, setPrioridadLocal] = useState(tarea.prioridad);
   const touchStartRef = useRef(null);
@@ -74,7 +82,8 @@ export function TaskRow({
   const hasSelections = selectedTareas.length > 0;
   const cancelled = isTaskCancelled(tarea);
   const completed = !cancelled && isTaskCompleted(tarea);
-  const readOnly = isGoogleCalendarEvent(tarea);
+  const planned = isPlannedTurn(tarea);
+  const readOnly = planned || isGoogleCalendarEvent(tarea);
 
   useEffect(() => {
     setPrioridadLocal(tarea.prioridad);
@@ -98,6 +107,7 @@ export function TaskRow({
   const handleRowClick = (e) => {
     const touchStart = touchStartRef.current;
     touchStartRef.current = null;
+    if (planned) return;
     if (e.target.closest('.MuiCheckbox-root')) return;
     if (touchStart && e.timeStamp - touchStart > LONG_PRESS_MS) return;
 
@@ -138,7 +148,8 @@ export function TaskRow({
         hoverBg,
         layoutDividerColor,
         floating,
-      }) }}
+      }), ...(planned ? { cursor: 'default' } : null) }}
+      title={planned ? PLANNED_TURN_COPY.hint : undefined}
       onClick={handleRowClick}
       onContextMenu={handleContextMenu}
       onTouchStart={(e) => { touchStartRef.current = e.timeStamp; }}
@@ -166,7 +177,7 @@ export function TaskRow({
               }}
             />
           )}
-          <TaskStatusIcon tarea={tarea} onToggle={isMultiSelectMode || hasSelections ? undefined : onToggleComplete} />
+          <TaskStatusIcon tarea={tarea} onToggle={planned || isMultiSelectMode || hasSelections ? undefined : onToggleComplete} />
           {prioridadLocal === 'ALTA' && !cancelled && (
             <Typography
               color="error"
@@ -179,10 +190,18 @@ export function TaskRow({
               !
             </Typography>
           )}
-          <Box sx={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center' }}>
-            <Typography sx={getTaskRowTitleSx(isMobile, completed, cancelled)}>
+          <Box sx={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
+            <Typography sx={{ ...getTaskRowTitleSx(isMobile, completed, cancelled), ...(planned ? { color: 'text.secondary' } : null) }}>
               {showValues ? tarea.titulo : maskText(tarea.titulo)}
             </Typography>
+            {repeticion ? (
+              <TaskRecurrence
+                tarea={tarea}
+                repeticion={repeticion}
+                isMobile={isMobile}
+                onOpen={hasSelections ? undefined : onToggleOpen}
+              />
+            ) : null}
           </Box>
         </Box>
       </TableCell>
@@ -198,7 +217,7 @@ export function TaskRow({
           <Typography sx={getTaskRowScheduleSx(isMobile, cancelled)}>
             {completed
               ? formatTaskCompletion(tarea)
-              : (showDelay && formatTaskDelay(tarea)) || formatTaskRowSchedule(tarea, sectionDay)}
+              : (showDelay && formatTaskDelay(tarea)) || formatTaskRowSchedule(tarea, sectionDay, formatDay)}
           </Typography>
         )}
       </TableCell>

@@ -10,6 +10,7 @@ import { formatDateForAPI, parseAPIDate } from '@shared/utils/dateUtils';
 import {
   getBacklogTasks, getTasksForToday, getUpcomingGroups, isGoogleCalendarEvent, isTaskOverdue,
 } from '@shared/utils/agendaRules';
+import { collapseRecurring, isPlannedTurn } from '@shared/utils/recurringTurns';
 import { normalizeTaskList } from '@shared/utils/taskListUtils';
 import { buildTareaPayload, syncTareaToGoogleInBackground } from '../form';
 
@@ -74,7 +75,7 @@ export function useTareasPageController() {
   const tareasLuego = useMemo(() => {
     const day = parseAPIDate(luegoDay);
     const proximas = getUpcomingGroups(tareas, day).flatMap((grupo) => grupo.tareas);
-    return getUpcomingGroups(normalizeTaskList(proximas), day);
+    return collapseRecurring(getUpcomingGroups(normalizeTaskList(proximas), day));
   }, [tareas, luegoDay]);
 
   const tareasBacklog = useMemo(
@@ -139,8 +140,8 @@ export function useTareasPageController() {
   }, []);
 
   const handleSelectAll = useCallback(() => {
-    // Los eventos de Google son de solo lectura: no entran en la selección
-    const seleccionables = tareas.filter((tarea) => !isGoogleCalendarEvent(tarea));
+    // Los eventos de Google son de solo lectura y los turnos previstos no existen: no entran en la selección
+    const seleccionables = tareas.filter((tarea) => !isGoogleCalendarEvent(tarea) && !isPlannedTurn(tarea));
     setSelectedTareas((prev) => {
       if (prev.length === seleccionables.length) {
         window.dispatchEvent(new CustomEvent('selectionChanged', {

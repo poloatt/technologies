@@ -6,7 +6,7 @@ import { getCadenciaWeekRange } from '../habits/utils/cadenciaUtils.js';
 
 // Obtener el timezone del usuario desde el contexto de autenticación
 // Este valor se actualizará dinámicamente cuando el usuario configure su timezone
-let userTimezone = 'America/Santiago'; // Timezone por defecto
+let userTimezone = 'America/Argentina/Buenos_Aires'; // Timezone por defecto
 
 /**
  * Configura el timezone del usuario para las utilidades de fecha

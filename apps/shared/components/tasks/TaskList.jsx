@@ -5,9 +5,10 @@ import TaskRow from './TaskRow';
 /**
  * Filas de tareas. Con `floating` van sueltas sobre la página: sin fondo ni divisores;
  * `label` las nombra para lectores de pantalla, porque no llevan título.
+ * `rowProps` va en todas las filas y `getRowProps(tarea)` agrega lo propio de cada una.
  */
 export default function TaskList({
-  tareas = [], floating = false, label, rowProps, sx,
+  tareas = [], floating = false, label, rowProps, getRowProps, sx,
 }) {
   if (tareas.length === 0) return null;
   return (
@@ -24,6 +25,7 @@ export default function TaskList({
               tarea={tarea}
               floating={floating}
               {...rowProps}
+              {...getRowProps?.(tarea)}
             />
           ))}
         </TableBody>

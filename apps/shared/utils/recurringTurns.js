@@ -1,0 +1,76 @@
+/** Recurrentes en «Luego»: una fila por cada una, con su frecuencia y los turnos que siguen. */
+import { differenceInCalendarDays, differenceInCalendarMonths } from 'date-fns';
+import { getAgendaDate } from './agendaRules.js';
+
+/** Turno que toca según la serie pero todavía no es una tarea: solo se muestra. */
+export const isPlannedTurn = (task) => Boolean(task?.previsto);
+
+/** Google da a cada repetición de un evento el id del evento y su fecha: `abc_20270102T180000Z`. */
+const EVENT_INSTANCE = /^(.+?)(?:_R\d{8}(?:T\d{6})?)?_\d{8}(?:T\d{4,6}Z?)?$/;
+
+/** Identifica la recurrente a la que pertenece una tarea o un evento, o null si no se repite. */
+export function getRecurrenceKey(task) {
+  const [, eventId] = String(task?.googleCalendarSync?.googleEventId || '').match(EVENT_INSTANCE) || [];
+  if (eventId) return `evento:${eventId}`;
+  // Sin serie en Foco, pero reconocida por su historial en Google
+  if (task?.recurrenciaId) return `tarea:${task.recurrenciaId}`;
+  const serieId = task?.serieId?._id ?? task?.serieId;
+  return serieId ? `serie:${serieId}` : null;
+}
+
+const every = (n, one, many) => (n === 1 ? `Cada ${one}` : `Cada ${n} ${many}`);
+
+/** «Cada 2 semanas», a partir de la regla de una serie. */
+export function describeRrule(rrule) {
+  const part = (name) => String(rrule || '').match(new RegExp(`${name}=(\\w+)`, 'i'))?.[1];
+  const unit = {
+    DAILY: ['día', 'días'], WEEKLY: ['semana', 'semanas'], MONTHLY: ['mes', 'meses'], YEARLY: ['año', 'años'],
+  }[part('FREQ')?.toUpperCase()];
+  return unit ? every(Number(part('INTERVAL')) || 1, ...unit) : null;
+}
+
+/** Google no envía la regla de un evento: se deduce si al menos tres fechas llevan el mismo ritmo. */
+function describeDates(dates) {
+  const gapsOf = (diff) => dates.slice(1).map((date, i) => diff(date, dates[i]));
+  const same = (gaps) => gaps.length >= 2 && gaps[0] > 0 && gaps.every((gap) => gap === gaps[0]);
+  const days = gapsOf(differenceInCalendarDays);
+  if (same(days)) return days[0] % 7 === 0 ? every(days[0] / 7, 'semana', 'semanas') : every(days[0], 'día', 'días');
+  const months = gapsOf(differenceInCalendarMonths);
+  if (!same(months) || dates.some((date) => date.getDate() !== dates[0].getDate())) return null;
+  return months[0] % 12 === 0 ? every(months[0] / 12, 'año', 'años') : every(months[0], 'mes', 'meses');
+}
+
+/**
+ * Deja cada recurrente en una sola fila, la de su turno más próximo. Cada grupo suma
+ * `repeticiones`: Map(tarea → { frecuencia, siguientes }). Los grupos que quedan vacíos se quitan.
+ */
+export function collapseRecurring(groups) {
+  const byKey = new Map();
+  groups.flatMap(({ tareas }) => tareas).forEach((task) => {
+    const key = getRecurrenceKey(task);
+    if (key) byKey.set(key, [...(byKey.get(key) || []), task]);
+  });
+  const repeticiones = new Map();
+  const hidden = new Set();
+  byKey.forEach((turnos, key) => {
+    const [first, ...siguientes] = turnos;
+    const rrule = turnos.find((t) => t.recurrencia)?.recurrencia;
+    // La fila de una serie que ya no se repite es una tarea más
+    if (!rrule && !siguientes.length && key.startsWith('serie:')) return;
+    siguientes.forEach((task) => hidden.add(task));
+    repeticiones.set(first, {
+      frecuencia: describeRrule(rrule) || describeDates(turnos.map(getAgendaDate)) || 'Se repite',
+      siguientes,
+    });
+  });
+  return groups
+    .map((group) => ({ ...group, tareas: group.tareas.filter((task) => !hidden.has(task)), repeticiones }))
+    .filter(({ tareas }) => tareas.length > 0);
+}
+
+/** Todo lo que se puede abrir desde los grupos: sus filas y los turnos plegados en ellas. */
+export function getUpcomingItems(groups = []) {
+  return (groups || []).flatMap(({ tareas, repeticiones }) => (
+    tareas.flatMap((task) => [task, ...(repeticiones?.get(task)?.siguientes || [])])
+  ));
+}

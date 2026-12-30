@@ -1,4 +1,5 @@
 import { Tareas } from '../models/index.js';
+import { appDay, moveToAppDay } from './googleDay.js';
 import { parseScheduleFromNotes, taskHasTimedSchedule } from '../../../shared/utils/googleTasksScheduleNotes.js';
 
 /**
@@ -33,13 +34,7 @@ export function mergeGoogleDueWithLocalSchedule(tarea, googleDueRaw) {
     return;
   }
 
-  const newStart = new Date(dueDate);
-  newStart.setHours(
-    clockSource.getHours(),
-    clockSource.getMinutes(),
-    clockSource.getSeconds(),
-    0,
-  );
+  const newStart = moveToAppDay(clockSource, appDay(dueDate));
   tarea.fechaInicio = newStart;
 
   const endSource = scheduleFromNotes?.fechaFin

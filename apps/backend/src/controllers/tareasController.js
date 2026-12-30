@@ -165,7 +165,7 @@ class TareasController extends BaseController {
   // GET /api/tareas/list — lista Ahora/Luego acotada (sin paginar todo el universo)
   async getList(req, res) {
     try {
-      const { from, to, view, includeCompleted, includeCalendarEvents, includeBacklog } = req.query;
+      const { from, to, view, includeCompleted, includeCalendarEvents, includeBacklog, includePlanned } = req.query;
       const { getTareasForListRange, getDefaultListRange } = await import(
         '../utils/tareasAgendaUtils.js',
       );
@@ -200,6 +200,7 @@ class TareasController extends BaseController {
           includeCompleted: include,
           includeCalendarEvents: includeCalendarEvents === 'true',
           includeBacklog: includeBacklog === 'true',
+          includePlanned: includePlanned === 'true',
         },
       );
 

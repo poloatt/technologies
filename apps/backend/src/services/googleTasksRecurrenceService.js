@@ -22,6 +22,7 @@ import {
 import {
   applySerieTimeToOccurrence,
   buildVirtualTasksForRange,
+  inferGoogleRule,
   isPlaceholderWallClock,
   loadGoogleAnchorsBySerie,
   pickRealWallClock,
@@ -291,7 +292,18 @@ export async function reconcileSeriesFromGoogle(userId, objetivoId, taskListId, 
       const ownDates = collectDueDatesFromTasks([recurrenceAnchor]);
       const repeated = rrule
         || (ownDates.length >= MIN_INFERRED_DUE_DATES && inferRruleFromDueDates(ownDates));
-      if (repeated && existingSerie?.activa && existingSerie.googleTasksSync?.exportInstances !== true) {
+      // Con el turno siguiente ya creado en Foco la serie continúa: Google tarda en mostrarlo
+      const continues = existingSerie && await Tareas.exists({
+        usuario: userId,
+        serieId: existingSerie._id,
+        estado: 'PENDIENTE',
+        completada: { $ne: true },
+        fechaInicio: { $gt: getTurnDate(recurrenceAnchor) },
+      });
+      if (
+        repeated && !continues && existingSerie?.activa
+        && existingSerie.googleTasksSync?.exportInstances !== true
+      ) {
         existingSerie.activa = false;
         await existingSerie.save();
       }
@@ -367,7 +379,7 @@ export async function reconcileSeriesFromGoogle(userId, objetivoId, taskListId, 
 
       serie.googleSerieKey = googleSerieKey;
       // «Cada semana» sin día no cambia el día que la serie ya tenía
-      if (hasByday || rruleParts(rrule).split('|', 2).join() !== rruleParts(serie.rrule).split('|', 2).join()) {
+      if (!serie.reglaConfirmada && (hasByday || rruleParts(rrule).split('|', 2).join() !== rruleParts(serie.rrule).split('|', 2).join())) {
         serie.rrule = rrule;
       }
       if (!serie.dtstart?.getTime()) serie.dtstart = dtstart;
@@ -646,9 +658,13 @@ async function googleCadenceDays(userId, tarea) {
     objetivo: tarea.objetivo,
     'googleDueHistory.0': { $exists: true },
   }).select('titulo googleDueHistory').lean();
-  const days = rows
+  const histories = rows
     .filter((t) => normalizeTitleForSerieKey(t.titulo) === title)
-    .flatMap((t) => t.googleDueHistory.map((d) => new Date(d).setHours(12, 0, 0, 0)));
+    .map((t) => t.googleDueHistory);
+  // El primer día de cada fila es el que puso Google; los demás pueden ser días a los que se movió.
+  // Con pocas filas cuentan todos: a veces Google avanza la misma
+  const days = (histories.length >= 3 ? histories.map(([first]) => first) : histories.flat())
+    .map((d) => new Date(d).setHours(12, 0, 0, 0));
   const recent = [...new Set(days)].sort((a, b) => a - b).slice(-6);
   return recent.length > 1 ? median(daysBetween(recent)) : null;
 }
@@ -944,6 +960,14 @@ export async function materializeNextOpenOccurrence(userId, tarea, options = {})
   const serie = await TareaSeries.findOne({ _id: tarea.serieId, usuario: userId });
   if (!serie?.rrule) return null;
   if (mode === 'current-if-due' && serie.activa === false) return null;
+  // La regla de una recurrente de Google es una deducción: si su historial muestra otra, manda esa
+  if (serie.googleTasksSync?.exportInstances !== true && !serie.reglaConfirmada) {
+    const observed = await inferGoogleRule(userId, tarea);
+    if (observed && rruleParts(observed) !== rruleParts(serie.rrule)) {
+      serie.rrule = observed;
+      await serie.save();
+    }
+  }
 
   const anchorRaw = options.anchorDate || getTurnDate(tarea);
   const nextDay = pickNextOccurrenceDate({

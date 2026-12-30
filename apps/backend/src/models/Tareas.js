@@ -1,3 +1,4 @@
+import { appDay } from '../utils/googleDay.js';
 import mongoose from 'mongoose';
 import { createSchema, commonFields } from './BaseSchema.js';
 import { buildSerieOccurrenceKey, findSerieOccurrenceOn } from '../utils/recurrenceUtils.js';
@@ -782,10 +783,7 @@ tareaSchema.statics.formatGoogleDueDateOnly = function formatGoogleDueDateOnly(d
   if (!date) return null;
   const d = date instanceof Date ? date : new Date(date);
   if (Number.isNaN(d.getTime())) return null;
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${y}-${m}-${day}T00:00:00.000Z`;
+  return `${appDay(d)}T00:00:00.000Z`;
 };
 
 // Índices para acelerar las queries por rango de fechas de la agenda (Foco)

@@ -231,6 +231,46 @@ export function collectDueDatesFromTasks(tasks = []) {
   return dates;
 }
 
+/** Valor que se repite en más de la mitad de la lista, o null. */
+function majority(values) {
+  const count = (value) => values.filter((v) => v === value).length;
+  return values.find((value) => count(value) * 2 > values.length) ?? null;
+}
+
+/** Lo que tienen en común las fechas: en la mayoría, y en al menos dos de las tres últimas. */
+function sharedPattern(dates, patternOf) {
+  const values = dates.map(patternOf);
+  const value = majority(values);
+  return value != null && values.slice(-3).filter((v) => v === value).length >= 2 ? value : null;
+}
+
+/**
+ * Regla semanal o mensual que siguen los vencimientos aunque alguno se haya movido o falte, o null
+ * si no hay un ritmo claro. Más tolerante que `inferRruleFromDueDates`. Una tarea puede cambiar de
+ * ritmo: si las últimas seis fechas no lo muestran, se prueba con menos, siempre las más recientes.
+ */
+export function inferLooseRrule(dates = []) {
+  const days = [...new Set(dates.map((d) => new Date(d).setHours(12, 0, 0, 0)))]
+    .sort((a, b) => a - b).map((ms) => new Date(ms));
+  for (let size = Math.min(6, days.length); size >= 3; size -= 1) {
+    const recent = days.slice(-size);
+    const gaps = recent.slice(1).map((d, i) => Math.round((d - recent[i]) / 86400000));
+    const gap = [...gaps].sort((a, b) => a - b)[Math.floor(gaps.length / 2)];
+    if (gap >= 6 && gap <= 8 && Math.min(...gaps.slice(-2)) <= 8) {
+      const weekday = sharedPattern(recent, weekdayToRruleByday);
+      if (weekday) return `FREQ=WEEKLY;INTERVAL=1;BYDAY=${weekday}`;
+    }
+    if (gap >= 28 && gap <= 35) {
+      const monthday = sharedPattern(recent, (d) => d.getDate());
+      if (monthday) return `FREQ=MONTHLY;INTERVAL=1;BYMONTHDAY=${monthday}`;
+      // «El cuarto jueves de cada mes»
+      const nth = sharedPattern(recent, (d) => `${Math.ceil(d.getDate() / 7)}${weekdayToRruleByday(d)}`);
+      if (nth) return `FREQ=MONTHLY;INTERVAL=1;BYDAY=+${nth}`;
+    }
+  }
+  return null;
+}
+
 export function inferRruleFromDueDates(dates = []) {
   const sorted = [...dates]
     .filter((d) => d instanceof Date && !isNaN(d.getTime()))

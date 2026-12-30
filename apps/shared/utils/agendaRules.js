@@ -121,17 +121,17 @@ const byEventStart = (a, b) => {
   return Number(spanB.allDay) - Number(spanA.allDay) || spanA.start - spanB.start;
 };
 
-/** Fecha u horario de una fila. El día se omite si es hoy. */
-export const formatTaskRowSchedule = (task, now = getNormalizedToday()) => {
+/** Fecha u horario de una fila. El día se omite si es hoy; `formatDay` cambia cómo se escribe. */
+export const formatTaskRowSchedule = (task, now = getNormalizedToday(), formatDay = formatTaskDay) => {
   const span = isEventTask(task) ? getEventSpan(task) : null;
-  if (!span?.exact) return getAnchorDate(task) ? formatTaskCardSchedule(task, { now }) : '';
+  if (!span?.exact) return getAnchorDate(task) ? formatTaskCardSchedule(task, { now, formatDay }) : '';
   const { start, end, allDay } = span;
   const lastDay = getEventLastDay(span);
   if (!isSameDay(start, lastDay)) {
-    const moment = (date) => (allDay ? formatTaskDay(date) : `${formatTaskDay(date)} ${formatTime(date)}`);
+    const moment = (date) => (allDay ? formatDay(date) : `${formatDay(date)} ${formatTime(date)}`);
     return `${moment(start)} – ${moment(end)}`;
   }
-  const day = isSameDay(start, now) ? '' : formatTaskDay(start);
+  const day = isSameDay(start, now) ? '' : formatDay(start);
   if (allDay) return day || 'Todo el día';
   const time = end > start ? `${formatTime(start)} – ${formatTime(end)}` : formatTime(start);
   return [day, time].filter(Boolean).join(' · ');
@@ -220,7 +220,7 @@ export const getTasksForDay = (tasks, day) => {
 };
 
 /** Un evento cuenta desde que empieza; una tarea, desde que vence. */
-const getAgendaDate = (task) => (isEventTask(task) && getEventSpan(task)?.start) || getAnchorDate(task);
+export const getAgendaDate = (task) => (isEventTask(task) && getEventSpan(task)?.start) || getAnchorDate(task);
 const byAgendaDate = (a, b) => (getAgendaDate(a) || 0) - (getAgendaDate(b) || 0);
 const isActive = (task) => !isTaskArchived(task) && task?.googleTasksSync?.syncStatus !== 'unlinked';
 
@@ -239,7 +239,7 @@ export const getBacklogTasks = (tasks) => (Array.isArray(tasks) ? tasks : [])
 /** Lista de hoy: eventos, lo que venció antes y lo que toca hoy. Lo que no tiene fecha va al backlog. */
 export const getTasksForToday = (tasks, now = getNormalizedToday()) => {
   const deHoy = (Array.isArray(tasks) ? tasks : [])
-    .filter((task) => isActive(task) && getAgendaDate(task) && getDaysAhead(task, now) <= 0)
+    .filter((task) => isActive(task) && !task.previsto && getAgendaDate(task) && getDaysAhead(task, now) <= 0)
     .sort(byAgendaDate);
   const alDia = deHoy.filter((task) => !isTaskOverdue(task, now));
   return {
@@ -265,7 +265,7 @@ const UPCOMING_GROUPS = [
   { key: 'despues' },
 ];
 
-/** Tareas pendientes y eventos posteriores a `day`, en grupos no vacíos y en orden: [{ key, tareas }]. */
+/** Tareas pendientes y eventos posteriores a `day`, en grupos no vacíos y en orden: [{ key, tareas, desde, hasta }]. */
 export const getUpcomingGroups = (tasks, day) => {
   const proximas = (Array.isArray(tasks) ? tasks : [])
     .filter((task) => isActive(task) && getDaysAhead(task, day) > 0)
@@ -275,7 +275,12 @@ export const getUpcomingGroups = (tasks, day) => {
   ));
   const groupOf = (task) => maxDays.findIndex((max) => getDaysAhead(task, day) <= max);
   return UPCOMING_GROUPS
-    .map(({ key }, index) => ({ key, tareas: proximas.filter((task) => groupOf(task) === index) }))
+    .map(({ key }, index) => ({
+      key,
+      tareas: proximas.filter((task) => groupOf(task) === index),
+      desde: addDays(getStartOfToday(day), Math.max(0, ...maxDays.slice(0, index)) + 1),
+      hasta: Number.isFinite(maxDays[index]) ? addDays(getStartOfToday(day), maxDays[index]) : null,
+    }))
     .filter(({ tareas }) => tareas.length > 0);
 };
 
@@ -284,6 +289,7 @@ export {
   areSameTaskInstant,
   formatTaskCardSchedule,
   formatTaskDay,
+  formatTaskWeekday,
   getTaskCardEndDate,
   getTaskCardScheduleEnd,
   isSameDayAsToday,

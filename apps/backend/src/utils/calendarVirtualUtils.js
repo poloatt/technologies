@@ -1,7 +1,14 @@
 import { isMovedOccurrence } from '@attadia/shared/utils/taskListUtils.js';
 import { Tareas, TareaSeries } from '../models/index.js';
 import { isTaskCompleted } from './agendaListRules.js';
-import { buildSerieOccurrenceKey, expandSerie } from './recurrenceUtils.js';
+import { appDay, DAY_MS, moveToAppDay } from './googleDay.js';
+import {
+  buildSerieOccurrenceKey,
+  expandSerie,
+  findSerieOccurrenceOn,
+  inferLooseRrule,
+  normalizeTitleForSerieKey,
+} from './recurrenceUtils.js';
 
 function dayKey(date) {
   const d = date instanceof Date ? date : new Date(date);
@@ -25,10 +32,11 @@ function taskDurationMs(task, start) {
   return ms;
 }
 
-/** 00:15 o mediodía sin duración: relleno de Google Tasks, no un horario de grilla. */
+/** 00:15, mediodía sin duración o una hora con segundos (la de la importación): relleno, no un horario. */
 export function isPlaceholderWallClock(date, { hasDuration = false } = {}) {
   const d = date instanceof Date ? date : new Date(date);
   if (Number.isNaN(d.getTime())) return false;
+  if (d.getSeconds() !== 0) return true;
   if (hasDuration && d.getHours() >= 6) return false;
   if (d.getHours() < 6) return true;
   if (!hasDuration && d.getHours() === 12 && d.getMinutes() === 0 && d.getSeconds() === 0) return true;
@@ -273,6 +281,131 @@ export async function loadTakenOccurrences(userId, series = []) {
     ...rows.map((row) => row.serieOcurrencia),
     ...series.flatMap((s) => (s.turnosBorrados || []).map((day) => `${s._id}|${day}`)),
   ]);
+}
+
+
+/**
+ * Google no dice qué tareas se repiten, y no todas quedan vinculadas a una serie. Las reconoce por
+ * su historial: Google abre una fila nueva en cada turno, así que hacen falta al menos tres con el
+ * mismo título y un ritmo claro. De cada fila cuenta su primer día, el que puso Google: los demás son
+ * a los que se movió. Devuelve una serie por tarea (`_id` es el de la tarea), sin guardarla.
+ */
+async function inferGoogleRecurrences(userId, tasks) {
+  if (!tasks.length) return [];
+  const keyOf = (t) => `${t.objetivo?._id || t.objetivo}|${normalizeTitleForSerieKey(t.titulo)}`;
+  const latest = new Map();
+  [...tasks].sort((a, b) => taskStartDate(a) - taskStartDate(b)).forEach((t) => latest.set(keyOf(t), t));
+
+  const history = new Map();
+  (await Tareas.find({
+    usuario: userId,
+    objetivo: { $in: tasks.map((t) => t.objetivo?._id || t.objetivo) },
+    'googleDueHistory.0': { $exists: true },
+  }).select('titulo objetivo googleDueHistory').lean())
+    .forEach((t) => history.set(keyOf(t), [...(history.get(keyOf(t)) || []), t.googleDueHistory[0]]));
+
+  return [...latest].flatMap(([key, task]) => {
+    const rows = history.get(key) || [];
+    const rrule = rows.length >= 3 ? inferLooseRrule(rows) : null;
+    const dtstart = new Date(taskStartDate(task));
+    dtstart.setHours(12, 0, 0, 0);
+    return rrule ? [{ _id: task._id, rrule, dtstart, inferida: true }] : [];
+  });
+}
+
+const isDailyRule = (rrule) => /FREQ=DAILY/i.test(rrule) && Number(rrule.match(/INTERVAL=(\d+)/i)?.[1] || 1) < 7;
+
+/** Regla que muestra el historial de Google para una tarea, o null si no alcanza para saberla. */
+export async function inferGoogleRule(userId, task) {
+  if (!taskStartDate(task)) return null;
+  return (await inferGoogleRecurrences(userId, [task]))[0]?.rrule || null;
+}
+
+/**
+ * Google solo tiene el turno actual de una recurrente. Suma a la lista el que le sigue, para verlo
+ * venir: no se guarda ni se envía. Solo si Google la tiene abierta o se acaba de completar (Google
+ * tarda en mostrar el siguiente), y no en las de cada pocos días, que llenarían la lista.
+ */
+export async function loadPlannedTurns(userId, docs, rangeTo, now = new Date()) {
+  const ids = [...new Set(docs.map((t) => serieIdStr(t.serieId)).filter(Boolean))];
+  const series = (await TareaSeries.find({ _id: { $in: ids }, usuario: userId, activa: true }).lean())
+    .filter((s) => s.rrule);
+  const taken = await loadTakenOccurrences(userId, series);
+  const byId = new Map(series.map((s) => [String(s._id), s]));
+  const endOfToday = new Date(now);
+  endOfToday.setHours(23, 59, 59, 999);
+
+  const yesterday = new Date(now);
+  yesterday.setDate(yesterday.getDate() - 1);
+  yesterday.setHours(0, 0, 0, 0);
+  const isCurrent = (t) => !isTaskCompleted(t)
+    || new Date(t.completadaEn || t.googleTasksSync.completed || 0) >= yesterday;
+
+  const inferred = await inferGoogleRecurrences(
+    userId,
+    docs.filter((t) => t.googleTasksSync?.googleTaskId && taskStartDate(t) && isCurrent(t)
+      && !byId.has(serieIdStr(t.serieId))),
+  );
+  const inferredById = new Map(inferred.map((s) => [String(s._id), s]));
+
+  const planned = [...series, ...inferred].flatMap((serie) => {
+    if (serie.googleTasksSync?.exportInstances === true || isDailyRule(serie.rrule)) return [];
+    const turnos = docs.filter((t) => (
+      serie.inferida ? String(t._id) === String(serie._id) : serieIdStr(t.serieId) === String(serie._id)
+    ));
+    const actual = turnos
+      .filter((t) => t.googleTasksSync?.googleTaskId && isCurrent(t) && taskStartDate(t))
+      .sort((a, b) => taskStartDate(b) - taskStartDate(a))[0];
+    if (!actual) return [];
+
+    const start = taskStartDate(actual);
+    // Si se movió, su clave guarda el día que le tocaba
+    const original = String(actual.serieOcurrencia || '').split('|')[1];
+    const turn = findSerieOccurrenceOn(serie, original ? new Date(`${original}T12:00:00`) : start) || start;
+    const after = new Date(Math.max(turn, start, endOfToday));
+    // Sin serie no se sabe qué día le tocaba: si se adelantó, ese mismo turno no es el que sigue
+    if (serie.inferida) {
+      const margin = /MONTHLY/.test(serie.rrule) ? 14 : 3;
+      after.setTime(Math.max(after.getTime(), start.getTime() + margin * DAY_MS));
+    }
+    const days = new Set(turnos.map(taskStartDate).filter(Boolean).map(appDay));
+    const next = expandSerie(serie.rrule, new Date(serie.dtstart), after, new Date(rangeTo)).find((occ) => (
+      appDay(occ) > appDay(after) && !days.has(appDay(occ)) && !taken.has(buildSerieOccurrenceKey(serie._id, occ))
+    ));
+    if (!next) return [];
+
+    // Mismo horario que el actual, corrido los días que hay entre los dos
+    const day = appDay(next);
+    const shift = moveToAppDay(start, day) - start;
+    const move = (value) => (value ? new Date(new Date(value).getTime() + shift) : value);
+    const id = `previsto:${serie._id}:${day}`;
+    return [{
+      _id: id,
+      id,
+      titulo: actual.titulo,
+      objetivo: actual.objetivo,
+      ...(serie.inferida ? { recurrenciaId: String(serie._id) } : { serieId: serie._id }),
+      tipo: 'TAREA',
+      estado: 'PENDIENTE',
+      completada: false,
+      fechaInicio: move(actual.fechaInicio),
+      fechaFin: move(actual.fechaFin),
+      fechaVencimiento: move(actual.fechaVencimiento),
+      virtual: true,
+      previsto: true,
+      recurrencia: serie.rrule,
+    }];
+  });
+
+  return [
+    ...docs.map((t) => {
+      const serie = byId.get(serieIdStr(t.serieId));
+      if (serie) return { ...t, recurrencia: serie.rrule };
+      const inferida = inferredById.get(String(t._id));
+      return inferida ? { ...t, recurrencia: inferida.rrule, recurrenciaId: String(t._id) } : t;
+    }),
+    ...planned,
+  ];
 }
 
 /**

@@ -6,6 +6,7 @@ import { getBacklogTasks, getTasksForToday } from '@shared/utils/agendaRules.js'
 import { normalizeTaskList } from '@shared/utils/taskListUtils.js';
 import { moveTaskToBacklog, moveTaskToDay } from '@shared/utils/taskScheduleMove.js';
 import { buildTareaPayload } from '../../../../foco/src/features/tasks/form/buildTareaPayload.js';
+import { buildGoogleSerieKey } from '../../utils/recurrenceUtils.js';
 import { Objetivos, Tareas, TareaSeries, Users } from '../../models/index.js';
 import { getTareasForAgendaRange, getTareasForListRange } from '../../utils/tareasAgendaUtils.js';
 import { tareasController } from '../../controllers/tareasController.js';
@@ -172,6 +173,62 @@ describe('sync con Google', () => {
     expect(await backlog()).toEqual([]);
     expect(Tareas.formatGoogleDueDateOnly((await stored(t)).fechaVencimiento)).toBe(due(2));
     await esperaUnaSola(t, g);
+  });
+
+  test('una tarea nueva de Google llega sin hora: Google no la envía', async () => {
+    const { t } = await importada({ due: due(3) });
+    const { fechaInicio, googleTasksSync } = await stored(t);
+    expect(Tareas.formatGoogleDueDateOnly(fechaInicio)).toBe(due(3));
+    expect([fechaInicio.getHours(), fechaInicio.getMinutes(), fechaInicio.getSeconds()]).toEqual([12, 0, 0]);
+    expect(googleTasksSync.hasTimedSchedule).not.toBe(true);
+  });
+
+  describe('una serie con la regla mal deducida', () => {
+    /** Turno de hoy de una serie «cada 2 semanas»; Google la mostró `cada` días. */
+    async function turno(cada, extra) {
+      const { g, t } = await importada({ title: 'Fotos', due: due(0) });
+      const serie = await TareaSeries.create({
+        titulo: 'Fotos', usuario, objetivo: objetivo._id, rrule: 'FREQ=WEEKLY;INTERVAL=2', dtstart: dia(0),
+        googleSerieKey: buildGoogleSerieKey(LIST, 'Fotos', g.id), googleTasksSync: { googleTaskListId: LIST }, ...extra,
+      });
+      await Tareas.collection.updateOne({ _id: t._id }, { $set: { serieId: serie._id } });
+      await Promise.all([1, 2].map((n) => Tareas.create({
+        titulo: 'Fotos', usuario, objetivo: objetivo._id, estado: 'CANCELADA', fechaInicio: dia(-n * cada),
+        googleDueHistory: [dia(-n * cada)], googleTasksSync: { enabled: false, syncStatus: 'unlinked' },
+      })));
+      enGoogle(g, { status: 'completed', completed: new Date().toISOString(), notes: 'Recurrencia:\nRRULE:FREQ=WEEKLY;INTERVAL=2' });
+      await sync();
+      await sync();
+      const abiertas = await Tareas.find({ usuario, estado: 'PENDIENTE' });
+      return { serie: await TareaSeries.findById(serie._id), dias: abiertas.map((a) => Tareas.formatGoogleDueDateOnly(a.fechaInicio)) };
+    }
+
+    test('el turno siguiente sigue el historial de Google, y la serie no se apaga', async () => {
+      const { serie, dias } = await turno(7);
+      expect(dias).toEqual([due(7)]);
+      expect(serie.activa).toBe(true);
+    });
+
+    test('si el usuario confirmó la regla, manda la suya', async () => {
+      const { serie, dias } = await turno(7, { reglaConfirmada: true });
+      expect(dias).toEqual([due(14)]);
+      expect(serie).toMatchObject({ activa: true, rrule: 'FREQ=WEEKLY;INTERVAL=2' });
+    });
+  });
+
+  test('sincronizar una tarea del backlog no reactiva su serie detenida', async () => {
+    const { g, t } = await importada({ title: 'Terapia' });
+    const serie = await TareaSeries.create({
+      titulo: 'Terapia', usuario, objetivo: objetivo._id, rrule: 'FREQ=WEEKLY;INTERVAL=1;BYDAY=MO', dtstart: dia(-7), googleSerieKey: 'k', activa: false,
+    });
+    await Tareas.collection.updateOne({ _id: t._id }, { $set: { serieId: serie._id } });
+    enGoogle(g, { title: 'Terapia', notes: 'cambio' });
+    await sync();
+    expect((await TareaSeries.findById(serie._id)).activa).toBe(false);
+    // Con fecha vuelve a ser un turno
+    enGoogle(g, { due: due(2) });
+    await sync();
+    expect((await TareaSeries.findById(serie._id)).activa).toBe(true);
   });
 
   test('una tarea de Google sin fecha se importa al backlog', async () => {

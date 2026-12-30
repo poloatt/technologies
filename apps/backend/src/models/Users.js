@@ -149,7 +149,7 @@ const userSchema = new mongoose.Schema({
     },
     timezone: {
       type: String,
-      default: 'America/Santiago', // Timezone por defecto para Chile
+      default: 'America/Argentina/Buenos_Aires',
       validate: {
         validator: function(v) {
           // Validar que el timezone sea válido usando Intl.DateTimeFormat

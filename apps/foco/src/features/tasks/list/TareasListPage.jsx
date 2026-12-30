@@ -6,6 +6,7 @@ import { TASK_HORIZON_COPY } from '@shared/copy/agendaTerminology';
 import { hubSectionTitleSx } from '@shared/styles/hubSectionStyles';
 import { SplitScreen } from '@shared/components/common';
 import { useRutinas } from '@shared/context';
+import { getUpcomingItems } from '@shared/utils/recurringTurns';
 import ObjetivosDialogHost from '../../objetivos/ObjetivosDialogHost';
 import { RutinaDateHeroBar, RutinasPanel } from '../../rutinas';
 import SwipePanels from './SwipePanels';
@@ -140,7 +141,7 @@ function TareasListPageContent() {
     if (!openKey) return null;
     const list = {
       ahora: () => Object.values(tareasPorEstado).flat(),
-      luego: () => tareasLuego.flatMap((grupo) => grupo.tareas),
+      luego: () => getUpcomingItems(tareasLuego),
       backlog: () => tareasBacklog,
     }[openSource]();
     return list.find((t) => taskKey(t) === openKey) || null;

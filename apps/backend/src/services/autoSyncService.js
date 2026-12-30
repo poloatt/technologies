@@ -34,7 +34,7 @@ class AutoSyncService {
       });
     }, {
       scheduled: true,
-      timezone: 'America/Santiago'
+      timezone: 'America/Argentina/Buenos_Aires'
     });
 
     this.isRunning = true;

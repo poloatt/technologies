@@ -68,7 +68,8 @@ function taskShowsTime(raw, parsed) {
   if (!parsed) return false;
   if (isDateOnlyDueRaw(raw) || isDateOnlyDueInstant(raw, parsed)) return false;
   if (parsed.getHours() === 12 && parsed.getMinutes() === 0) return false;
-  return true;
+  // Con segundos es la hora en que se importó de Google, que no envía ninguna: nadie la eligió
+  return parsed.getSeconds() === 0;
 }
 
 function capitalizeFirst(value) {
@@ -82,18 +83,25 @@ export function formatTaskDay(date) {
   return `${format(date, 'dd')} ${capitalizeFirst(format(date, 'MMM', { locale: es }))}`;
 }
 
+/** Fecha con su día de la semana: «Mié 6» o, con el mes, «Lun 8 Mar». */
+export function formatTaskWeekday(date, { withMonth = false } = {}) {
+  if (!date) return '';
+  const day = `${capitalizeFirst(format(date, 'EEE', { locale: es }))} ${date.getDate()}`;
+  return withMonth ? `${day} ${capitalizeFirst(format(date, 'MMM', { locale: es }))}` : day;
+}
+
 function formatCardTime(date) {
   return format(date, 'HH:mm', { locale: es });
 }
 
-function formatSingleMoment(date, raw, { showDate = true } = {}) {
+function formatSingleMoment(date, raw, { showDate = true, formatDay = formatTaskDay } = {}) {
   const hasTime = taskShowsTime(raw, date);
   if (!showDate && hasTime) return formatCardTime(date);
-  const datePart = showDate ? formatTaskDay(date) : '';
+  const datePart = showDate ? formatDay(date) : '';
   if (hasTime) {
     return datePart ? `${datePart} · ${formatCardTime(date)}` : formatCardTime(date);
   }
-  return datePart || formatTaskDay(date);
+  return datePart || formatDay(date);
 }
 
 /**
@@ -106,7 +114,7 @@ function formatSingleMoment(date, raw, { showDate = true } = {}) {
  */
 export function formatTaskCardSchedule(
   task,
-  { now = getNormalizedToday() } = {},
+  { now = getNormalizedToday(), formatDay = formatTaskDay } = {},
 ) {
   const start = getTaskStart(task);
   const end = getTaskCardScheduleEnd(task);
@@ -119,7 +127,7 @@ export function formatTaskCardSchedule(
 
   if (!start && end) {
     if (!endVisible) return '';
-    return formatSingleMoment(end, endRaw);
+    return formatSingleMoment(end, endRaw, { formatDay });
   }
 
   if (start && (!end || !endVisible)) {
@@ -140,17 +148,17 @@ export function formatTaskCardSchedule(
       }
       return '';
     }
-    return formatSingleMoment(start, startRaw);
+    return formatSingleMoment(start, startRaw, { formatDay });
   }
 
   if (areSameTaskInstant(start, end)) {
-    return formatSingleMoment(start, startRaw);
+    return formatSingleMoment(start, startRaw, { formatDay });
   }
 
   if (areSameTaskCalendarDay(start, end)) {
     const startHasTime = taskShowsTime(startRaw, start);
     const endHasTime = taskShowsTime(endRaw, end);
-    const datePart = formatTaskDay(start);
+    const datePart = formatDay(start);
     if (startHasTime || endHasTime) {
       const times = startHasTime && endHasTime
         ? `${formatCardTime(start)} – ${formatCardTime(end)}`
@@ -160,7 +168,7 @@ export function formatTaskCardSchedule(
     return datePart;
   }
 
-  const startLabel = formatSingleMoment(start, startRaw);
-  const endLabel = formatSingleMoment(end, endRaw);
+  const startLabel = formatSingleMoment(start, startRaw, { formatDay });
+  const endLabel = formatSingleMoment(end, endRaw, { formatDay });
   return `${startLabel} – ${endLabel}`;
 }

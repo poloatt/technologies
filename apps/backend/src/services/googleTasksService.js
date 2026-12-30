@@ -17,6 +17,7 @@ import {
   findLocalOccurrenceForGoogleTask,
   takeOverOpenGoogleTurn,
 } from './googleTasksRecurrenceService.js';
+import { appDay } from '../utils/googleDay.js';
 import { mergeGoogleDueWithLocalSchedule } from '../utils/googleTasksScheduleMerge.js';
 import {
   appendScheduleToNotes,
@@ -1285,6 +1286,8 @@ class GoogleTasksService {
                   usuario: userId,
                   prioridad: 'BAJA',
                   objetivo: objetivo._id,
+                  // Google no envía la hora: sin esto quedaría la de esta importación
+                  fechaInicio: null,
                 });
 
                 this.applyNotesFromGoogle(nuevaTarea, googleTask);
@@ -2219,9 +2222,7 @@ class GoogleTasksService {
     if (!local) return true;
     const localDt = local instanceof Date ? local : new Date(local);
     if (Number.isNaN(localDt.getTime())) return true;
-    return localDt.getFullYear() !== due.getFullYear()
-      || localDt.getMonth() !== due.getMonth()
-      || localDt.getDate() !== due.getDate();
+    return appDay(localDt) !== appDay(due);
   }
 
   /** Due de Google avanza aunque haya export local pendiente (p. ej. recurrente completada en Google). */
@@ -2304,6 +2305,8 @@ class GoogleTasksService {
     if (!tarea || tarea.completada || String(tarea.estado || '').toUpperCase() === 'COMPLETADA') {
       return;
     }
+    // En el backlog no hay turno: su serie se detuvo a propósito
+    if (!tarea.fechaInicio && !tarea.fechaVencimiento) return;
     try {
       const { TareaSeries } = await import('../models/index.js');
       const { buildGoogleSerieKey } = await import('../utils/recurrenceUtils.js');

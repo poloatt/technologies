@@ -6,6 +6,7 @@ import {
   dedupeAgendaTasksByGoogleDay,
   dedupeSerieInstancesForAgenda,
   loadGoogleAnchorsBySerie,
+  loadPlannedTurns,
   loadSeriesForAgenda,
   loadTakenOccurrences,
 } from './calendarVirtualUtils.js';
@@ -250,7 +251,8 @@ export function filterDocsForListView(docs, options = {}, now = new Date()) {
 /**
  * Lista agenda (/tareas): rango acotado + virtuales, sin paginar todo el universo.
  * Los eventos de Google Calendar van solo con `includeCalendarEvents`, y las tareas sin fecha
- * con `includeBacklog`.
+ * con `includeBacklog`. Con `includePlanned`, las de una serie llevan su regla en `recurrencia` y
+ * se suma el turno que sigue (`previsto`), que todavía no es una tarea.
  */
 export async function getTareasForListRange(userId, rangeFrom, rangeTo, options = {}) {
   const docs = await getTareasForAgendaRange(userId, rangeFrom, rangeTo, {
@@ -261,7 +263,8 @@ export async function getTareasForListRange(userId, rangeFrom, rangeTo, options 
   const visibles = options.includeCalendarEvents === true
     ? docs
     : docs.filter((d) => !isGoogleCalendarImportedEvent(d));
-  return filterDocsForListView(visibles, options);
+  const lista = filterDocsForListView(visibles, options);
+  return options.includePlanned === true ? loadPlannedTurns(userId, lista, rangeTo) : lista;
 }
 
 export { buildOverlapQuery };
