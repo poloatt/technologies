@@ -30,7 +30,7 @@ import { mergeGoogleDueWithLocalSchedule } from '../utils/googleTasksScheduleMer
 
 const HORIZON_DAYS = parseInt(process.env.GTASKS_SERIES_HORIZON_DAYS || '90', 10);
 const EXPAND_LOOKBACK_DAYS = parseInt(process.env.GTASKS_SERIES_LOOKBACK_DAYS || '14', 10);
-/** Mínimo de fechas distintas para inferir RRULE solo por due dates. */
+/** Fechas distintas que muestran que una serie ya existente venía repitiéndose. */
 const MIN_INFERRED_DUE_DATES = parseInt(process.env.GTASKS_MIN_INFERRED_DUE_DATES || '2', 10);
 /**
  * Opt-in: inferir semanal cuando Google solo devuelve 1 fila por título.
@@ -49,16 +49,22 @@ function hasExplicitRecurrenceEvidence({
   rruleFromNotes,
   rruleFromGoogleNotes,
   googleRruleForKey,
-  inferredFromDueDates,
   rruleFromStoredHint,
 }) {
   return Boolean(
     rruleFromNotes
     || rruleFromGoogleNotes
     || googleRruleForKey
-    || inferredFromDueDates
     || rruleFromStoredHint,
   );
+}
+
+/** Día de un turno; en el backlog no tiene fecha y vale el que dejó, que guarda su clave. */
+function getTurnDate(tarea) {
+  const date = tarea.fechaVencimiento || tarea.fechaInicio;
+  if (date) return date;
+  const day = String(tarea.serieOcurrencia || '').split('|')[1];
+  return day ? new Date(`${day}T12:00:00`) : null;
 }
 
 /** Guarda el turno; si otro proceso lo creó antes, devuelve el suyo. */
@@ -86,6 +92,40 @@ function serieOccurrenceFilter(userId, serieId, occurrence, dayStart, dayEnd) {
       { esExcepcionSerie: { $ne: true }, fechaVencimiento: { $gte: dayStart, $lte: dayEnd } },
     ],
   };
+}
+
+const rowDue = (t) => new Date(t.fechaVencimiento || t.fechaInicio || 0).getTime();
+
+const rruleParts = (rrule) => ['FREQ', 'INTERVAL', 'BYDAY', 'BYMONTHDAY']
+  .map((name) => String(rrule).match(new RegExp(`${name}=([^;\\s]+)`, 'i'))?.[1]?.toUpperCase()
+    || (name === 'INTERVAL' ? '1' : ''))
+  .join('|');
+
+/**
+ * Google copia las notas (con su RRULE) a la fila de cada turno: la fila nueva sigue la serie del
+ * mismo título, lista y regla, si tiene turno ese día y no lo ocupa otra tarea.
+ */
+async function findSerieContinuedBy(userId, tarea, { taskListId, titulo, rrule }) {
+  const title = normalizeTitleForSerieKey(titulo);
+  const due = new Date(rowDue(tarea));
+  const candidates = await TareaSeries.find({
+    usuario: userId,
+    activa: true,
+    'googleTasksSync.googleTaskListId': taskListId,
+  });
+  for (const serie of candidates) {
+    if (normalizeTitleForSerieKey(serie.titulo) !== title) continue;
+    if (rruleParts(ensureWeeklyByday(serie.rrule, serie.dtstart)) !== rruleParts(rrule)) continue;
+    const occurrence = findSerieOccurrenceOn(serie, due);
+    if (!occurrence) continue;
+    const taken = await Tareas.exists({
+      ...serieOccurrenceFilter(userId, serie._id, occurrence, ...dayRange(due)),
+      _id: { $ne: tarea._id },
+      estado: { $ne: 'CANCELADA' },
+    });
+    if (!taken) return serie;
+  }
+  return null;
 }
 
 /**
@@ -125,15 +165,30 @@ export async function reconcileSeriesFromGoogle(userId, objetivoId, taskListId, 
 
   const groups = new Map();
   for (const tarea of tareas) {
+    // En el backlog no hay fecha que seguir: no define ni mueve una serie
+    if (!tarea.fechaInicio && !tarea.fechaVencimiento) continue;
     const gtid = tarea.googleTasksSync?.googleTaskId || null;
     // Turno local que ya es de una serie: agruparlo por título crearía una segunda serie
     if (!gtid && tarea.serieId) continue;
-    const key = buildGoogleSerieKey(taskListId, tarea.titulo, gtid);
+    // Con serie, sus filas van juntas aunque cada turno tenga otro id de Google
+    const key = tarea.serieId
+      ? `serie:${tarea.serieId}`
+      : buildGoogleSerieKey(taskListId, tarea.titulo, gtid);
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push(tarea);
   }
 
-  for (const [googleSerieKey, group] of groups) {
+  for (const group of groups.values()) {
+    // Manda el turno abierto más próximo; si no queda ninguno, el último
+    group.sort((a, b) => (Number(isTaskCompleted(a)) - Number(isTaskCompleted(b)))
+      || (isTaskCompleted(a) ? rowDue(b) - rowDue(a) : rowDue(a) - rowDue(b)));
+    const keyOf = (t) => buildGoogleSerieKey(taskListId, t.titulo, t.googleTasksSync?.googleTaskId || null);
+    const googleAnchors = group.filter((t) => t.googleTasksSync?.googleTaskId);
+    const recurrenceAnchor = googleAnchors[0] || group[0];
+    const googleSerieKey = keyOf(recurrenceAnchor);
+    const linkedSerie = group[0].serieId
+      ? await TareaSeries.findOne({ _id: group[0].serieId, usuario: userId })
+      : null;
     let rruleFromNotes = null;
     let rruleFromGoogleNotes = null;
     let rruleFromStoredHint = null;
@@ -169,21 +224,15 @@ export async function reconcileSeriesFromGoogle(userId, objetivoId, taskListId, 
         ]);
       }
     }
-    const inferredFromDueDates = dueDates.length >= MIN_INFERRED_DUE_DATES
-      ? inferRruleFromDueDates(dueDates)
-      : null;
     const googleRruleForKey = googleRruleByKey.get(googleSerieKey) || null;
     let rrule = rruleFromNotes
       || googleRruleForKey
       || rruleFromGoogleNotes
-      || rruleFromStoredHint
-      || inferredFromDueDates;
-
-    const googleAnchors = group.filter((t) => t.googleTasksSync?.googleTaskId);
-    const recurrenceAnchor = googleAnchors[0] || group[0];
+      || rruleFromStoredHint;
 
     if (
       !rrule
+      && !linkedSerie
       && ASSUME_GOOGLE_RECURRING_SINGLE
       && googleAnchors.length === 1
       && (recurrenceAnchor.fechaVencimiento || recurrenceAnchor.fechaInicio)
@@ -196,8 +245,6 @@ export async function reconcileSeriesFromGoogle(userId, objetivoId, taskListId, 
       }
     }
 
-    if (!rrule) continue;
-
     // Ancla local COMPLETADA no desactiva la serie si Google sigue en needsAction
     // (due ya roló a la próxima semana).
     const googleAnchorTask = googleById.get(recurrenceAnchor.googleTasksSync?.googleTaskId);
@@ -208,18 +255,23 @@ export async function reconcileSeriesFromGoogle(userId, objetivoId, taskListId, 
     );
     if (isTaskCompleted(recurrenceAnchor) && !googleStillOpen) {
       const existingSerie = await TareaSeries.findOne({ usuario: userId, googleSerieKey });
-      if (existingSerie?.activa) {
+      const ownDates = collectDueDatesFromTasks([recurrenceAnchor]);
+      const repeated = rrule
+        || (ownDates.length >= MIN_INFERRED_DUE_DATES && inferRruleFromDueDates(ownDates));
+      if (repeated && existingSerie?.activa && existingSerie.googleTasksSync?.exportInstances !== true) {
         existingSerie.activa = false;
         await existingSerie.save();
       }
       continue;
     }
 
+    // Varias fechas no prueban una repetición: también las deja una tarea única que se pospuso
+    if (!rrule) continue;
+
     const evidenceArgs = {
       rruleFromNotes,
       rruleFromGoogleNotes,
       googleRruleForKey,
-      inferredFromDueDates,
       rruleFromStoredHint,
     };
 
@@ -240,18 +292,21 @@ export async function reconcileSeriesFromGoogle(userId, objetivoId, taskListId, 
         || group[0].fechaInicio
         || new Date();
 
+    const hasByday = /BYDAY=/i.test(rrule);
     rrule = ensureWeeklyByday(rrule, dtstart);
 
     const anchorGoogleTaskId = recurrenceAnchor.googleTasksSync?.googleTaskId || null;
-    let serie = await TareaSeries.findOne({ usuario: userId, googleSerieKey });
+    let serie = linkedSerie || await TareaSeries.findOne({ usuario: userId, googleSerieKey });
     // Migrar series legacy (clave por título) → clave por googleTaskId
     if (!serie && anchorGoogleTaskId) {
       const legacyKey = buildLegacyGoogleSerieKey(taskListId, titulo);
       const legacySerie = await TareaSeries.findOne({ usuario: userId, googleSerieKey: legacyKey });
       if (legacySerie) {
         serie = legacySerie;
-        serie.googleSerieKey = googleSerieKey;
       }
+    }
+    if (!serie && anchorGoogleTaskId) {
+      serie = await findSerieContinuedBy(userId, recurrenceAnchor, { taskListId, titulo, rrule });
     }
 
     if (!serie) {
@@ -272,27 +327,29 @@ export async function reconcileSeriesFromGoogle(userId, objetivoId, taskListId, 
       });
       await serie.save();
       stats.seriesCreated++;
-    } else {
+    } else if (serie.googleTasksSync?.exportInstances !== true) {
+      // Las creadas en Foco se cambian en Foco: sus filas en Google son copias
       const prevRrule = serie.rrule;
       const prevTitulo = serie.titulo;
-      const prevDt = serie.dtstart ? new Date(serie.dtstart).getTime() : null;
-      const nextDt = dtstart instanceof Date ? dtstart.getTime() : new Date(dtstart).getTime();
 
-      serie.rrule = rrule;
-      serie.dtstart = dtstart;
+      serie.googleSerieKey = googleSerieKey;
+      // «Cada semana» sin día no cambia el día que la serie ya tenía
+      if (hasByday || rruleParts(rrule).split('|', 2).join() !== rruleParts(serie.rrule).split('|', 2).join()) {
+        serie.rrule = rrule;
+      }
+      if (!serie.dtstart) serie.dtstart = dtstart;
       serie.titulo = titulo;
       if (!serie.activa) {
         serie.activa = true;
       }
       serie.googleTasksSync = serie.googleTasksSync || {};
       serie.googleTasksSync.googleTaskListId = taskListId;
-      serie.googleTasksSync.exportInstances = false;
       serie.googleTasksSync.lastSyncDate = new Date();
 
       const changed =
-        prevRrule !== rrule
+        prevRrule !== serie.rrule
         || prevTitulo !== titulo
-        || prevDt !== nextDt
+        || serie.isModified('googleSerieKey')
         || serie.isModified('activa');
 
       if (changed) {
@@ -479,13 +536,6 @@ export async function expandAndSyncSeries(googleTasksService, userId, serie, opt
         const saved = await saveSerieOccurrence(tarea, occDate);
         tarea = saved.tarea;
         if (saved.created) stats.instancesCreated++;
-      } else if (!tarea.descripcion?.includes('Recurrencia:')) {
-        tarea.descripcion = appendRecurrenceToNotes(tarea.descripcion || '', serie.rrule);
-        if (exportInstances) {
-          tarea.googleTasksSync = tarea.googleTasksSync || {};
-          tarea.googleTasksSync.needsSync = true;
-        }
-        await tarea.save();
       }
 
       if (
@@ -617,6 +667,112 @@ export async function adoptSerieByTitle(userId, tarea) {
   serie.googleSerieKey = buildGoogleSerieKey(googleTaskListId, tarea.titulo, googleTaskId);
   await serie.save();
   return serie;
+}
+
+/**
+ * Google tiene una sola fila abierta por recurrente; los turnos siguientes solo existen en Foco.
+ * Al enviar uno de ellos se le pasa esa fila, si quedó atrasada o es la de su mismo día: crear otra
+ * duplicaría la tarea en Google. Una fila de un turno posterior o todavía por venir no se toca.
+ * @param {(listId: string) => Promise<object[]>} listOpenTasks tareas abiertas de una lista de Google
+ * @returns {Promise<boolean>} true si el turno quedó con una fila de Google
+ */
+export async function takeOverOpenGoogleTurn(userId, tarea, listId, listOpenTasks) {
+  if (!tarea.serieId || tarea.esExcepcionSerie || tarea.googleTasksSync?.googleTaskId) return false;
+  const serie = await TareaSeries.findOne({ _id: tarea.serieId, usuario: userId }).lean();
+  // Las creadas en Foco tienen una fila de Google por turno
+  if (!serie?.rrule || serie.googleTasksSync?.exportInstances === true) return false;
+
+  const title = normalizeTitleForSerieKey(tarea.titulo);
+  const rule = rruleParts(ensureWeeklyByday(serie.rrule, serie.dtstart));
+  const target = rowDue(tarea) || Infinity;
+  const originalDay = String(tarea.serieOcurrencia || '').split('|')[1];
+  const turnDay = originalDay ? new Date(`${originalDay}T12:00:00`) : new Date(target);
+  const [today] = dayRange(new Date());
+  const isCurrentRow = (due) => sameCalendarDay(new Date(due), turnDay)
+    || (due < today.getTime() && due <= target);
+
+  const assign = (googleTaskId, googleTaskListId) => Tareas.updateOne({ _id: tarea._id }, {
+    $set: {
+      'googleTasksSync.googleTaskId': googleTaskId,
+      'googleTasksSync.googleTaskListId': googleTaskListId,
+      'googleTasksSync.enabled': true,
+    },
+    $unset: { 'googleTasksSync.takeOverOnly': '' },
+  });
+
+  const listIds = [...new Set([
+    listId, tarea.googleTasksSync?.googleTaskListId, serie.googleTasksSync?.googleTaskListId,
+  ].filter(Boolean))];
+  const rows = (await Tareas.find({
+    usuario: userId,
+    _id: { $ne: tarea._id },
+    'googleTasksSync.googleTaskListId': { $in: listIds },
+    'googleTasksSync.googleTaskId': { $type: 'string' },
+    completada: { $ne: true },
+    estado: { $nin: ['COMPLETADA', 'CANCELADA'] },
+  }).lean()).filter((t) => (
+    rowDue(t) && normalizeTitleForSerieKey(t.titulo) === title && isCurrentRow(rowDue(t))
+  ));
+  const otherSeries = new Map((await TareaSeries.find({
+    _id: { $in: rows.map((t) => t.serieId).filter(Boolean) },
+  }).lean()).map((s) => [String(s._id), s]));
+  const sameRecurrence = (t) => {
+    if (String(t.serieId || '') === String(serie._id)) return true;
+    // Otra serie con el mismo título y regla es una copia; sin serie, tiene que caer en un turno
+    const other = otherSeries.get(String(t.serieId || ''));
+    return other
+      ? other.googleTasksSync?.exportInstances !== true
+        && rruleParts(ensureWeeklyByday(other.rrule, other.dtstart)) === rule
+      : Boolean(findSerieOccurrenceOn(serie, rowDue(t)));
+  };
+  const [holder] = rows.filter(sameRecurrence).sort((a, b) => rowDue(b) - rowDue(a));
+
+  if (holder) {
+    const { googleTaskId, googleTaskListId } = holder.googleTasksSync;
+    const released = await Tareas.updateOne({
+      _id: holder._id,
+      'googleTasksSync.googleTaskId': googleTaskId,
+      $or: [
+        { 'googleTasksSync.syncingStartedAt': null },
+        { 'googleTasksSync.syncingStartedAt': { $lte: new Date(Date.now() - 5 * 60 * 1000) } },
+      ],
+    }, {
+      $set: {
+        'googleTasksSync.googleTaskId': null,
+        'googleTasksSync.enabled': false,
+        'googleTasksSync.needsSync': false,
+        'googleTasksSync.syncStatus': 'synced',
+        'googleTasksSync.localOccurrence': true,
+      },
+      // Un import que la leyó antes no debe devolverle el id
+      $inc: { 'googleTasksSync.localVersion': 1 },
+    });
+    if (!released.modifiedCount) {
+      throw new Error('La fila de Google de esta recurrente se está sincronizando; se reintenta');
+    }
+    try {
+      await assign(googleTaskId, googleTaskListId);
+    } catch (err) {
+      await Tareas.updateOne({ _id: holder._id }, { $set: { googleTasksSync: holder.googleTasksSync } });
+      throw err;
+    }
+    return true;
+  }
+
+  // Fila que Google ya muestra y Foco todavía no importó
+  for (const id of listIds) {
+    const open = (await listOpenTasks(id)).filter((g) => {
+      const due = Tareas.parseGoogleDueDate(g.due);
+      return due && !g.parent && normalizeTitleForSerieKey(g.title) === title
+        && isCurrentRow(due.getTime()) && findSerieOccurrenceOn(serie, due);
+    });
+    for (const g of open) {
+      if (await Tareas.exists({ usuario: userId, 'googleTasksSync.googleTaskId': g.id })) continue;
+      await assign(g.id, id);
+      return true;
+    }
+  }
+  return false;
 }
 
 /** Turno que Foco ya había creado para la fila de Google que recién aparece: mismo título, lista y día. */
@@ -754,7 +910,7 @@ export async function materializeNextOpenOccurrence(userId, tarea, options = {})
   if (!serie?.rrule) return null;
   if (mode === 'current-if-due' && serie.activa === false) return null;
 
-  const anchorRaw = options.anchorDate || tarea.fechaVencimiento || tarea.fechaInicio;
+  const anchorRaw = options.anchorDate || getTurnDate(tarea);
   const nextDay = pickNextOccurrenceDate({
     rrule: serie.rrule,
     dtstart: serie.dtstart,
@@ -970,6 +1126,8 @@ export async function ensureOpenRecurringPeriods(userId, now = new Date()) {
     $or: [
       { fechaVencimiento: { $gte: windowStart, $lt: start } },
       { fechaInicio: { $gte: windowStart, $lt: start } },
+      // Enviar un turno al backlog no detiene la serie
+      { fechaInicio: null, fechaVencimiento: null, serieOcurrencia: { $type: 'string' } },
     ],
   }).limit(80);
 
@@ -1015,7 +1173,7 @@ export async function generateNextSerieInstance(googleTasksService, tarea, userI
     });
   }
 
-  const completedRaw = tarea.fechaVencimiento || tarea.fechaInicio || new Date();
+  const completedRaw = getTurnDate(tarea) || new Date();
   const from = new Date(completedRaw);
   from.setDate(from.getDate() + 1);
   from.setHours(0, 0, 0, 0);

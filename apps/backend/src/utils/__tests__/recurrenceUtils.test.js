@@ -128,3 +128,9 @@ RRULE:FREQ=WEEKLY;INTERVAL=1`;
     expect(ensureWeeklyByday('FREQ=WEEKLY;INTERVAL=1', wed)).toBe('FREQ=WEEKLY;INTERVAL=1;BYDAY=WE');
   });
 });
+
+test('un día suelto en las notas no es una repetición', () => {
+  expect(inferRecurrenceFromGoogleNotes('Reunión el lunes con Ana')).toBeNull();
+  expect(inferRecurrenceFromGoogleNotes('Se hace los lunes')).toContain('BYDAY=MO');
+  expect(inferRecurrenceFromGoogleNotes('Cada lunes')).toContain('BYDAY=MO');
+});

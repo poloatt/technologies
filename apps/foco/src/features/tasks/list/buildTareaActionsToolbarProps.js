@@ -32,6 +32,7 @@ export function buildTareaActionsToolbarProps({
     onComplete: actions.handleComplete ? wrap(actions.handleComplete, 'complete') : undefined,
     onReactivate: actions.handleReactivate ? wrap(actions.handleReactivate, 'reactivate') : undefined,
     onCancel: actions.handleCancel ? wrap(actions.handleCancel, 'cancel') : undefined,
+    onSendToBacklog: actions.handleSendToBacklog ? wrap(actions.handleSendToBacklog, 'backlog') : undefined,
     onGoogleSync,
     syncingToGoogle,
     googleTasksSync,

@@ -171,10 +171,17 @@ export default function TareaFormAdvancedFields({
     },
   });
 
+  const undated = tipo === 'TAREA' && !formData.fechaInicio;
+
   const scheduleBlock = (
     <TareaFormScheduleSummary
       day={scheduleDay}
-      onDayChange={(v) => applySchedule({ nextDay: startOfDay(v) })}
+      // Al salir del backlog se elige un día, no una hora
+      onDayChange={(v) => applySchedule({ nextDay: startOfDay(v), ...(undated ? { nextAllDay: true } : null) })}
+      undated={undated}
+      onDayClear={tipo === 'TAREA' ? () => setFormData((prev) => ({
+        ...prev, allDay: undefined, fechaInicio: null, fechaFin: null, fechaVencimiento: null,
+      })) : undefined}
       time={scheduleStart}
       onTimeChange={(v) => applySchedule({ nextTime: v, nextAllDay: false })}
       allDay={scheduleAllDay}

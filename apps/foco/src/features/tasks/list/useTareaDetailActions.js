@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { useSnackbar } from 'notistack';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
-import { moveTaskToDay } from '@shared/utils/taskScheduleMove';
+import { moveTaskToBacklog, moveTaskToDay } from '@shared/utils/taskScheduleMove';
 import { syncTareaStatusToGoogleInBackground } from '../form/tareaGoogleSync';
 import { useToggleTareaCompletion } from './useToggleTareaCompletion';
 
@@ -72,20 +72,24 @@ export function useTareaDetailActions({ tarea, updateWithHistory, onUpdateEstado
   };
 
   /** Se ve al instante y vuelve atrás si no se pudo guardar. */
-  const handleReschedule = async (t, day) => {
-    const changes = moveTaskToDay(t, day);
+  const moveTarea = async (t, changes, message) => {
     onUpdateEstado?.({ ...t, ...changes });
     try {
       const updated = await updateWithHistory(t._id, changes, { ...t });
       onUpdateEstado?.(updated);
       syncTareaStatusToGoogleInBackground(updated, t);
-      enqueueSnackbar(`Movida al ${format(day, "EEEE d 'de' MMMM", { locale: es })}`, { variant: 'success' });
+      enqueueSnackbar(message, { variant: 'success' });
     } catch (error) {
       onUpdateEstado?.(t);
       console.error('Error al mover la tarea:', error);
       enqueueSnackbar(error.response?.data?.error || 'No se pudo mover la tarea', { variant: 'error' });
     }
   };
+  const handleReschedule = (t, day) => moveTarea(
+    t, moveTaskToDay(t, day), `Movida al ${format(day, "EEEE d 'de' MMMM", { locale: es })}`,
+  );
+  const handleSendToBacklog = (t) => moveTarea(t, moveTaskToBacklog(t), 'Enviada al backlog');
+
   const handleDelegate = useCallback(() => {
     setDelegateOpen(true);
   }, []);
@@ -173,6 +177,7 @@ export function useTareaDetailActions({ tarea, updateWithHistory, onUpdateEstado
     setDelegateOpen,
     handleSubtareaToggle,
     handleReschedule,
+    handleSendToBacklog,
     handleDelegate,
     handleAddOwner,
     handleTogglePriority,

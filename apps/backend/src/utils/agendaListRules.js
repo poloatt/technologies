@@ -63,7 +63,7 @@ export function isInAhora(task, now = new Date()) {
   const due = getTaskDue(task);
   const start = getTaskStart(task);
   const endOfTomorrow = getEndOfTomorrow(now);
-  if (!due && !start) return true;
+  if (!due && !start) return false; // backlog
   if (due) return due <= endOfTomorrow;
   return start <= endOfTomorrow;
 }

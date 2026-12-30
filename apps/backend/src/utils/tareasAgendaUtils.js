@@ -67,7 +67,7 @@ function buildUserAccessClause(userId) {
   };
 }
 
-function buildOverlapQuery(userId, from, to, extraClauses = [], { completedInRange = false } = {}) {
+function buildOverlapQuery(userId, from, to, extraClauses = [], { completedInRange = false, includeBacklog = false } = {}) {
   return {
     $and: [
       buildUserAccessClause(userId),
@@ -86,6 +86,14 @@ function buildOverlapQuery(userId, from, to, extraClauses = [], { completedInRan
             { canceladaEn: { $gte: from, $lte: to } },
             { 'googleTasksSync.completed': { $gte: from, $lte: to } },
           ] : []),
+          // Backlog: pendientes sin ninguna fecha
+          ...(includeBacklog ? [{
+            tipo: { $ne: 'EVENTO' },
+            fechaInicio: null,
+            fechaVencimiento: null,
+            completada: { $ne: true },
+            estado: { $nin: ['COMPLETADA', 'CANCELADA'] },
+          }] : []),
         ],
       },
       ...extraClauses,
@@ -241,12 +249,14 @@ export function filterDocsForListView(docs, options = {}, now = new Date()) {
 
 /**
  * Lista agenda (/tareas): rango acotado + virtuales, sin paginar todo el universo.
- * Los eventos de Google Calendar van solo con `includeCalendarEvents`.
+ * Los eventos de Google Calendar van solo con `includeCalendarEvents`, y las tareas sin fecha
+ * con `includeBacklog`.
  */
 export async function getTareasForListRange(userId, rangeFrom, rangeTo, options = {}) {
   const docs = await getTareasForAgendaRange(userId, rangeFrom, rangeTo, {
     excludeCancelled: true,
     excludeCompletedNonRecurring: options.includeCompleted !== true,
+    includeBacklog: options.includeBacklog === true,
   });
   const visibles = options.includeCalendarEvents === true
     ? docs

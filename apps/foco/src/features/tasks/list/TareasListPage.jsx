@@ -8,6 +8,7 @@ import { SplitScreen } from '@shared/components/common';
 import { useRutinas } from '@shared/context';
 import ObjetivosDialogHost from '../../objetivos/ObjetivosDialogHost';
 import { RutinaDateHeroBar, RutinasPanel } from '../../rutinas';
+import SwipePanels from './SwipePanels';
 import TareasTable from './TareasTable';
 import { useTareasPageController } from './useTareasPageController';
 import useDaySwipe from './useDaySwipe';
@@ -69,6 +70,7 @@ function TareasListPageContent() {
     isMobile,
     tareasPorEstado,
     tareasLuego,
+    tareasBacklog,
     luegoDay,
     luegoFromToday,
     otherDay,
@@ -127,16 +129,22 @@ function TareasListPageContent() {
     setDesktopOpenTask({ tarea, sourceView: 'luego' });
   }, []);
 
+  const openFromBacklog = useCallback((tarea) => {
+    setDesktopOpenTask({ tarea, sourceView: 'backlog' });
+  }, []);
+
   const openKey = desktopOpenTask ? taskKey(desktopOpenTask.tarea) : null;
   const openSource = desktopOpenTask?.sourceView ?? null;
 
   const freshDesktopTarea = useMemo(() => {
     if (!openKey) return null;
-    const list = openSource === 'ahora'
-      ? Object.values(tareasPorEstado).flat()
-      : tareasLuego.flatMap((grupo) => grupo.tareas);
+    const list = {
+      ahora: () => Object.values(tareasPorEstado).flat(),
+      luego: () => tareasLuego.flatMap((grupo) => grupo.tareas),
+      backlog: () => tareasBacklog,
+    }[openSource]();
     return list.find((t) => taskKey(t) === openKey) || null;
-  }, [openKey, openSource, tareasPorEstado, tareasLuego]);
+  }, [openKey, openSource, tareasPorEstado, tareasLuego, tareasBacklog]);
   const resolvedDesktopTarea = freshDesktopTarea || desktopOpenTask?.tarea || null;
 
   useEffect(() => {
@@ -207,7 +215,7 @@ function TareasListPageContent() {
                     {...tareasTableCommonProps}
                     onExpandRutinas={openRutinas}
                     {...listaDelDiaProps}
-                    {...(isPastDay ? null : luegoProps)}
+                    {...(isPastDay ? null : { ...luegoProps, backlog: tareasBacklog })}
                   />
                 )}
               </Box>
@@ -218,18 +226,48 @@ function TareasListPageContent() {
                 start={rutinasOpen ? (
                   <RutinasPanel onCollapse={closeRutinas} />
                 ) : (
-                  <>
-                    <TaskHorizonColumnHeader label={otherDay ? TASK_HORIZON_COPY.dia : TASK_HORIZON_COPY.hoy} />
-                    <Box sx={scrollableColumnSx}>
-                      <TareasTable
-                        {...tareasTableCommonProps}
-                        suppressDetailPopup
-                        onOpenTarea={openFromAhora}
-                        onExpandRutinas={openRutinas}
-                        {...listaDelDiaProps}
-                      />
-                    </Box>
-                  </>
+                  <SwipePanels
+                    initialKey="dia"
+                    panels={[
+                      {
+                        key: 'backlog',
+                        label: TASK_HORIZON_COPY.backlog,
+                        content: (
+                          <>
+                            <TaskHorizonColumnHeader label={TASK_HORIZON_COPY.backlog} />
+                            <Box sx={scrollableColumnSx}>
+                              <TareasTable
+                                {...tareasTableCommonProps}
+                                backlog={tareasBacklog}
+                                isFetchingLuego={isFetching}
+                                suppressDetailPopup
+                                onOpenTarea={openFromBacklog}
+                                showHabitCarousel={false}
+                              />
+                            </Box>
+                          </>
+                        ),
+                      },
+                      {
+                        key: 'dia',
+                        label: otherDay ? TASK_HORIZON_COPY.dia : TASK_HORIZON_COPY.hoy,
+                        content: (
+                          <>
+                            <TaskHorizonColumnHeader label={otherDay ? TASK_HORIZON_COPY.dia : TASK_HORIZON_COPY.hoy} />
+                            <Box sx={scrollableColumnSx}>
+                              <TareasTable
+                                {...tareasTableCommonProps}
+                                suppressDetailPopup
+                                onOpenTarea={openFromAhora}
+                                onExpandRutinas={openRutinas}
+                                {...listaDelDiaProps}
+                              />
+                            </Box>
+                          </>
+                        ),
+                      },
+                    ]}
+                  />
                 )}
                 end={(
                   <>

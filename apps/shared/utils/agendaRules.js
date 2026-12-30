@@ -124,7 +124,7 @@ const byEventStart = (a, b) => {
 /** Fecha u horario de una fila. El día se omite si es hoy. */
 export const formatTaskRowSchedule = (task, now = getNormalizedToday()) => {
   const span = isEventTask(task) ? getEventSpan(task) : null;
-  if (!span?.exact) return formatTaskCardSchedule(task, { now });
+  if (!span?.exact) return getAnchorDate(task) ? formatTaskCardSchedule(task, { now }) : '';
   const { start, end, allDay } = span;
   const lastDay = getEventLastDay(span);
   if (!isSameDay(start, lastDay)) {
@@ -230,10 +230,16 @@ const getDaysAhead = (task, day) => {
   return date ? differenceInCalendarDays(date, day) : 0;
 };
 
-/** Lista de hoy: eventos, lo que venció antes y lo que toca hoy (también lo que no tiene fecha). */
+/** Pendientes sin fecha: se harán, pero no se sabe cuándo. Primero las prioritarias y las más nuevas. */
+export const getBacklogTasks = (tasks) => (Array.isArray(tasks) ? tasks : [])
+  .filter((task) => isActive(task) && !isEventTask(task) && !getAnchorDate(task))
+  .sort((a, b) => Number(b.prioridad === 'ALTA') - Number(a.prioridad === 'ALTA')
+    || new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
+
+/** Lista de hoy: eventos, lo que venció antes y lo que toca hoy. Lo que no tiene fecha va al backlog. */
 export const getTasksForToday = (tasks, now = getNormalizedToday()) => {
   const deHoy = (Array.isArray(tasks) ? tasks : [])
-    .filter((task) => isActive(task) && getDaysAhead(task, now) <= 0)
+    .filter((task) => isActive(task) && getAgendaDate(task) && getDaysAhead(task, now) <= 0)
     .sort(byAgendaDate);
   const alDia = deHoy.filter((task) => !isTaskOverdue(task, now));
   return {

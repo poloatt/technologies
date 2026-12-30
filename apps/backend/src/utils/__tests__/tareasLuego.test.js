@@ -1,5 +1,5 @@
 /** «Hoy» y «Luego»: lo que toca un día y lo que viene después, visto desde ese día. */
-import { getTasksForToday, getUpcomingGroups } from '@shared/utils/agendaRules.js';
+import { getBacklogTasks, getTasksForToday, getUpcomingGroups } from '@shared/utils/agendaRules.js';
 
 const at = (month, d, h = 12) => new Date(2026, month - 1, d, h).toISOString();
 const grupos = (tasks, day) => getUpcomingGroups(tasks, day)
@@ -35,11 +35,12 @@ test('los grupos se cuentan desde el día que se mira', () => {
   ]);
 });
 
-test('hoy separa lo vencido y suma lo que no tiene fecha; nada queda en hoy y en luego', () => {
+test('hoy separa lo vencido, lo que no tiene fecha va al backlog y nada se repite', () => {
   const now = new Date(2026, 11, 1, 10);
   const { eventos, retrasadas, pendientes } = getTasksForToday(tareas, now);
   expect(retrasadas.map((t) => t._id)).toEqual(['vencida']);
-  expect(pendientes.map((t) => t._id).sort()).toEqual(['hoy', 'sinFecha']);
+  expect(pendientes.map((t) => t._id).sort()).toEqual(['hoy']);
+  expect(getBacklogTasks(tareas).map((t) => t._id)).toEqual(['sinFecha']);
   expect(eventos.map((t) => t._id)).toEqual(['viaje']);
   const luego = getUpcomingGroups(tareas, now).flatMap((g) => g.tareas);
   expect(luego.filter((t) => eventos.includes(t) || retrasadas.includes(t) || pendientes.includes(t))).toEqual([]);

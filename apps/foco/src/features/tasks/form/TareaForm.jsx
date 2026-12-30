@@ -58,7 +58,8 @@ function buildFormState(tarea, objetivoId) {
     rrule: resolveTareaFormRrule(tarea),
     tipo: tarea?.tipo === 'EVENTO' ? 'EVENTO' : 'TAREA',
     allDay: tarea?.allDay ?? (isDayOnlyTask(tarea) ? true : undefined),
-    fechaInicio: toDate(tarea?.fechaInicio) || toDate(tarea?.fechaVencimiento) || new Date(),
+    fechaInicio: toDate(tarea?.fechaInicio) || toDate(tarea?.fechaVencimiento)
+      || (tarea?._id && tarea.tipo !== 'EVENTO' ? null : new Date()),
     fechaFin: toDate(tarea?.fechaFin),
     fechaVencimiento: toDate(tarea?.fechaVencimiento),
     objetivo: objetivoId || (tarea?.objetivo?._id || tarea?.objetivo) || null,
@@ -261,7 +262,7 @@ const TareaForm = ({
     const save = () => onSubmit({
       ...formData,
       tipo: isEvento ? 'EVENTO' : 'TAREA',
-      fechaInicio: toIso(formData.fechaInicio) || new Date().toISOString(),
+      fechaInicio: toIso(formData.fechaInicio),
       fechaVencimiento: toIso(formData.fechaVencimiento),
       fechaFin: toIso(formData.fechaFin),
       objetivo: objetivoId || formData.objetivo || null,
@@ -315,10 +316,11 @@ const TareaForm = ({
     if (!formData.estado) {
       newErrors.estado = 'El estado es requerido';
     }
-    if (!formData.fechaInicio) {
+    // Una tarea sin fecha queda en el backlog
+    if (!formData.fechaInicio && formData.tipo === 'EVENTO') {
       newErrors.fechaInicio = 'La fecha de inicio es requerida';
     }
-    if (formData.fechaFin && formData.fechaInicio > formData.fechaFin) {
+    if (formData.fechaInicio && formData.fechaFin && formData.fechaInicio > formData.fechaFin) {
       newErrors.fechaFin = 'La fecha de fin debe ser posterior a la fecha de inicio';
     }
     
@@ -532,7 +534,11 @@ const TareaForm = ({
               value={formData.tipo || 'TAREA'}
               options={TAREA_FORM_TIPO_EVENTO_TAREA}
               onChange={(v) => {
-                setFormData((prev) => ({ ...prev, tipo: v }));
+                setFormData((prev) => ({
+                  ...prev,
+                  tipo: v,
+                  fechaInicio: prev.fechaInicio || (v === 'EVENTO' ? new Date() : null),
+                }));
                 setErrors({});
               }}
               sx={{ mb: 1.5 }}

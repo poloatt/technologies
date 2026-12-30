@@ -32,7 +32,7 @@ function formatDay(date, now = new Date()) {
 }
 
 /** Días frecuentes y calendario, en el lugar: sin ventana encima del formulario. */
-function DayEditor({ value, onChange, minDate, quickDays = getQuickDays() }) {
+function DayEditor({ value, onChange, onClear, minDate, quickDays = getQuickDays() }) {
   return (
     <Box sx={{ pb: 1 }}>
       <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75 }}>
@@ -45,6 +45,7 @@ function DayEditor({ value, onChange, minDate, quickDays = getQuickDays() }) {
             {label}
           </TareaFormPillButton>
         ))}
+        {onClear && <TareaFormPillButton onClick={onClear} active={!value}>Sin fecha</TareaFormPillButton>}
       </Box>
       <InlineDatePicker value={value} onChange={onChange} minDate={minDate} />
     </Box>
@@ -54,10 +55,13 @@ function DayEditor({ value, onChange, minDate, quickDays = getQuickDays() }) {
 /**
  * Horario de una tarea. La fecha y las horas a la vista son los botones que las editan, y cada editor
  * se abre debajo. La flecha muestra el resto: todo el día, repetición y fecha límite.
+ * `undated`: está en el backlog y solo se le puede elegir un día. `onDayClear`: la envía allí.
  */
 export default function TareaFormScheduleSummary({
   day,
   onDayChange,
+  undated = false,
+  onDayClear,
   time,
   onTimeChange,
   allDay,
@@ -79,7 +83,7 @@ export default function TareaFormScheduleSummary({
   const [internalExpanded, setInternalExpanded] = useState(defaultExpanded);
   /** Un solo editor a la vez: 'day' | 'start' | 'end' | 'deadline' */
   const [editor, setEditor] = useState(null);
-  const isExpanded = !readOnly && (expandedProp ?? internalExpanded);
+  const isExpanded = !readOnly && !undated && (expandedProp ?? internalExpanded);
 
   const start = allDay ? startOfDay(day) : mergeDateAndTime(day, time);
   const end = addMinutes(start, durationMin || 30);
@@ -106,6 +110,11 @@ export default function TareaFormScheduleSummary({
     const nextDay = startOfDay(value);
     onDayChange(nextDay);
     syncDeadline(allDay ? nextDay : mergeDateAndTime(nextDay, time));
+    setEditor(null);
+  };
+
+  const handleClear = () => {
+    onDayClear();
     setEditor(null);
   };
 
@@ -140,7 +149,7 @@ export default function TareaFormScheduleSummary({
     </TareaFormPillButton>
   );
 
-  const meta = [
+  const meta = undated ? '' : [
     allDay ? 'Todo el día' : null,
     recurrenceRrule ? labelForRrule(recurrenceRrule) : null,
     deadlineElsewhere ? `Límite: ${formatDay(deadline)}` : null,
@@ -153,8 +162,8 @@ export default function TareaFormScheduleSummary({
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, width: '100%', minWidth: 0 }}>
           <Box sx={{ flex: 1, minWidth: 0 }}>
             <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 0.5 }}>
-              {pill('day', formatDay(day), 'Fecha')}
-              {!allDay && (
+              {pill('day', undated ? 'Sin fecha' : formatDay(day), 'Fecha')}
+              {!allDay && !undated && (
                 <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5 }}>
                   {pill('start', format(start, 'HH:mm'), 'Hora de inicio')}
                   <Box component="span" sx={tareaFormTimeSeparatorSx}>–</Box>
@@ -165,7 +174,7 @@ export default function TareaFormScheduleSummary({
             {!isExpanded && meta && <TareaFormSecondaryLine sx={{ mt: 0.5 }}>{meta}</TareaFormSecondaryLine>}
             {error && <Typography sx={tareaFormErrorTextSx}>{error}</Typography>}
           </Box>
-          {!readOnly && (
+          {!readOnly && !undated && (
             <CollapseChevron
               expanded={isExpanded}
               asButton
@@ -178,7 +187,7 @@ export default function TareaFormScheduleSummary({
       </TareaFormRow>
 
       <Collapse in={editor === 'day'} {...collapsePanelProps}>
-        <DayEditor value={day} onChange={handleDay} />
+        <DayEditor value={undated ? null : day} onChange={handleDay} onClear={onDayClear && handleClear} />
       </Collapse>
       <Collapse in={!allDay && (editor === 'start' || editor === 'end')} {...collapsePanelProps}>
         <Box sx={{ display: 'flex', justifyContent: 'center', pb: 1 }}>

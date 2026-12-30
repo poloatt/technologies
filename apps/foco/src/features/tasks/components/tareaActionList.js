@@ -3,11 +3,13 @@ import CancelIcon from '@mui/icons-material/CancelOutlined';
 import CompleteIcon from '@mui/icons-material/CheckCircleOutlined';
 import DeleteIcon from '@mui/icons-material/DeleteOutlined';
 import EditIcon from '@mui/icons-material/EditOutlined';
+import BacklogIcon from '@mui/icons-material/Inventory2Outlined';
 import GoogleIcon from '@mui/icons-material/Google';
 import DelegateIcon from '@mui/icons-material/PersonAddOutlined';
 import PriorityIcon from '@mui/icons-material/PriorityHigh';
 import ReactivateIcon from '@mui/icons-material/RefreshOutlined';
 import SyncIcon from '@mui/icons-material/Sync';
+import { getAnchorDate } from '@shared/utils/agendaRules';
 
 /**
  * Acciones de una tarea según su estado, en orden. La barra del detalle y el menú rápido muestran
@@ -23,6 +25,7 @@ export function getTareaActions({
   onComplete,
   onReactivate,
   onCancel,
+  onSendToBacklog,
   onGoogleSync,
   syncingToGoogle = false,
   googleTasksSync,
@@ -40,6 +43,9 @@ export function getTareaActions({
     open && onComplete && { key: 'complete', Icon: CompleteIcon, label: 'Completar', onClick: () => onComplete(tarea) },
     !open && onReactivate && { key: 'reactivate', Icon: ReactivateIcon, label: 'Reactivar', onClick: () => onReactivate(tarea) },
     onEdit && { key: 'edit', Icon: EditIcon, label: 'Editar', onClick: () => onEdit(tarea) },
+    open && tarea?.tipo !== 'EVENTO' && getAnchorDate(tarea) && onSendToBacklog && {
+      key: 'backlog', Icon: BacklogIcon, label: 'Enviar al backlog', onClick: () => onSendToBacklog(tarea),
+    },
     !cancelled && tarea?.tipo !== 'EVENTO' && onTogglePriority && {
       key: 'priority',
       Icon: PriorityIcon,

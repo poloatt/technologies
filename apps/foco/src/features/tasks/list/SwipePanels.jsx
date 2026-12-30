@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
 import { Box, ButtonBase } from '@mui/material';
 
 const PANEL_GAP = 2;
@@ -6,11 +6,28 @@ const PANEL_GAP = 2;
 /**
  * Paneles uno al lado del otro: se pasa deslizando en horizontal o tocando los puntos.
  * El desplazamiento es el nativo, así que convive con el gesto vertical de cambiar de día.
- * `panels`: [{ key, label, content }].
+ * `panels`: [{ key, label, content }]. `initialKey`: el que se ve al abrir; por defecto, el primero.
  */
-export default function SwipePanels({ panels }) {
+export default function SwipePanels({ panels, initialKey }) {
   const trackRef = useRef(null);
-  const [active, setActive] = useState(0);
+  const [active, setActive] = useState(() => Math.max(0, panels.findIndex(({ key }) => key === initialKey)));
+  const activeRef = useRef(active);
+  activeRef.current = active;
+
+  // Antes de pintar, y cada vez que cambia el ancho: el panel activo sigue a la vista
+  useLayoutEffect(() => {
+    const track = trackRef.current;
+    let width = 0;
+    const align = () => {
+      if (track.clientWidth === width) return;
+      width = track.clientWidth;
+      track.scrollLeft = track.children[activeRef.current]?.offsetLeft - track.children[0].offsetLeft;
+    };
+    align();
+    const observer = new ResizeObserver(align);
+    observer.observe(track);
+    return () => observer.disconnect();
+  }, []);
 
   const handleScroll = ({ currentTarget: track }) => {
     const step = (track.scrollWidth - track.clientWidth) / (panels.length - 1);
@@ -66,6 +83,7 @@ export default function SwipePanels({ panels }) {
             key={key}
             onClick={() => goTo(index)}
             aria-label={label}
+            title={label}
             aria-current={index === active}
             sx={{ width: 28, height: 24, minWidth: 0, minHeight: 0 }}
           >

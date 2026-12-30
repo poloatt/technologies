@@ -355,9 +355,11 @@ const ObjetivoItem = ({
                   if (estadoOrden[a.estado] !== estadoOrden[b.estado]) {
                     return estadoOrden[a.estado] - estadoOrden[b.estado];
                   }
-                  const fechaA = a.fechaVencimiento ? new Date(a.fechaVencimiento) : new Date(a.fechaInicio);
-                  const fechaB = b.fechaVencimiento ? new Date(b.fechaVencimiento) : new Date(b.fechaInicio);
-                  return fechaA - fechaB;
+                  const fechaA = a.fechaVencimiento || a.fechaInicio;
+                  const fechaB = b.fechaVencimiento || b.fechaInicio;
+                  // Las del backlog, sin fecha, al final
+                  if (!fechaA || !fechaB) return Number(!fechaA) - Number(!fechaB);
+                  return new Date(fechaA) - new Date(fechaB);
                 })
                 .map((tarea) => (
                       <TaskRow

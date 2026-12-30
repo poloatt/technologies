@@ -2,7 +2,7 @@ import clienteAxios from '@shared/config/axios';
 import { getDefaultListRangeDates } from '../../../domain/agendaHorizons';
 
 /**
- * Lista acotada para /tareas (Ahora/Luego), con los eventos de Google Calendar.
+ * Lista acotada para /tareas (Ahora/Luego), con los eventos de Google Calendar y el backlog.
  */
 export async function fetchTasksForList({
   view,
@@ -17,6 +17,7 @@ export async function fetchTasksForList({
     to: range.to.toISOString(),
     includeCompleted: includeCompleted ? 'true' : 'false',
     includeCalendarEvents: 'true',
+    includeBacklog: 'true',
   };
   if (view === 'ahora' || view === 'luego') {
     params.view = view;

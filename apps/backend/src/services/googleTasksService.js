@@ -15,6 +15,7 @@ import {
   reconcileSeriesFromGoogle,
   expandAllSeriesForUser,
   findLocalOccurrenceForGoogleTask,
+  takeOverOpenGoogleTurn,
 } from './googleTasksRecurrenceService.js';
 import { mergeGoogleDueWithLocalSchedule } from '../utils/googleTasksScheduleMerge.js';
 import {
@@ -631,6 +632,24 @@ class GoogleTasksService {
       const taskListId = await this.ensureTaskListAccessible(tarea.objetivo, userId);
 
       const ensuredTaskListId = taskListId;
+      if (await takeOverOpenGoogleTurn(userId, tarea, taskListId, (id) => this.listAllTasksInList(id, userId, {
+        showCompleted: false, showHidden: false, skipCache: true,
+      }))) {
+        tarea = await Tareas.findById(tareaId).populate('objetivo');
+        if (!tarea) throw new Error('Tarea no encontrada tras tomar la fila de Google');
+      } else if (tarea.googleTasksSync?.takeOverOnly && !tarea.googleTasksSync.googleTaskId) {
+        // Se envía solo porque se movió: sin una fila que mover, crear otra sería una copia
+        await Tareas.updateOne({ _id: tareaId }, {
+          $set: {
+            'googleTasksSync.enabled': false,
+            'googleTasksSync.needsSync': false,
+            'googleTasksSync.syncStatus': 'synced',
+            'googleTasksSync.syncingStartedAt': null,
+          },
+          $unset: { 'googleTasksSync.takeOverOnly': '' },
+        });
+        return { data: undefined, editedMeanwhile: false };
+      }
       const previousListId = tarea.googleTasksSync?.googleTaskListId;
 
       if (
@@ -1155,7 +1174,11 @@ class GoogleTasksService {
           );
           
           // Filtrar solo tareas principales (sin parent) - las subtareas se manejan por separado
-          const mainTasks = (googleTasks || []).filter(task => !task.parent);
+          // Completadas primero: crean el turno siguiente, y la fila nueva de Google se une a él
+          const isOpen = (task) => Number(task.status !== 'completed');
+          const mainTasks = (googleTasks || [])
+            .filter(task => !task.parent)
+            .sort((a, b) => isOpen(a) - isOpen(b));
           
           logger.sync(`📋 Procesando ${mainTasks.length} tareas principales de "${taskList.title}"`);
 
@@ -1648,9 +1671,16 @@ class GoogleTasksService {
    */
   async enableGoogleTasksForAllUserTasks(userId) {
     try {
+      const { TareaSeries } = await import('../models/index.js');
+      // Sus turnos en Foco no tienen fila propia en Google: enviarlos la duplicaría
+      const googleSeries = await TareaSeries.find({
+        usuario: userId,
+        'googleTasksSync.exportInstances': { $ne: true },
+      }).select('_id').lean(); // sin `distinct`: la API estricta de MongoDB lo rechaza
       const result = await Tareas.updateMany(
         { 
           usuario: userId,
+          $nor: [{ serieId: { $in: googleSeries.map((s) => s._id) }, 'googleTasksSync.googleTaskId': null }],
           objetivo: { $exists: true, $ne: null },
           // No revivir en Google lo cancelado ni lo que se borró allá
           estado: { $ne: 'CANCELADA' },
@@ -2155,7 +2185,19 @@ class GoogleTasksService {
     this.applyGoogleDueFromGoogle(tarea, googleTask);
   }
 
+  /** Pendiente y sin fecha en Google: en Foco es una tarea del backlog. */
+  isGoogleBacklogTask(googleTask) {
+    return googleTask?.status === 'needsAction' && !googleTask.due && !googleTask.hidden;
+  }
+
   applyGoogleDueFromGoogle(tarea, googleTask) {
+    if (this.isGoogleBacklogTask(googleTask)) {
+      tarea.fechaInicio = null;
+      tarea.fechaFin = null;
+      tarea.fechaVencimiento = null;
+      tarea.googleTasksSync.hasTimedSchedule = false;
+      return;
+    }
     if (!googleTask?.due) return;
     const dueDate = Tareas.parseGoogleDueDate(googleTask.due);
     if (dueDate && typeof tarea.recordGoogleDueSnapshot === 'function') {
@@ -2169,10 +2211,11 @@ class GoogleTasksService {
   }
 
   googleDueDiffersFromLocal(tarea, googleTask) {
+    const local = tarea.fechaVencimiento || tarea.fechaInicio;
+    if (this.isGoogleBacklogTask(googleTask)) return Boolean(local);
     if (!googleTask?.due) return false;
     const due = Tareas.parseGoogleDueDate(googleTask.due);
     if (!due) return false;
-    const local = tarea.fechaVencimiento || tarea.fechaInicio;
     if (!local) return true;
     const localDt = local instanceof Date ? local : new Date(local);
     if (Number.isNaN(localDt.getTime())) return true;
@@ -2184,6 +2227,8 @@ class GoogleTasksService {
   /** Due de Google avanza aunque haya export local pendiente (p. ej. recurrente completada en Google). */
   shouldApplyGoogleDueDespitePending(tarea, googleTask) {
     if (!this.googleDueDiffersFromLocal(tarea, googleTask)) return false;
+    // Entrar o salir del backlog en Foco es una decisión: Google todavía no la conoce
+    if (!googleTask.due || !(tarea.fechaVencimiento || tarea.fechaInicio)) return false;
     const googleUpdated = googleTask.updated ? new Date(googleTask.updated) : null;
     if (!googleUpdated || Number.isNaN(googleUpdated.getTime())) return true;
     const syncUpdated = tarea.googleTasksSync?.updated
@@ -2456,6 +2501,7 @@ class GoogleTasksService {
       $or: [
         { fechaVencimiento: { $lt: startOfTomorrow } },
         { fechaInicio: { $lt: startOfTomorrow } },
+        { fechaVencimiento: null, fechaInicio: null }, // backlog
       ],
     }).limit(60);
 

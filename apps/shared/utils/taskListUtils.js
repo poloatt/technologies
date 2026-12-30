@@ -21,8 +21,10 @@ export function dedupeTasksById(tasks = []) {
 /**
  * Turno de una serie que se llevó a otro día: su clave (`serie|YYYY-MM-DD`) guarda el original.
  * Es una tarea por sí misma: ni otro turno la oculta ni ella ocupa el lugar del de ese día.
+ * En el backlog, sin fechas, siempre lo es.
  */
 export function isMovedOccurrence(task) {
+  if (task?.serieId && !task.fechaInicio && !task.fechaVencimiento) return true;
   const original = String(task?.serieOcurrencia || '').split('|')[1];
   if (!original) return false;
   return ![task.fechaInicio, task.fechaVencimiento].filter(Boolean).some((value) => {
@@ -31,44 +33,44 @@ export function isMovedOccurrence(task) {
   });
 }
 
+const estadoOf = (task) => String(task?.estado || '').toUpperCase();
+const isOpenRow = (task) => !task?.completada && !['COMPLETADA', 'CANCELADA'].includes(estadoOf(task));
+const hasGoogleRow = (task) => Boolean(task?.googleTasksSync?.googleTaskId);
+const taskTime = (task) => new Date(task?.fechaVencimiento || task?.fechaInicio || NaN).getTime();
+
 /**
- * Dedup de instancias materializadas por serie (ancla Google o una por día).
+ * Una fila por serie y día, con preferencia por la de Google. El turno que Google tiene abierto
+ * reemplaza a los pendientes anteriores que solo existen en Foco; uno ya hecho no oculta nada.
  * Las ocurrencias virtuales (una por día desde el backend) no se colapsan.
  */
 export function dedupeSerieTasksForList(tasks = []) {
   const list = dedupeTasksById(tasks);
-  const anchorBySerie = new Map();
-  const keptPerSerieDay = new Set();
+  const inSerie = (t) => Boolean(t?.serieId) && !t.virtual;
+  const serieOf = (t) => String(t.serieId?._id ?? t.serieId);
+  const dayOf = (t) => [
+    serieOf(t),
+    dayKeyFromTaskDate(t.fechaVencimiento || t.fechaInicio),
+    estadoOf(t) === 'CANCELADA',
+  ].join('|');
+  const openInGoogle = new Map();
+  const keptByDay = new Map();
 
   for (const t of list) {
-    if (t?.virtual) continue;
-    if (!t?.serieId) continue;
-    const sid = String(t.serieId?._id ?? t.serieId);
-    if (t.googleTasksSync?.googleTaskId) {
-      anchorBySerie.set(sid, t);
+    if (!inSerie(t)) continue;
+    const sid = serieOf(t);
+    if (hasGoogleRow(t) && isOpenRow(t) && !Number.isNaN(taskTime(t))) {
+      openInGoogle.set(sid, Math.min(openInGoogle.get(sid) ?? Infinity, taskTime(t)));
     }
+    if (isMovedOccurrence(t)) continue;
+    const kept = keptByDay.get(dayOf(t));
+    if (!kept || (hasGoogleRow(t) && !hasGoogleRow(kept))) keptByDay.set(dayOf(t), t);
   }
 
   return list.filter((t) => {
-    if (t?.virtual) return true;
-    if (!t?.serieId || isMovedOccurrence(t)) return true;
-
-    const sid = String(t.serieId?._id ?? t.serieId);
-    const anchor = anchorBySerie.get(sid);
-    const id = String(t._id ?? t.id ?? '');
-
-    if (anchor && id === String(anchor._id ?? anchor.id)) {
-      return true;
-    }
-    if (anchor) {
-      return false;
-    }
-
-    const dk = dayKeyFromTaskDate(t.fechaVencimiento || t.fechaInicio);
-    const key = `${sid}|${dk}`;
-    if (keptPerSerieDay.has(key)) return false;
-    keptPerSerieDay.add(key);
-    return true;
+    if (!inSerie(t) || isMovedOccurrence(t)) return true;
+    if (keptByDay.get(dayOf(t)) !== t) return false;
+    const replaced = isOpenRow(t) && !hasGoogleRow(t) && taskTime(t) < openInGoogle.get(serieOf(t));
+    return !replaced;
   });
 }
 

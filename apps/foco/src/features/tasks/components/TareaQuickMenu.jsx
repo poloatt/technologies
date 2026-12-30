@@ -34,7 +34,7 @@ function MenuContent({ actionProps, onReschedule, title, dense }) {
         <Typography noWrap sx={{ flex: 1, minWidth: 0, fontSize: FONT_SIZE.base, fontWeight: 500 }}>
           {title}
         </Typography>
-        <Typography sx={{ ...captionSx, flexShrink: 0 }}>{formatTaskRowSchedule(tarea)}</Typography>
+        <Typography sx={{ ...captionSx, flexShrink: 0 }}>{anchor ? formatTaskRowSchedule(tarea) : 'Sin fecha'}</Typography>
       </Box>
 
       {canMove && (

@@ -188,8 +188,9 @@ export function inferRecurrenceFromGoogleNotes(notes = '') {
     return 'FREQ=WEEKLY;INTERVAL=2';
   }
 
+  // «el lunes» es un día concreto; se repite «cada lunes» o «los lunes»
   const dayMatch = text.match(
-    /(?:every|each|cada|on|los|las|el|la)\s+(monday|tuesday|wednesday|thursday|friday|saturday|sunday|lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bado|domingo)/i,
+    /(?:every|each|cada|los)\s+(monday|tuesday|wednesday|thursday|friday|saturday|sunday|lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bado|domingo)/i,
   );
   if (dayMatch) {
     const map = {
@@ -217,6 +218,7 @@ export function collectDueDatesFromTasks(tasks = []) {
       ...(Array.isArray(t?.googleDueHistory) ? t.googleDueHistory : []),
     ];
     for (const raw of candidates) {
+      if (raw == null) continue; // new Date(null) es 1970
       const d = raw instanceof Date ? raw : new Date(raw);
       if (isNaN(d.getTime())) continue;
       const key = `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;

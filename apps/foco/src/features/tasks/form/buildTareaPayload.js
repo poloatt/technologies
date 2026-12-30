@@ -85,17 +85,19 @@ export function buildTareaPayload(formData, { editingTarea = null, objetivos = [
     }
   };
 
-  const fechaInicio = toISOString(
+  const tipo = formData.tipo === 'EVENTO' ? 'EVENTO' : 'TAREA';
+  // `null` es una decisión (backlog); si falta, se conserva la que tenía
+  const sinFecha = tipo === 'TAREA' && formData.fechaInicio === null;
+  const fechaInicio = sinFecha ? null : toISOString(
     formData.fechaInicio,
     editingTarea?.fechaInicio
       ? toISOString(editingTarea.fechaInicio, new Date().toISOString())
       : new Date().toISOString(),
   );
 
-  const tipo = formData.tipo === 'EVENTO' ? 'EVENTO' : 'TAREA';
-  const fechaFin = toISOString(formData.fechaFin, null);
-  const fechaVencimiento = toISOString(formData.fechaVencimiento, null);
-  const clearTimed = Boolean(formData.clearTimedSchedule || formData.allDay);
+  const fechaFin = sinFecha ? null : toISOString(formData.fechaFin, null);
+  const fechaVencimiento = sinFecha ? null : toISOString(formData.fechaVencimiento, null);
+  const clearTimed = Boolean(sinFecha || formData.clearTimedSchedule || formData.allDay);
 
   const payload = {
     titulo: formData.titulo,
@@ -110,7 +112,7 @@ export function buildTareaPayload(formData, { editingTarea = null, objetivos = [
     completada: formData.completada ?? (formData.estado === 'COMPLETADA'),
     subtareas: formData.subtareas || [],
     archivos: formData.archivos || [],
-    rrule: formData.rrule || null,
+    rrule: sinFecha ? null : formData.rrule || null,
     owners: Array.isArray(formData.owners)
       ? formData.owners.map((o) => o?._id || o?.id || o).filter(Boolean)
       : undefined,

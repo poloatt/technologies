@@ -97,6 +97,7 @@ const listScrollSx = {
  * - `dia`: eventos, retrasadas, pendientes, completadas y canceladas del día que se mira, en una lista corrida
  *   que solo agrupa las secciones que no caben. Con `sinSecciones` no agrupa nunca;
  * - `luego`: lo que viene después, siempre en subsecciones por cercanía. Con `dia`, va en un panel al costado;
+ * - `backlog`: pendientes sin fecha. Con `dia`, va en un panel al otro costado;
  * - `isArchive`: `tareas` completadas y canceladas, por antigüedad.
  */
 const TareasTable = ({
@@ -109,6 +110,7 @@ const TareasTable = ({
   luegoFromToday = true,
   luegoCollapsed = false,
   isFetchingLuego = false,
+  backlog = null,
   onSubmit,
   onObjetivosUpdate,
   onDelete,
@@ -206,6 +208,7 @@ const TareasTable = ({
     ...archivadas,
     ...Object.values(dia || {}).flat(),
     ...(luego || []).flatMap((grupo) => grupo.tareas),
+    ...(backlog || []),
   ].find((t) => String(t._id || t.id) === String(id));
 
   const handleToggleTarea = (tareaId) => {
@@ -434,12 +437,30 @@ const TareasTable = ({
     </Box>
   );
 
+  const renderBacklog = () => {
+    const filas = <TaskList floating label={TASK_HORIZON_COPY.backlog} tareas={backlog} rowProps={commonRowProps} />;
+    return (
+      <Box sx={listScrollSx}>
+        {backlog.length === 0
+          ? (isFetchingLuego ? renderCargando() : renderVacio('Sin tareas en el backlog'))
+          : null}
+        {backlog.length > 0 && (dia ? (
+          <TaskGroupSection title={TASK_HORIZON_COPY.backlog} count={backlog.length} isMobile={isMobile}>
+            {filas}
+          </TaskGroupSection>
+        ) : filas)}
+      </Box>
+    );
+  };
+
   const renderContenido = () => {
-    if (!dia) return renderLuego();
+    if (!dia) return backlog ? renderBacklog() : renderLuego();
     if (!luego) return renderDia();
     return (
       <SwipePanels
+        initialKey="dia"
         panels={[
+          ...(backlog ? [{ key: 'backlog', label: TASK_HORIZON_COPY.backlog, content: renderBacklog() }] : []),
           { key: 'dia', label: TASK_HORIZON_COPY.dia, content: renderDia() },
           { key: 'luego', label: TASK_HORIZON_COPY.luego, content: renderLuego() },
         ]}

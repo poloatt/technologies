@@ -9,7 +9,7 @@ import {
 } from 'date-fns';
 import { getAnchorDate } from './agendaRules.js';
 import { toDateOrNull } from './tareaFormDateUtils.js';
-import { appendScheduleToNotes, parseScheduleFromNotes } from './googleTasksScheduleNotes.js';
+import { appendScheduleToNotes, parseScheduleFromNotes, stripScheduleFromNotes } from './googleTasksScheduleNotes.js';
 
 const MIN_DURATION = 5;
 const HALF_DAY = 12 * 60;
@@ -45,6 +45,18 @@ export function getQuickDays(now = new Date()) {
     { key: 'manana', label: 'Mañana', date: tomorrow },
     { key: 'lunes', label: 'Próx. lunes', date: isSameDay(monday, tomorrow) ? addDays(monday, 7) : monday },
   ];
+}
+
+/** Cambios para enviar una tarea al backlog: queda sin fechas, tampoco en las notas que lee Google. */
+export function moveTaskToBacklog(tarea) {
+  return {
+    fechaInicio: null,
+    fechaFin: null,
+    fechaVencimiento: null,
+    ...(parseScheduleFromNotes(tarea.descripcion)
+      ? { descripcion: stripScheduleFromNotes(tarea.descripcion) }
+      : null),
+  };
 }
 
 /**

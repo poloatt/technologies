@@ -8,7 +8,7 @@ import { useTasksForDay } from '../hooks/useTasksForCalendar';
 import { useTasksForList } from '../hooks/useTasksForList';
 import { formatDateForAPI, parseAPIDate } from '@shared/utils/dateUtils';
 import {
-  getTasksForToday, getUpcomingGroups, isGoogleCalendarEvent, isTaskOverdue,
+  getBacklogTasks, getTasksForToday, getUpcomingGroups, isGoogleCalendarEvent, isTaskOverdue,
 } from '@shared/utils/agendaRules';
 import { normalizeTaskList } from '@shared/utils/taskListUtils';
 import { buildTareaPayload, syncTareaToGoogleInBackground } from '../form';
@@ -69,6 +69,8 @@ export function useTareasPageController() {
     const proximas = getUpcomingGroups(tareas, day).flatMap((grupo) => grupo.tareas);
     return getUpcomingGroups(normalizeTaskList(proximas), day);
   }, [tareas, luegoDay]);
+
+  const tareasBacklog = useMemo(() => normalizeTaskList(getBacklogTasks(tareas)), [tareas]);
 
   const fetchDataStable = useCallback(async () => {
     try {
@@ -374,6 +376,7 @@ export function useTareasPageController() {
     isFetchingDay,
     tareasPorEstado,
     tareasLuego,
+    tareasBacklog,
     luegoDay,
     luegoFromToday: luegoDay === today,
     tareasTableCommonProps,

@@ -45,13 +45,13 @@ const tareaSchema = createSchema({
     enum: ['TAREA', 'EVENTO'],
     default: 'TAREA',
   },
+  /** `null`, sin vencimiento: está en el backlog, se hará pero sin fecha. Ausente: hoy. */
   fechaInicio: {
     type: Date,
-    required: true,
     default: Date.now,
     validate: {
       validator: function(value) {
-        return value instanceof Date && !isNaN(value);
+        return value === null || (value instanceof Date && !isNaN(value));
       },
       message: 'La fecha de inicio debe ser una fecha válida'
     }
@@ -353,8 +353,9 @@ tareaSchema.pre('save', function(next) {
   const today = new Date();
   today.setHours(0, 0, 0, 0);
 
-  // Si no hay fecha de inicio, establecer a hoy (excepto Google Tasks sin due).
-  if (!this.fechaInicio) {
+  // Si no hay fecha de inicio, establecer a hoy (excepto backlog y Google Tasks sin due).
+  const enBacklog = this.fechaInicio === null && !this.fechaVencimiento;
+  if (!this.fechaInicio && !enBacklog) {
     const isGoogleUndated = Boolean(
       this.googleTasksSync?.googleTaskId && !this.fechaVencimiento,
     );
@@ -368,6 +369,7 @@ tareaSchema.pre('save', function(next) {
   if (
     this.isNew
     && !this.serieId
+    && this.fechaInicio
     && this.fechaInicio < today
     && !this.googleTasksSync?.googleTaskId
   ) {
@@ -399,13 +401,35 @@ tareaSchema.pre('save', function(next) {
 async function resolveVacatedOccurrence(Tareas, doc, patch) {
   const before = doc.fechaVencimiento || doc.fechaInicio;
   const after = patch.fechaVencimiento || patch.fechaInicio;
-  if (!doc.serieId || doc.serieOcurrencia || doc.esExcepcionSerie || !before || !after) return null;
-  if (new Date(before).toDateString() === new Date(after).toDateString()) return null;
+  // Al backlog: el turno deja su día sin ocupar otro
+  const toBacklog = patch.fechaInicio === null && patch.fechaVencimiento === null;
+  if (!doc.serieId || doc.serieOcurrencia || doc.esExcepcionSerie || !before) return null;
+  if (!after && !toBacklog) return null;
+  if (after && new Date(before).toDateString() === new Date(after).toDateString()) return null;
   const serie = await mongoose.model('TareaSeries').findById(doc.serieId).select('rrule dtstart').lean();
   const occurrence = findSerieOccurrenceOn(serie, before);
   if (!occurrence) return null;
   const serieOcurrencia = buildSerieOccurrenceKey(doc.serieId, occurrence);
   return (await Tareas.exists({ serieOcurrencia })) ? null : serieOcurrencia;
+}
+
+/**
+ * Un turno que solo existe en Foco no se envía a Google. Si ya le tocaba y pasa a otro día o al
+ * backlog sí hay que enviarlo: al exportar toma la fila abierta de la recurrente, que si no
+ * seguiría en Google con la fecha vieja.
+ */
+function leavesDayInGoogle(doc, patch) {
+  const sync = doc.googleTasksSync || {};
+  if (!doc.serieId || doc.esExcepcionSerie || !sync.localOccurrence) return false;
+  if (sync.enabled || sync.googleTaskId || sync.deletedInGoogle) return false;
+  if (patch.completada || ['COMPLETADA', 'CANCELADA'].includes(patch.estado || doc.estado)) return false;
+  const dayOf = (d) => (d ? new Date(d).toDateString() : null);
+  const pick = (key) => (patch[key] === undefined ? doc[key] : patch[key]);
+  const before = doc.fechaVencimiento || doc.fechaInicio;
+  if (dayOf(before) === dayOf(pick('fechaVencimiento') || pick('fechaInicio'))) return false;
+  const turnDay = String(doc.serieOcurrencia || '').split('|')[1];
+  const turn = turnDay ? new Date(`${turnDay}T00:00:00`) : new Date(before);
+  return turn <= new Date();
 }
 
 // Lo mismo al importar de Google, que guarda con save()
@@ -543,6 +567,19 @@ tareaSchema.pre('findOneAndUpdate', async function() {
   const vacated = await resolveVacatedOccurrence(this.model, docToUpdate, patch);
   if (vacated) patch.serieOcurrencia = vacated;
   if (estadoChanged) patch.canceladaEn = patch.estado === 'CANCELADA' ? new Date() : null;
+
+  // Sin fechas no hay horario: si quedara la marca, al volver a tener día reaparecería
+  const dateAfter = (key) => (patch[key] === undefined ? docToUpdate[key] : patch[key]);
+  if (
+    (incomingSync.hasTimedSchedule ?? prevSync.hasTimedSchedule)
+    && !dateAfter('fechaInicio') && !dateAfter('fechaVencimiento')
+  ) incomingSync.hasTimedSchedule = false;
+
+  if (leavesDayInGoogle(docToUpdate, patch)) {
+    // Sin una fila abierta que tomar no se crea otra, salvo que el usuario pidiera sincronizarla
+    if (incomingSync.enabled !== true) incomingSync.takeOverOnly = true;
+    incomingSync.enabled = true;
+  }
 
   // findByIdAndUpdate no pasa por pre('save'): marcar el export cuando cambian campos locales
   if (incomingSync.enabled ?? prevSync.enabled) {

@@ -10,6 +10,7 @@ import { Tareas, TareaSeries, Objetivos, Users } from '../../models/index.js';
 import { ensureOpenRecurringPeriods } from '../googleTasksRecurrenceService.js';
 import service from '../googleTasksService.js';
 import { tareasController } from '../../controllers/tareasController.js';
+import { createSerie } from '../../controllers/tareaSeriesController.js';
 
 jest.setTimeout(60000);
 
@@ -177,7 +178,7 @@ afterAll(async () => {
 });
 
 beforeEach(async () => {
-  await Promise.all([Tareas.deleteMany({}), Objetivos.deleteMany({}), Users.deleteMany({})]);
+  await Promise.all([Tareas, TareaSeries, Objetivos, Users].map((M) => M.deleteMany({})));
   fake = new FakeGoogle();
   userId = new mongoose.Types.ObjectId();
   await Users.collection.insertOne({
@@ -572,5 +573,236 @@ describe('recurrentes: Google usa otro id en cada turno', () => {
     const rows = (await all()).filter((t) => t.titulo === 'Mail');
     expect(Tareas.formatGoogleDueDateOnly((await stored(fila)).fechaInicio)).toBe(due(destino));
     expect(rows.map((t) => Tareas.formatGoogleDueDateOnly(t.fechaInicio)).sort()).toEqual([due(-10), due(destino)].sort());
+  });
+});
+
+describe('series falsas o partidas', () => {
+  const RRULE = 'FREQ=WEEKLY;INTERVAL=1';
+  const seriesDe = () => TareaSeries.find({ usuario: userId }).lean();
+  const touch = (g, cambios) => Object.assign(g, cambios, { updated: new Date(Date.now() + 1000).toISOString() });
+
+  test.each([[[2]], [[2, 3]], [[8]]])('posponer en Google una tarea única (a %j días) no crea una serie', async (destinos) => {
+    const { g } = await setup();
+    await sync({ fullImport: true });
+    for (const n of destinos) {
+      touch(g, { due: due(n) });
+      await sync({ fullImport: true });
+    }
+    touch(g, { status: 'completed' });
+    await sync({ fullImport: true });
+    expect(await seriesDe()).toHaveLength(0);
+    expect(await all()).toHaveLength(1);
+  });
+
+  test('una tarea con inicio y límite distintos no crea una serie', async () => {
+    const { listId, obj, g } = await setup();
+    g.due = due(4);
+    await synced(obj, listId, g, { fechaInicio: inDays(1), fechaVencimiento: inDays(4) });
+    await sync();
+    expect(await seriesDe()).toHaveLength(0);
+  });
+
+  test('una serie creada en Foco sigue siendo una y no se reenvía en cada sync', async () => {
+    const { listId, obj } = await setup();
+    fake.lists.get(listId).tasks.clear();
+    const res = { status() { return this; }, json(d) { this.body = d; return this; } };
+    await createSerie({
+      user: { id: String(userId) },
+      body: { titulo: 'Gym', objetivo: String(obj._id), rrule: RRULE, dtstart: inDays(1).toISOString() },
+    }, res);
+    const { _id, rrule } = res.body.serie;
+    await sync({ fullImport: true });
+    const turnos = (await all()).length;
+    expect(turnos).toBeGreaterThan(5);
+    await sync({ fullImport: true });
+    let envios = 0;
+    fake.before.patch = () => { envios += 1; };
+    fake.before.insert = () => { envios += 1; };
+    await sync({ fullImport: true });
+    const pendientes = await Tareas.countDocuments({ usuario: userId, 'googleTasksSync.needsSync': true });
+    expect([envios, pendientes]).toEqual([0, 0]);
+
+    const primero = (await all()).sort((a, b) => a.fechaInicio - b.fechaInicio)[0];
+    await tareasController.updateEstado({
+      params: { id: String(primero._id) }, body: { estado: 'COMPLETADA' }, user: { id: String(userId) },
+    }, res);
+    await sync({ fullImport: true });
+    const [serie, ...otras] = await seriesDe();
+    expect(otras).toHaveLength(0);
+    expect(serie).toMatchObject({ activa: true, rrule, googleTasksSync: { exportInstances: true } });
+    const rows = await all();
+    expect(rows).toHaveLength(turnos);
+    expect(rows.every((t) => String(t.serieId) === String(_id))).toBe(true);
+    expect(new Set(rows.map((t) => Tareas.formatGoogleDueDateOnly(t.fechaInicio))).size).toBe(turnos);
+  });
+
+  /** Google copia las notas, con su RRULE, a la fila de cada turno. */
+  test.each([true, false])('el turno siguiente de Google sigue en su serie (fila nueva primero: %s)', async (nuevaPrimero) => {
+    const { listId, obj, g } = await setup();
+    const notes = `Recurrencia:\nRRULE:${RRULE}`;
+    Object.assign(g, { due: due(-7), notes });
+    const serie = await TareaSeries.create({
+      titulo: 'x', usuario: userId, objetivo: obj._id, rrule: RRULE, dtstart: inDays(-7),
+      googleSerieKey: 'anterior', googleTasksSync: { enabled: true, googleTaskListId: listId },
+    });
+    await synced(obj, listId, g, { serieId: serie._id, fechaInicio: inDays(-7), fechaVencimiento: inDays(-7) });
+    fake.addTask(listId, { title: 'x', due: due(0), notes });
+    touch(g, { status: 'completed' });
+    if (nuevaPrimero) {
+      const { tasks } = fake.lists.get(listId);
+      tasks.delete(g.id);
+      tasks.set(g.id, g);
+    }
+    await sync();
+    await sync({ fullImport: true });
+    const series = await seriesDe();
+    expect(series.map((s) => [String(s._id), s.activa])).toEqual([[String(serie._id), true]]);
+    const rows = await all();
+    expect(rows).toHaveLength(2);
+    expect(rows.every((t) => String(t.serieId) === String(serie._id))).toBe(true);
+  });
+
+  test('una fila nueva sin turno previo en Foco se une a su serie, y otra igual del mismo día no', async () => {
+    const { listId, obj } = await setup();
+    fake.lists.get(listId).tasks.clear();
+    const notes = `Recurrencia:\nRRULE:${RRULE}`;
+    const serie = await TareaSeries.create({
+      titulo: 'x', usuario: userId, objetivo: obj._id, rrule: RRULE, dtstart: inDays(-7),
+      googleSerieKey: 'anterior', googleTasksSync: { enabled: true, googleTaskListId: listId },
+    });
+    fake.addTask(listId, { title: 'x', due: due(0), notes });
+    await sync({ fullImport: true });
+    expect(await seriesDe()).toHaveLength(1);
+    expect(String((await all())[0].serieId)).toBe(String(serie._id));
+    fake.addTask(listId, { title: 'x', due: due(0), notes });
+    await sync({ fullImport: true });
+    expect(await seriesDe()).toHaveLength(2);
+  });
+});
+
+describe('reprogramar en Foco un turno de una recurrente de Google', () => {
+  const RRULE = 'FREQ=WEEKLY;INTERVAL=1';
+  const enGoogle = (listId) => fake.live(listId).map((t) => [t.id, t.due.slice(0, 10), t.status]);
+  const dia = (n) => due(n).slice(0, 10);
+  const nuevaSerie = (obj, listId) => TareaSeries.create({
+    titulo: 'x', usuario: userId, objetivo: obj._id, rrule: RRULE, dtstart: inDays(-35),
+    googleSerieKey: `k${Math.random()}`, googleTasksSync: { enabled: true, googleTaskListId: listId },
+  });
+
+  /** Google sigue en un turno viejo; el de hace 7 días solo existe en Foco y se lleva a otro día. */
+  async function caso({ filaEn = -35, partida = false, importada = true, mover = true } = {}) {
+    const { listId, obj, g } = await setup();
+    g.due = due(filaEn);
+    const serie = await nuevaSerie(obj, listId);
+    const deLaFila = partida ? await nuevaSerie(obj, listId) : serie;
+    const vieja = importada && await synced(obj, listId, g, {
+      serieId: deLaFila._id, fechaInicio: inDays(filaEn), fechaVencimiento: inDays(filaEn),
+    });
+    const turno = await Tareas.create({
+      titulo: 'x', usuario: userId, objetivo: obj._id, serieId: serie._id,
+      fechaInicio: inDays(-7), fechaVencimiento: inDays(-7),
+      googleTasksSync: { enabled: false, syncStatus: 'synced', googleTaskListId: listId, localOccurrence: true },
+    });
+    if (mover) await put(turno, { fechaInicio: inDays(9).toISOString(), fechaVencimiento: inDays(9).toISOString() });
+    return { listId, obj, g, serie, vieja, turno };
+  }
+  const activar = (t) => put(t, { googleTasksSync: { enabled: true, needsSync: true } });
+
+  test.each([false, true])('mueve la fila de Google, no crea otra (serie partida: %s)', async (partida) => {
+    const { listId, g, vieja, turno } = await caso({ partida });
+    await activar(turno);
+    await sync();
+    await sync({ fullImport: true });
+    expect(enGoogle(listId)).toEqual([[g.id, dia(9), 'needsAction']]);
+    expect((await stored(turno)).googleTasksSync.googleTaskId).toBe(g.id);
+    expect(await stored(vieja)).toMatchObject({ estado: 'PENDIENTE', googleTasksSync: { googleTaskId: null } });
+    expect((await stored(vieja)).fechaInicio).toEqual(inDays(-35));
+    expect(await all()).toHaveLength(2);
+  });
+
+  test('también con el botón de sincronizar, y repetirlo no cambia nada', async () => {
+    const { listId, g, turno } = await caso();
+    await service.syncSpecificTask(userId, turno._id);
+    await service.syncSpecificTask(userId, turno._id);
+    expect(enGoogle(listId)).toEqual([[g.id, dia(9), 'needsAction']]);
+  });
+
+  test('si Foco aún no importó la fila de Google, también la usa', async () => {
+    const { listId, g, turno } = await caso({ importada: false });
+    await service.syncSpecificTask(userId, turno._id);
+    await sync({ fullImport: true });
+    expect(enGoogle(listId)).toEqual([[g.id, dia(9), 'needsAction']]);
+    expect(await all()).toHaveLength(1);
+  });
+
+  test('completar el turno sincronizado completa la fila de Google', async () => {
+    const { listId, g, turno } = await caso();
+    await activar(turno);
+    await put(turno, { estado: 'COMPLETADA', completada: true });
+    await sync();
+    expect(enGoogle(listId)).toEqual([[g.id, dia(9), 'completed']]);
+  });
+
+  test('no toca la fila de un turno que todavía no llega', async () => {
+    const { listId, g, vieja, turno } = await caso({ filaEn: 7 });
+    // Al moverlo no crea otra fila; solo si se pide con el botón
+    await sync();
+    expect(enGoogle(listId)).toEqual([[g.id, dia(7), 'needsAction']]);
+    await service.syncSpecificTask(userId, turno._id);
+    expect(enGoogle(listId).map(([, d]) => d)).toEqual([dia(7), dia(9)]);
+    expect((await stored(vieja)).googleTasksSync.googleTaskId).toBe(g.id);
+  });
+
+  test('una tarea única con el mismo título no pierde su fila', async () => {
+    const { listId, obj, g } = await setup();
+    g.due = due(-3);
+    const unica = await synced(obj, listId, g, { fechaInicio: inDays(-3), fechaVencimiento: inDays(-3) });
+    const serie = await nuevaSerie(obj, listId);
+    const turno = await Tareas.create({
+      titulo: 'x', usuario: userId, objetivo: obj._id, serieId: serie._id, fechaInicio: inDays(0), fechaVencimiento: inDays(0),
+      googleTasksSync: { enabled: false, syncStatus: 'synced', googleTaskListId: listId, localOccurrence: true },
+    });
+    await service.syncSpecificTask(userId, turno._id);
+    expect((await stored(unica)).googleTasksSync.googleTaskId).toBe(g.id);
+    expect(enGoogle(listId)).toHaveLength(2);
+  });
+
+  test('varios turnos enviados a la vez no crean copias', async () => {
+    const { listId, g, serie, obj, turno } = await caso();
+    const otro = await Tareas.create({
+      titulo: 'x', usuario: userId, objetivo: obj._id, serieId: serie._id, fechaInicio: inDays(-14), fechaVencimiento: inDays(-14),
+      googleTasksSync: { enabled: false, syncStatus: 'synced', googleTaskListId: listId, localOccurrence: true },
+    });
+    await activar(otro);
+    await activar(turno);
+    await sync();
+    await sync();
+    const conId = (await all()).filter((t) => t.googleTasksSync.googleTaskId === g.id);
+    expect(conId).toHaveLength(1);
+    expect(new Set(enGoogle(listId).map(([, d]) => d)).size).toBe(enGoogle(listId).length);
+  });
+
+  test('mover otro turno atrasado no crea una segunda fila en Google', async () => {
+    const { listId, g, serie, obj, turno } = await caso();
+    const otro = await Tareas.create({
+      titulo: 'x', usuario: userId, objetivo: obj._id, serieId: serie._id, fechaInicio: inDays(-14), fechaVencimiento: inDays(-14),
+      googleTasksSync: { enabled: false, syncStatus: 'synced', googleTaskListId: listId, localOccurrence: true },
+    });
+    for (const t of [turno, otro]) {
+      await put(t, { fechaInicio: inDays(9).toISOString(), fechaVencimiento: inDays(9).toISOString() });
+      await sync();
+    }
+    await sync({ fullImport: true });
+    expect(enGoogle(listId)).toEqual([[g.id, dia(9), 'needsAction']]);
+    const { googleTasksSync } = await stored(otro);
+    expect(googleTasksSync).toMatchObject({ enabled: false, needsSync: false });
+    expect(googleTasksSync.takeOverOnly).toBeUndefined();
+  });
+
+  test('reconectar Google no envía los turnos que solo existen en Foco', async () => {
+    const { listId, g } = await caso({ mover: false });
+    await service.enableGoogleTasksForAllUserTasks(userId);
+    await sync();
+    expect(enGoogle(listId)).toEqual([[g.id, dia(-35), 'needsAction']]);
   });
 });

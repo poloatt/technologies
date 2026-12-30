@@ -8,6 +8,7 @@ TAREAS (horizonte de fechas) — agendaRules.js
   Hoy: eventos, retrasadas y pendientes (getTasksForToday); otro día: getTasksForDay.
   Los eventos de Google Calendar son de solo lectura: ni se completan ni se atrasan.
   Luego: lo que vence después del día que se mira, por cercanía (getUpcomingGroups).
+  Backlog: pendientes sin fecha (getBacklogTasks). En Google Tasks, las que no tienen fecha.
 
 HÁBITOS DIARIOS — habitTimeLogic / habitVisibilityEngine
   Ahora: sin franja o franja actual; franjas retrasadas del mismo día.
@@ -78,7 +79,7 @@ export const HABIT_CHAIN_COPY = {
 };
 
 /** Títulos de la lista de Tareas y de los tramos de «Luego». */
-export const TASK_HORIZON_COPY = { hoy: 'Ahora', dia: 'Tareas del día', luego: 'Luego' };
+export const TASK_HORIZON_COPY = { hoy: 'Ahora', dia: 'Tareas del día', luego: 'Luego', backlog: 'Backlog' };
 
 /** Tramos de «Luego» vistos desde hoy, y desde otro día. */
 const UPCOMING_GROUP_COPY = {

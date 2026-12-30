@@ -14,6 +14,7 @@ function MockTareaSeries(data) {
   this.save = mockSave;
 }
 MockTareaSeries.findOne = mockFindOne;
+MockTareaSeries.find = async () => [];
 
 jest.unstable_mockModule('../../models/index.js', () => ({
   Tareas: {
@@ -123,7 +124,8 @@ describe('reconcileSeriesFromGoogle', () => {
     expect(mockSave).toHaveBeenCalled();
   });
 
-  test('creates weekly series from googleDueHistory with 2 weekly dues', async () => {
+  // Google usa otro id en cada turno: varias fechas en la misma fila son una tarea pospuesta
+  test('does not create series from the due history of a single row', async () => {
     const due1 = new Date(2026, 4, 13, 12, 0, 0, 0); // Wed
     const due2 = new Date(2026, 4, 20, 12, 0, 0, 0); // Wed
     mockFind.mockResolvedValue([
@@ -145,7 +147,7 @@ describe('reconcileSeriesFromGoogle', () => {
       [{ id: 'gt-brus', title: 'Brusquettas', due: due2.toISOString() }],
     );
 
-    expect(stats.seriesCreated).toBe(1);
+    expect(stats.seriesCreated).toBe(0);
   });
 
   test('creates series from stored recurrenceHint when notes cleaned', async () => {

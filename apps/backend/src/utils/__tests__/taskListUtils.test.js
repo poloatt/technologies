@@ -56,4 +56,32 @@ describe('dedupeSerieTasksForList', () => {
     const vieja = { _id: 'vieja', serieId: 's', fechaInicio: new Date(2026, 11, 21, 14) };
     expect(dedupeSerieTasksForList([movida, vieja]).map((t) => t._id)).toEqual(['movida']);
   });
+
+  const google = (dia, extra) => ({
+    _id: `g${dia}`, serieId: 's', estado: 'PENDIENTE', googleTasksSync: { googleTaskId: `g${dia}` },
+    fechaInicio: new Date(2027, 0, dia, 12), ...extra,
+  });
+  const local = (dia, extra) => ({ ...google(dia), _id: `l${dia}`, googleTasksSync: {}, ...extra });
+  const hecha = { estado: 'COMPLETADA', completada: true };
+  const ids = (tasks) => dedupeSerieTasksForList(tasks).map((t) => t._id);
+
+  test('un turno hecho en Google no oculta el pendiente ni los siguientes', () => {
+    expect(ids([google(4, hecha), local(5), local(6)])).toEqual(['g4', 'l5', 'l6']);
+  });
+
+  test('uno atrasado en Google no oculta el de hoy', () => {
+    expect(ids([google(4), local(5)])).toEqual(['g4', 'l5']);
+  });
+
+  test('cada turno exportado a Google se ve en su día', () => {
+    expect(ids([google(4), google(5), google(6)])).toEqual(['g4', 'g5', 'g6']);
+  });
+
+  test('lo hecho en Foco sigue visible aunque Google tenga abierto uno posterior', () => {
+    expect(ids([local(4, hecha), google(5)])).toEqual(['l4', 'g5']);
+  });
+
+  test('el mismo día queda la fila de Google, y una cancelada no la oculta', () => {
+    expect(ids([local(5), google(5), google(6, { estado: 'CANCELADA' }), local(6)])).toEqual(['g5', 'g6', 'l6']);
+  });
 });
