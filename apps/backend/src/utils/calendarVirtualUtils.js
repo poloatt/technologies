@@ -258,7 +258,7 @@ export async function loadGoogleAnchorsBySerie(userId, serieIds = []) {
 
 /**
  * Turnos que ya tienen su tarea, aunque se haya movido a otro día, cancelado o quede fuera del
- * rango: dibujarlos otra vez los duplicaría en su día original.
+ * rango, y los que se borraron: dibujarlos otra vez los duplicaría en su día original.
  */
 export async function loadTakenOccurrences(userId, series = []) {
   const ids = series.map(({ _id }) => _id);
@@ -269,7 +269,10 @@ export async function loadTakenOccurrences(userId, series = []) {
     serieId: { $in: ids },
     serieOcurrencia: { $type: 'string' },
   }).select('serieOcurrencia').lean();
-  return new Set(rows.map((row) => row.serieOcurrencia));
+  return new Set([
+    ...rows.map((row) => row.serieOcurrencia),
+    ...series.flatMap((s) => (s.turnosBorrados || []).map((day) => `${s._id}|${day}`)),
+  ]);
 }
 
 /**

@@ -136,6 +136,11 @@ class TareasController extends BaseController {
       const taskListId = item.googleTasksSync?.googleTaskListId;
       const userId = item.usuario?._id || item.usuario;
 
+      if (item.serieId) {
+        // Antes de borrar: si no, la lista podría volver a crear el turno en medio
+        const { recordDeletedOccurrence } = await import('../services/googleTasksRecurrenceService.js');
+        await recordDeletedOccurrence(userId, item);
+      }
       await Tareas.findByIdAndDelete(req.params.id);
 
       if (googleTaskId && userId) {

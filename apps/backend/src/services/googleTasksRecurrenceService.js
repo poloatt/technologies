@@ -8,6 +8,7 @@ import {
   collectDueDatesFromTasks,
   expandSerie,
   findSerieOccurrenceOn,
+  isDeletedOccurrence,
   inferRecurrenceFromGoogleNotes,
   ensureWeeklyByday,
   inferRruleFromDueDates,
@@ -79,6 +80,38 @@ async function saveSerieOccurrence(nueva, occurrence) {
     if (!tarea) throw err;
     return { tarea, created: false };
   }
+}
+
+/** Día (YYYY-MM-DD) del turno en su serie, aunque la tarea se haya movido o esté en el backlog. */
+function turnDayOf(serie, tarea) {
+  const original = String(tarea.serieOcurrencia || '').split('|')[1];
+  if (original) return original;
+  const date = getTurnDate(tarea);
+  if (!date) return null;
+  return new Date(findSerieOccurrenceOn(serie, date) || date).toISOString().slice(0, 10);
+}
+
+/**
+ * Se va a borrar un turno: queda anotado en su serie para que nada lo vuelva a crear. Una serie de
+ * Google sin otra fila abierta allá se detiene, porque la recurrente ya no existe en Google; si
+ * Google muestra otro turno, la sync la reactiva.
+ */
+export async function recordDeletedOccurrence(userId, tarea) {
+  const serie = await TareaSeries.findOne({ _id: tarea.serieId, usuario: userId });
+  if (!serie) return;
+  const day = tarea.esExcepcionSerie ? null : turnDayOf(serie, tarea);
+  const inGoogle = serie.googleTasksSync?.exportInstances === true || await Tareas.exists({
+    usuario: userId,
+    serieId: serie._id,
+    _id: { $ne: tarea._id },
+    'googleTasksSync.googleTaskId': { $type: 'string' },
+    completada: { $ne: true },
+    estado: { $nin: ['COMPLETADA', 'CANCELADA'] },
+  });
+  await TareaSeries.updateOne({ _id: serie._id }, {
+    ...(day && { $addToSet: { turnosBorrados: day } }),
+    $set: { activa: Boolean(serie.activa && inGoogle) },
+  });
 }
 
 /** Filas que ya ocupan un turno: por clave (aunque se hayan movido) o por fecha. */
@@ -337,7 +370,7 @@ export async function reconcileSeriesFromGoogle(userId, objetivoId, taskListId, 
       if (hasByday || rruleParts(rrule).split('|', 2).join() !== rruleParts(serie.rrule).split('|', 2).join()) {
         serie.rrule = rrule;
       }
-      if (!serie.dtstart) serie.dtstart = dtstart;
+      if (!serie.dtstart?.getTime()) serie.dtstart = dtstart;
       serie.titulo = titulo;
       if (!serie.activa) {
         serie.activa = true;
@@ -350,6 +383,7 @@ export async function reconcileSeriesFromGoogle(userId, objetivoId, taskListId, 
         prevRrule !== serie.rrule
         || prevTitulo !== titulo
         || serie.isModified('googleSerieKey')
+        || serie.isModified('dtstart')
         || serie.isModified('activa');
 
       if (changed) {
@@ -505,6 +539,7 @@ export async function expandAndSyncSeries(googleTasksService, userId, serie, opt
   const occurrences = expandSerie(serie.rrule, new Date(serie.dtstart), from, to);
 
   for (const occDate of occurrences) {
+    if (isDeletedOccurrence(serie, occDate)) continue;
     try {
       const dayStart = new Date(occDate);
       dayStart.setHours(0, 0, 0, 0);
@@ -919,6 +954,14 @@ export async function materializeNextOpenOccurrence(userId, tarea, options = {})
     mode,
   });
   if (!nextDay) return null;
+  if (mode === 'current-if-due') {
+    // La serie ya va por un turno posterior (hecho, movido o en el backlog): no rellenar los de antes
+    const nextKey = nextDay.toISOString().slice(0, 10);
+    const rows = await Tareas.find({
+      usuario: userId, serieId: serie._id, esExcepcionSerie: { $ne: true }, estado: { $ne: 'CANCELADA' },
+    }).select('serieOcurrencia fechaInicio fechaVencimiento').lean();
+    if (rows.some((t) => turnDayOf(serie, t) > nextKey)) return null;
+  }
 
   let nextDue = applyAnchorWallClock(nextDay, tarea, serie.dtstart);
   let nextEnd = occurrenceEnd(tarea, nextDue);
@@ -940,8 +983,8 @@ export async function materializeNextOpenOccurrence(userId, tarea, options = {})
   );
   const existing = ocupantes.find((t) => t.estado !== 'CANCELADA');
   if (existing) return existing;
-  if (ocupantes.length) {
-    // Turno cancelado: no renace. Al completar se pasa al siguiente para no cortar la serie.
+  if (ocupantes.length || isDeletedOccurrence(serie, nextDay)) {
+    // Turno cancelado o borrado: no renace. Al completar se pasa al siguiente para no cortar la serie.
     if (mode === 'current-if-due' || !(nextDay > new Date(anchorRaw))) return null;
     return materializeNextOpenOccurrence(userId, tarea, { ...options, anchorDate: nextDay });
   }
@@ -1075,7 +1118,7 @@ export async function materializeVirtualOccurrence(userId, virtualId) {
   const serie = await TareaSeries.findOne({ _id: serieId, usuario: userId }).lean();
   const date = new Date(`${day}T12:00:00`);
   const occurrence = findSerieOccurrenceOn(serie, date);
-  if (!occurrence) return null;
+  if (!occurrence || isDeletedOccurrence(serie, occurrence)) return null;
 
   const previa = await Tareas.findOne({ serieOcurrencia: buildSerieOccurrenceKey(serie._id, occurrence) });
   if (previa) return previa;
@@ -1158,7 +1201,8 @@ export async function generateNextSerieInstance(googleTasksService, tarea, userI
       _id: { $ne: tarea._id },
       fechaInicio: { $gt: tarea.fechaInicio || tarea.fechaVencimiento || new Date() },
     });
-    if (posterior) return null;
+    const borradoDespues = serie.turnosBorrados?.some((day) => day > turnDayOf(serie, tarea));
+    if (posterior || borradoDespues) return null;
     serie.activa = true;
     await serie.save();
   }
@@ -1180,7 +1224,8 @@ export async function generateNextSerieInstance(googleTasksService, tarea, userI
   const to = new Date(from);
   to.setDate(to.getDate() + HORIZON_DAYS);
 
-  const upcoming = expandSerie(serie.rrule, new Date(serie.dtstart), from, to);
+  const upcoming = expandSerie(serie.rrule, new Date(serie.dtstart), from, to)
+    .filter((d) => !isDeletedOccurrence(serie, d));
   if (!upcoming.length) return null;
 
   const startOfToday = new Date();

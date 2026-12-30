@@ -41,6 +41,8 @@ const tareaSeriesSchema = createSchema({
     type: Boolean,
     default: true,
   },
+  /** Días (YYYY-MM-DD) de los turnos que se borraron en Foco: no se vuelven a crear. */
+  turnosBorrados: { type: [String], default: undefined },
   googleSerieKey: {
     type: String,
     index: true,

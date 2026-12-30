@@ -311,7 +311,9 @@ export function expandSerie(rruleStr, dtstart, from, to) {
   const freqLine = lines.find((line) => /FREQ=/i.test(line)) || lines[0] || '';
   const body = freqLine.replace(/^RRULE:/i, '');
 
-  const start = dtstart instanceof Date ? dtstart : new Date(dtstart);
+  let start = dtstart instanceof Date ? dtstart : new Date(dtstart);
+  // Series que quedaron con inicio 0 (una fila sin fecha): a medianoche UTC, aquí es el día anterior
+  if (start.getTime() === 0) start = new Date(12 * 60 * 60 * 1000);
   try {
     const rule = new RRule({
       ...RRule.parseString(body),
@@ -326,6 +328,11 @@ export function expandSerie(rruleStr, dtstart, from, to) {
 /** Clave del turno. Día UTC de la ocurrencia RRULE: igual en todos los procesos, sea cual sea su zona horaria. */
 export function buildSerieOccurrenceKey(serieId, occurrence) {
   return `${serieId}|${new Date(occurrence).toISOString().slice(0, 10)}`;
+}
+
+/** El turno se borró en Foco. */
+export function isDeletedOccurrence(serie, occurrence) {
+  return Boolean(serie?.turnosBorrados?.includes(new Date(occurrence).toISOString().slice(0, 10)));
 }
 
 /** Turno de la serie que cae en el día de `date`, o null. */

@@ -806,3 +806,102 @@ describe('reprogramar en Foco un turno de una recurrente de Google', () => {
     expect(enGoogle(listId)).toEqual([[g.id, dia(-35), 'needsAction']]);
   });
 });
+
+describe('un turno borrado o enviado al backlog no vuelve a crearse', () => {
+  const abrirLista = async () => {
+    await ensureOpenRecurringPeriods(userId);
+  };
+  const borrar = async (t) => {
+    let status = 200;
+    const res = { status(c) { status = c; return this; }, json() { return this; } };
+    await tareasController.delete({ params: { id: String(t._id) }, user: { id: userId } }, res);
+    expect(status).toBe(200);
+  };
+  const crearSerie = (obj, listId, rrule, extra = {}) => TareaSeries.create({
+    titulo: 'x', usuario: userId, objetivo: obj._id, rrule, dtstart: inDays(-28),
+    googleSerieKey: `k${Math.random()}`, googleTasksSync: { enabled: true, googleTaskListId: listId }, ...extra,
+  });
+  const local = (obj, listId, serie, n, extra = {}) => Tareas.create({
+    titulo: 'x', usuario: userId, objetivo: obj._id, serieId: serie._id, fechaInicio: inDays(n), fechaVencimiento: inDays(n),
+    googleTasksSync: { enabled: false, syncStatus: 'synced', googleTaskListId: listId, localOccurrence: true }, ...extra,
+  });
+  const deHoy = async () => (await all()).filter((t) => t.fechaInicio?.toDateString() === inDays(0).toDateString());
+
+  test('borrar el turno de hoy: los atrasados no lo recrean y, sin fila en Google, la serie se detiene', async () => {
+    const { listId, obj } = await setup();
+    fake.lists.get(listId).tasks.clear();
+    const serie = await crearSerie(obj, listId, 'FREQ=DAILY;INTERVAL=1');
+    await local(obj, listId, serie, -5);
+    await abrirLista();
+    const [hoy] = await deHoy();
+    expect(hoy).toBeTruthy();
+    await borrar(hoy);
+    await abrirLista();
+    expect(await deHoy()).toHaveLength(0);
+    const { activa, turnosBorrados } = await TareaSeries.findById(serie._id).lean();
+    expect(activa).toBe(false);
+    expect(turnosBorrados).toHaveLength(1);
+  });
+
+  test('si Google conserva la recurrente, solo se borra ese turno', async () => {
+    const { listId, obj, g } = await setup();
+    g.due = due(-7);
+    const serie = await crearSerie(obj, listId, 'FREQ=WEEKLY;INTERVAL=1');
+    await synced(obj, listId, g, { serieId: serie._id, fechaInicio: inDays(-7), fechaVencimiento: inDays(-7) });
+    await abrirLista();
+    await borrar((await deHoy())[0]);
+    await abrirLista();
+    expect(await deHoy()).toHaveLength(0);
+    expect((await TareaSeries.findById(serie._id).lean()).activa).toBe(true);
+    expect(await ensureOpenRecurringPeriods(userId, inDays(7))).toBe(1);
+  });
+
+  test('borrar un turno de una serie creada en Foco no la detiene ni lo recrea', async () => {
+    const { listId, obj } = await setup();
+    const serie = await crearSerie(obj, listId, 'FREQ=WEEKLY;INTERVAL=1', {
+      googleSerieKey: undefined, googleTasksSync: { enabled: true, googleTaskListId: listId, exportInstances: true },
+    });
+    const { expandAndSyncSeries } = await import('../googleTasksRecurrenceService.js');
+    const opts = { rangeFrom: inDays(0), rangeTo: inDays(7), syncToGoogle: false };
+    await expandAndSyncSeries(service, userId, serie, opts);
+    await borrar((await deHoy()).find((t) => t.serieId));
+    const despues = await TareaSeries.findById(serie._id);
+    expect(despues.activa).toBe(true);
+    await expandAndSyncSeries(service, userId, despues, opts);
+    await abrirLista();
+    expect((await deHoy()).filter((t) => t.serieId)).toHaveLength(0);
+    const { loadTakenOccurrences } = await import('../../utils/calendarVirtualUtils.js');
+    expect((await loadTakenOccurrences(userId, [despues])).has(`${serie._id}|${dia0()}`)).toBe(true);
+  });
+  const dia0 = () => inDays(0).toISOString().slice(0, 10);
+
+  test('hacer un turno viejo no revive una serie detenida al borrar', async () => {
+    const { listId, obj } = await setup();
+    fake.lists.get(listId).tasks.clear();
+    const serie = await crearSerie(obj, listId, 'FREQ=DAILY;INTERVAL=1');
+    const vieja = await local(obj, listId, serie, -3);
+    await abrirLista();
+    await borrar((await deHoy())[0]);
+    const { generateNextSerieInstance } = await import('../googleTasksRecurrenceService.js');
+    expect(await generateNextSerieInstance(service, await Tareas.findById(vieja._id), userId)).toBeNull();
+    expect((await TareaSeries.findById(serie._id).lean()).activa).toBe(false);
+  });
+
+  test('con el turno siguiente ya en el backlog, uno atrasado no rellena los intermedios', async () => {
+    const { listId, obj } = await setup();
+    fake.lists.get(listId).tasks.clear();
+    const serie = await crearSerie(obj, listId, 'FREQ=WEEKLY;INTERVAL=1');
+    await local(obj, listId, serie, -7);
+    await local(obj, listId, serie, 7, {
+      fechaInicio: null, fechaVencimiento: null, serieOcurrencia: `${serie._id}|${inDays(7).toISOString().slice(0, 10)}`,
+    });
+    await abrirLista();
+    expect(await all()).toHaveLength(2);
+  });
+
+  test('una serie con inicio en 1970 mantiene el día de sus turnos', async () => {
+    const { expandSerie } = await import('../../utils/recurrenceUtils.js');
+    const [turno] = expandSerie('FREQ=WEEKLY;BYDAY=MO', new Date(0), new Date(2026, 11, 28), new Date(2026, 11, 28, 23, 59));
+    expect(turno?.getDay()).toBe(1);
+  });
+});
