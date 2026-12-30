@@ -14,6 +14,7 @@ import {
 import {
   reconcileSeriesFromGoogle,
   expandAllSeriesForUser,
+  findLocalOccurrenceForGoogleTask,
 } from './googleTasksRecurrenceService.js';
 import { mergeGoogleDueWithLocalSchedule } from '../utils/googleTasksScheduleMerge.js';
 import {
@@ -1176,6 +1177,24 @@ class GoogleTasksService {
           for (const googleTask of mainTasks) {
             try {
               let tarea = existingByGoogleId.get(googleTask.id);
+              if (!tarea) {
+                // Google recién expone un turno que Foco ya había creado: es el mismo, no otro
+                tarea = await findLocalOccurrenceForGoogleTask(userId, {
+                  titulo: this.cleanTitle(googleTask.title),
+                  taskListId: taskList.id,
+                  due: Tareas.parseGoogleDueDate(googleTask.due),
+                });
+                if (tarea) {
+                  tarea.googleTasksSync.googleTaskId = googleTask.id;
+                  tarea.googleTasksSync.enabled = true;
+                  // Ya hecho en Foco: falta avisarle a Google
+                  if (tarea.completada && googleTask.status !== 'completed') {
+                    tarea.googleTasksSync.needsSync = true;
+                    tarea.googleTasksSync.syncStatus = 'pending';
+                  }
+                  existingByGoogleId.set(googleTask.id, tarea);
+                }
+              }
 
               if (tarea) {
                 const localPending = this.hasLocalPendingGoogleSync(tarea);
@@ -2183,7 +2202,7 @@ class GoogleTasksService {
     try {
       const { TareaSeries } = await import('../models/index.js');
       const { buildGoogleSerieKey } = await import('../utils/recurrenceUtils.js');
-      const { generateNextSerieInstance } = await import('./googleTasksRecurrenceService.js');
+      const { adoptSerieByTitle, generateNextSerieInstance, isWithinRollWindow } = await import('./googleTasksRecurrenceService.js');
 
       let serie = null;
       if (tarea.serieId) {
@@ -2202,13 +2221,17 @@ class GoogleTasksService {
             await serie.save();
           }
         }
+        // Solo una fila reciente continúa la serie; el historial viejo no la mueve de día
+        if (!serie && isWithinRollWindow(tarea.fechaVencimiento || tarea.fechaInicio, 'FREQ=WEEKLY')) {
+          serie = await adoptSerieByTitle(userId, tarea);
+        }
       }
 
       if (!serie) return null;
 
-      if (!serie.activa) {
-        serie.activa = true;
-        await serie.save();
+      // Una fila completada hace tiempo no revive una serie ya apagada
+      if (!serie.activa && !isWithinRollWindow(tarea.fechaVencimiento || tarea.fechaInicio, serie.rrule)) {
+        return null;
       }
       if (String(tarea.serieId || '') !== String(serie._id)) {
         tarea.serieId = serie._id;
@@ -2293,7 +2316,8 @@ class GoogleTasksService {
         { completada: true },
         { estado: 'COMPLETADA' },
       ],
-    }).limit(80);
+      // Las recientes primero: una lista con cientos de completadas las dejaba fuera del límite
+    }).sort({ fechaVencimiento: -1 }).limit(80);
 
     if (!stale.length) return 0;
 

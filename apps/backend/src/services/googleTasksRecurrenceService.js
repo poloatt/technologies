@@ -9,6 +9,7 @@ import {
   inferRecurrenceFromGoogleNotes,
   ensureWeeklyByday,
   inferRruleFromDueDates,
+  normalizeTitleForSerieKey,
   cleanDescriptionFromGoogleNotes,
   parseRecurrenceFromNotes,
   resolveRruleFromNotes,
@@ -533,6 +534,103 @@ export async function reconcileAllSeriesForUser(userId) {
   }
 
   return totals;
+}
+
+const dayRange = (date) => {
+  const from = new Date(date);
+  from.setHours(0, 0, 0, 0);
+  const to = new Date(from);
+  to.setHours(23, 59, 59, 999);
+  return [from, to];
+};
+
+const isPlainWeekly = (rrule) => /FREQ=WEEKLY/i.test(rrule) && /BYDAY=[A-Z]{2}(?![,A-Z])/i.test(rrule);
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+const median = (values) => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)];
+const daysBetween = (dates) => dates.slice(1).map((d, i) => Math.round((d - dates[i]) / DAY_MS));
+
+/** Días que Google dejó pasar entre los últimos vencimientos de ese título, o null sin historial. */
+async function googleCadenceDays(userId, tarea) {
+  const title = normalizeTitleForSerieKey(tarea.titulo);
+  const rows = await Tareas.find({
+    usuario: userId,
+    objetivo: tarea.objetivo,
+    'googleDueHistory.0': { $exists: true },
+  }).select('titulo googleDueHistory').lean();
+  const days = rows
+    .filter((t) => normalizeTitleForSerieKey(t.titulo) === title)
+    .flatMap((t) => t.googleDueHistory.map((d) => new Date(d).setHours(12, 0, 0, 0)));
+  const recent = [...new Set(days)].sort((a, b) => a - b).slice(-6);
+  return recent.length > 1 ? median(daysBetween(recent)) : null;
+}
+
+/** El RRULE se infirió y puede estar mal: una mensual guardada como semanal inventaría turnos. */
+function matchesCadence(serie, from, cadence) {
+  const to = new Date(from);
+  to.setDate(to.getDate() + 120);
+  const gaps = daysBetween(expandSerie(serie.rrule, new Date(serie.dtstart), from, to));
+  return gaps.length > 0 && cadence <= median(gaps) * 1.5 && cadence >= median(gaps) / 1.5;
+}
+
+/**
+ * Google crea una fila con otro id en cada turno de una recurrente, así que la clave por id no
+ * la encuentra. Se busca la serie activa con el mismo título en la misma lista: la que tenga
+ * turno ese día (si hay varias, la menos frecuente) o, si es una sola semanal, esa con el día
+ * de Google, que es el que manda. Su ritmo tiene que ser el que mostró Google. La serie pasa a tener la clave de la fila nueva.
+ */
+export async function adoptSerieByTitle(userId, tarea) {
+  const { googleTaskId, googleTaskListId } = tarea.googleTasksSync || {};
+  const dueRaw = tarea.fechaVencimiento || tarea.fechaInicio;
+  if (!googleTaskId || !googleTaskListId || !dueRaw) return null;
+
+  const title = normalizeTitleForSerieKey(tarea.titulo);
+  const candidates = (await TareaSeries.find({
+    usuario: userId,
+    activa: true,
+    'googleTasksSync.googleTaskListId': googleTaskListId,
+  })).filter((s) => s.rrule && normalizeTitleForSerieKey(s.titulo) === title);
+  if (!candidates.length) return null;
+
+  const due = new Date(dueRaw);
+  const [from, to] = dayRange(due);
+  const cadence = await googleCadenceDays(userId, tarea);
+  if (!cadence) return null;
+  const sameTitle = candidates.filter((s) => matchesCadence(s, from, cadence));
+  const horizon = new Date(to);
+  horizon.setDate(horizon.getDate() + 60);
+  const turns = (s, end) => expandSerie(s.rrule, new Date(s.dtstart), from, end).length;
+  let [serie] = sameTitle
+    .filter((s) => turns(s, to) > 0)
+    .sort((a, b) => turns(a, horizon) - turns(b, horizon));
+
+  if (!serie) {
+    const weekly = sameTitle.filter((s) => isPlainWeekly(s.rrule));
+    if (weekly.length !== 1) return null;
+    [serie] = weekly;
+    serie.rrule = serie.rrule.replace(/BYDAY=[A-Z]{2}/i, `BYDAY=${weekdayToRruleByday(due)}`);
+  }
+
+  serie.googleSerieKey = buildGoogleSerieKey(googleTaskListId, tarea.titulo, googleTaskId);
+  await serie.save();
+  return serie;
+}
+
+/** Turno que Foco ya había creado para la fila de Google que recién aparece: mismo título, lista y día. */
+export async function findLocalOccurrenceForGoogleTask(userId, { titulo, taskListId, due }) {
+  if (!due) return null;
+  const [from, to] = dayRange(due);
+  const rows = await Tareas.find({
+    usuario: userId,
+    serieId: { $ne: null },
+    esExcepcionSerie: { $ne: true },
+    estado: { $ne: 'CANCELADA' },
+    'googleTasksSync.googleTaskListId': taskListId,
+    'googleTasksSync.googleTaskId': null,
+    fechaInicio: { $gte: from, $lte: to },
+  });
+  const title = normalizeTitleForSerieKey(titulo);
+  return rows.find((t) => normalizeTitleForSerieKey(t.titulo) === title) || null;
 }
 
 export async function expandAllSeriesForUser(googleTasksService, userId, options = {}) {

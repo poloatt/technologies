@@ -6,7 +6,7 @@ import { jest } from '@jest/globals';
 import mongoose from 'mongoose';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import { google } from 'googleapis';
-import { Tareas, Objetivos, Users } from '../../models/index.js';
+import { Tareas, TareaSeries, Objetivos, Users } from '../../models/index.js';
 import service from '../googleTasksService.js';
 import { tareasController } from '../../controllers/tareasController.js';
 
@@ -489,5 +489,68 @@ describe('no perder cambios de Google', () => {
     await sync();
     const { lastSync } = (await Users.findById(userId)).googleTasksConfig;
     expect(lastSync.getTime()).toBeLessThanOrEqual(listedAt);
+  });
+});
+
+describe('recurrentes: Google usa otro id en cada turno', () => {
+  const BYDAY = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
+  const byday = (n) => BYDAY[inDays(n).getDay()];
+
+  /** Serie semanal y la fila de Google de hace 6 días, ya completada y con id nuevo. */
+  async function semanal({ dia = -6, historial }) {
+    const { listId, obj } = await setup();
+    const serie = await TareaSeries.create({
+      titulo: 'Emails',
+      usuario: userId,
+      objetivo: obj._id,
+      rrule: `FREQ=WEEKLY;INTERVAL=1;BYDAY=${byday(dia)}`,
+      dtstart: inDays(dia - 70),
+      activa: true,
+      googleSerieKey: 'clave-de-un-turno-anterior',
+      googleTasksSync: { enabled: true, googleTaskListId: listId },
+    });
+    const g = fake.addTask(listId, { title: 'Emails', due: due(-6), status: 'completed' }, 1);
+    await synced(obj, listId, g, {
+      completada: true,
+      estado: 'COMPLETADA',
+      fechaInicio: inDays(-6),
+      fechaVencimiento: inDays(-6),
+      googleDueHistory: historial.map(inDays),
+    });
+    return { listId, serie };
+  }
+  const proximos = async () => (await all()).filter((t) => t.titulo === 'Emails' && t.fechaInicio > inDays(0));
+
+  test('al completar un turno en Google aparece el siguiente, una sola vez', async () => {
+    const { serie } = await semanal({ historial: [-27, -20, -13, -6] });
+    await sync({ fullImport: false });
+    await sync({ fullImport: false });
+    const [next, ...otros] = await proximos();
+    expect(otros).toHaveLength(0);
+    expect(Tareas.formatGoogleDueDateOnly(next.fechaInicio)).toBe(due(1));
+    expect(String(next.serieId)).toBe(String(serie._id));
+  });
+
+  test('si Google movió el día, la serie lo sigue', async () => {
+    const { serie } = await semanal({ dia: -7, historial: [-27, -20, -13, -6] });
+    await sync({ fullImport: false });
+    expect((await TareaSeries.findById(serie._id)).rrule).toContain(`BYDAY=${byday(-6)}`);
+    expect(Tareas.formatGoogleDueDateOnly((await proximos())[0].fechaInicio)).toBe(due(1));
+  });
+
+  test('una mensual mal guardada como semanal no inventa turnos', async () => {
+    await semanal({ historial: [-62, -34, -6] });
+    await sync({ fullImport: false });
+    expect(await proximos()).toHaveLength(0);
+  });
+
+  test('cuando Google expone el turno que Foco ya creó, es el mismo', async () => {
+    const { listId } = await semanal({ historial: [-20, -13, -6] });
+    await sync({ fullImport: false });
+    const g = fake.addTask(listId, { title: 'Emails', due: due(1) });
+    await sync({ fullImport: false });
+    const rows = await proximos();
+    expect(rows).toHaveLength(1);
+    expect(rows[0].googleTasksSync.googleTaskId).toBe(g.id);
   });
 });
