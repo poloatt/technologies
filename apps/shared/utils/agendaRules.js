@@ -121,7 +121,7 @@ const byEventStart = (a, b) => {
   return Number(spanB.allDay) - Number(spanA.allDay) || spanA.start - spanB.start;
 };
 
-/** Fecha u horario de una fila. El día se omite si es hoy; `formatDay` cambia cómo se escribe. */
+/** Fecha u horario completos, con la hora de fin. El día se omite si es hoy; `formatDay` cambia cómo se escribe. */
 export const formatTaskRowSchedule = (task, now = getNormalizedToday(), formatDay = formatTaskDay) => {
   const span = isEventTask(task) ? getEventSpan(task) : null;
   if (!span?.exact) return getAnchorDate(task) ? formatTaskCardSchedule(task, { now, formatDay }) : '';
@@ -144,10 +144,10 @@ const formatDuration = (start, end) => {
 };
 
 /**
- * Fecha de una fila de «Luego», por líneas y sin la hora de fin: «Jue 14 · 12:40 (1h 45m)».
- * En una recurrente la hora va debajo del día: «Mié 6» y «12:30h».
+ * Fecha u horario de una fila, por líneas y sin la hora de fin: «Jue 14 · 12:40 (1h 45m)».
+ * En una recurrente de «Luego» la hora va debajo del día: «Mié 6» y «12:30h».
  */
-export const getUpcomingScheduleLines = (task, { now = getNormalizedToday(), formatDay = formatTaskDay, recurrente = false } = {}) => {
+export const getTaskRowScheduleLines = (task, { now = getNormalizedToday(), formatDay = formatTaskDay, recurrente = false } = {}) => {
   const span = isEventTask(task) ? getEventSpan(task) : null;
   const block = span?.exact ? !span.allDay && span.end - span.start < 86400000 && span : getTaskTimedBlock(task);
   if (!block) return [formatTaskRowSchedule(task, now, formatDay)];

@@ -10,7 +10,9 @@ import {
   calculateTopPadding,
   getMainBottomPadding,
   shouldRenderAppSidebar,
+  AGENDA_UNIFIED_BAR_CONFIG,
   HEADER_CONFIG,
+  TOOLBAR_CONFIG,
   FOOTER_CONFIG,
   SPACING,
 } from '../config/uiConstants.js';
@@ -89,17 +91,17 @@ export function Layout() {
       <GlobalFormEventListener />
       <Box sx={{ minHeight: '100vh', maxWidth: '100vw', bgcolor: 'background.default', position: 'relative' }}>
         {showHeader && (
-          <Box sx={{ position: 'fixed', top: 0, left: 0, width: '100vw', zIndex: 1400 }}>
+          <Box sx={{ position: 'fixed', top: 0, left: 0, width: '100vw', zIndex: HEADER_CONFIG.zIndex }}>
             <Header />
           </Box>
         )}
         {showAgendaBar && (
-          <Box sx={{ position: 'fixed', top: 0, left: 0, width: '100vw', zIndex: 1400, overflow: 'visible' }}>
+          <Box sx={{ position: 'fixed', top: 0, left: 0, width: '100vw', zIndex: AGENDA_UNIFIED_BAR_CONFIG.zIndex, overflow: 'visible' }}>
             <AgendaUnifiedBar currentPath={currentPath} />
           </Box>
         )}
         {showLegacyToolbar && (
-          <Box sx={{ position: 'fixed', top: `${HEADER_CONFIG.height}px`, left: 0, width: '100vw', zIndex: 1399 }}>
+          <Box sx={{ position: 'fixed', top: `${HEADER_CONFIG.height}px`, left: 0, width: '100vw', zIndex: TOOLBAR_CONFIG.zIndex }}>
             <Toolbar 
               moduloActivo={moduloActivo}
               nivel1={nivel2}

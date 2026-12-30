@@ -12,8 +12,7 @@ import { useValuesVisibility } from '../../context/ValuesVisibilityContext';
 import {
   formatTaskCompletion,
   formatTaskDelay,
-  formatTaskRowSchedule,
-  getUpcomingScheduleLines,
+  getTaskRowScheduleLines,
   isGoogleCalendarEvent,
   isTaskCancelled,
   isTaskCompleted,
@@ -69,8 +68,6 @@ export function TaskRow({
   sectionDay,
   /** Cómo escribir el día; por defecto «06 Ene». */
   formatDay,
-  /** Solo la hora de inicio, con la duración; en una recurrente, debajo del día. */
-  startOnly = false,
   repeticion,
 }) {
   const [prioridadLocal, setPrioridadLocal] = useState(tarea.prioridad);
@@ -141,9 +138,7 @@ export function TaskRow({
     if (completed) return [formatTaskCompletion(tarea)];
     const delay = showDelay && formatTaskDelay(tarea);
     if (delay) return [delay];
-    return startOnly
-      ? getUpcomingScheduleLines(tarea, { now: sectionDay, formatDay, recurrente: Boolean(repeticion) })
-      : [formatTaskRowSchedule(tarea, sectionDay, formatDay)];
+    return getTaskRowScheduleLines(tarea, { now: sectionDay, formatDay, recurrente: Boolean(repeticion) });
   };
 
   return (

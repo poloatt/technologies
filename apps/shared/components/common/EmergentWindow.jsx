@@ -5,7 +5,7 @@ import {
   IconButton,
   Typography,
 } from '@mui/material';
-import { ArrowBack } from '@mui/icons-material';
+import CloseOutlined from '@mui/icons-material/CloseOutlined';
 import useResponsive from '../../hooks/useResponsive';
 import {
   emergentWindowBodySx,
@@ -18,7 +18,7 @@ import {
 
 /**
  * Ventana emergente compartida (Caja y Foco): páginas, y crear o editar tareas y objetivos.
- * Header: volver, título y acciones. El fondo es el color oscuro del tema, casi opaco.
+ * Cubre la cabecera de la app con la suya: cerrar, título y sus propias acciones. El fondo es el color oscuro del tema, casi opaco.
  */
 export default function EmergentWindow({
   open,
@@ -26,6 +26,8 @@ export default function EmergentWindow({
   title,
   subtitle,
   headerActions = null,
+  /** Qué hace la X, si no es cerrar (p. ej. cancelar una selección). */
+  closeLabel = 'Cerrar',
   halfScreen = false,
   /** Dentro de la página, ocupando su contenedor, en lugar de encima. */
   embedded = false,
@@ -45,12 +47,13 @@ export default function EmergentWindow({
     <>
       <Box sx={emergentWindowHeaderSx}>
         <IconButton
-          aria-label="Volver"
+          aria-label={closeLabel}
+          title={closeLabel}
           onClick={onClose}
           size="small"
           sx={{ color: 'text.secondary' }}
         >
-          <ArrowBack fontSize="small" />
+          <CloseOutlined fontSize="small" />
         </IconButton>
         <Box sx={{ flex: 1, minWidth: 0 }}>
           <Typography variant="subtitle1" noWrap sx={emergentWindowTitleSx}>

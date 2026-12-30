@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { Box, IconButton, Tooltip } from '@mui/material';
 import AddOutlined from '@mui/icons-material/AddOutlined';
-import CloseOutlined from '@mui/icons-material/CloseOutlined';
 import DeleteOutlined from '@mui/icons-material/DeleteOutlined';
 import { useSnackbar } from 'notistack';
 import clienteAxios from '@shared/config/axios';
@@ -259,13 +258,11 @@ export default function ObjetivosDialog({ open, onClose }) {
   return (
     <EmergentWindow
       open={open}
-      onClose={onClose}
+      onClose={selecting ? () => setSelectedObjetivos([]) : onClose}
+      closeLabel={selecting ? 'Cancelar selección' : undefined}
       title={selecting ? `${selectedObjetivos.length} seleccionados` : 'Objetivos'}
       headerActions={selecting ? (
-        <>
-          <HeaderAction label="Eliminar seleccionados" onClick={handleDeleteSelected} Icon={DeleteOutlined} color="error.main" />
-          <HeaderAction label="Cancelar selección" onClick={() => setSelectedObjetivos([])} Icon={CloseOutlined} color="text.secondary" />
-        </>
+        <HeaderAction label="Eliminar seleccionados" onClick={handleDeleteSelected} Icon={DeleteOutlined} color="error.main" />
       ) : (
         <>
           <SystemButtons.ScopedUndoButton scope="objetivos" />

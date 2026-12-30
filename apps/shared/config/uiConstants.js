@@ -41,20 +41,21 @@ export const SIDEBAR_CONFIG = {
 };
 
 // ===== HEADER AND TOOLBAR CONFIGURATION =====
+// Las barras fijas van por debajo de las ventanas y los menús (MUI modal = 1300): si no, tapan su cabecera
 export const HEADER_CONFIG = {
   height: 40,
-  zIndex: 1400
+  zIndex: 1250
 };
 
 export const TOOLBAR_CONFIG = {
   height: 40,
-  zIndex: 1399
+  zIndex: 1249
 };
 
 /** Barra única del módulo Agenda (header + toolbar integrados). */
 export const AGENDA_UNIFIED_BAR_CONFIG = {
   height: 48,
-  zIndex: 1400,
+  zIndex: 1250,
 };
 
 // ===== FORM AND COMPONENT HEIGHTS =====
@@ -80,13 +81,13 @@ export const FOOTER_CONFIG = {
 
 // ===== Z-INDEX HIERARCHY =====
 export const Z_INDEX = {
-  header: 1400,
-  toolbar: 1399,
+  header: 1250,
+  toolbar: 1249,
   footer: 1300,
   sidebarResizer: 1300,
   sidebar: 1100,
   main: 1,
-  /** Modales sobre header, date hero y barras fijas (MUI default modal = 1300). */
+  /** Ventanas que deben quedar sobre otra ventana (MUI default modal = 1300). */
   modalOverlay: 1500,
 };
 

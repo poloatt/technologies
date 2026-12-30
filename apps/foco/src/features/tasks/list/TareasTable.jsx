@@ -439,7 +439,7 @@ const TareasTable = ({
           const { key, tareas: items, repeticiones, desde, hasta } = grupo;
           // El mes va en la fila solo si el título abarca más de uno
           const withMonth = !hasta || !isSameMonth(desde, hasta);
-          const title = getUpcomingGroupCopy(key, { fromToday: luegoFromToday });
+          const title = getUpcomingGroupCopy(grupo, { fromToday: luegoFromToday });
           const expanded = seccionesAbiertas[key] ?? !luegoCollapsed;
           const sectionDay = key === 'siguiente' && luegoDay ? addDays(parseAPIDate(luegoDay), 1) : undefined;
           return (
@@ -459,7 +459,6 @@ const TareasTable = ({
                 rowProps={{
                   ...commonRowProps,
                   sectionDay,
-                  startOnly: true,
                   formatDay: (date) => formatTaskWeekday(date, { withMonth }),
                 }}
                 getRowProps={(tarea) => ({ repeticion: repeticiones?.get(tarea) })}

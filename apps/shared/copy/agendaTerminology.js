@@ -81,17 +81,20 @@ export const HABIT_CHAIN_COPY = {
 /** Títulos de la lista de Tareas y de los tramos de «Luego». */
 export const TASK_HORIZON_COPY = { hoy: 'Ahora', dia: 'Tareas del día', luego: 'Luego', backlog: 'Backlog' };
 
+const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+
 /** Tramos de «Luego» vistos desde hoy, y desde otro día. */
 const UPCOMING_GROUP_COPY = {
   siguiente: ['Mañana', 'Día siguiente'],
   semana: ['Esta semana', 'Resto de la semana'],
   semanaProxima: ['Semana que viene', 'Semana siguiente'],
-  mes: ['Este mes', 'Resto del mes'],
   mesProximo: ['Mes que viene', 'Mes siguiente'],
   despues: ['Más adelante', 'Más adelante'],
 };
 
-export function getUpcomingGroupCopy(key, { fromToday = false } = {}) {
+/** Un tramo de mes que empieza con el mes ya empezado, porque las semanas cubren sus primeros días, es «Resto de enero». */
+export function getUpcomingGroupCopy({ key, desde }, { fromToday = false } = {}) {
+  if (key === 'mes' || (key === 'mesProximo' && desde.getDate() > 1)) return `Resto de ${MESES[desde.getMonth()]}`;
   return UPCOMING_GROUP_COPY[key][fromToday ? 0 : 1];
 }
 
