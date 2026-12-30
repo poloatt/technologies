@@ -15,26 +15,32 @@ export default function AdaptiveSections({ sections, renderGrouped, gap, sx, chi
   const columnRef = useRef(null);
   const [sizes, setSizes] = useState({ available: Infinity, rowHeight: DEFAULT_ROW_HEIGHT });
 
-  const measure = () => {
-    const column = columnRef.current;
-    if (!column?.clientHeight) return;
-    const available = column.clientHeight;
-    const row = column.querySelector('tbody tr')?.getBoundingClientRect().height;
-    setSizes((prev) => {
-      const rowHeight = row || prev.rowHeight;
-      return prev.available === available && prev.rowHeight === rowHeight ? prev : { available, rowHeight };
-    });
-  };
+  const visible = sections.filter(({ items }) => items.length > 0);
+  const contentKey = visible.map(({ key, items }) => `${key}:${items.length}`).join('|');
 
-  // En cada render: la altura de fila solo se conoce cuando hay alguna a la vista
-  useLayoutEffect(measure);
+  // Agrupar cambia qué filas hay a la vista. Por eso su altura se mide solo cuando cambia el
+  // contenido, nunca por haber agrupado: si no, medir y agrupar se realimentan sin fin.
   useLayoutEffect(() => {
-    const observer = new ResizeObserver(measure);
-    observer.observe(columnRef.current);
+    const heights = [...columnRef.current.querySelectorAll('tbody tr')]
+      .map((row) => row.getBoundingClientRect().height)
+      .filter((height) => height > 0);
+    if (heights.length === 0) return;
+    const rowHeight = heights.reduce((sum, height) => sum + height, 0) / heights.length;
+    setSizes((prev) => ({ ...prev, rowHeight }));
+  }, [contentKey]);
+
+  useLayoutEffect(() => {
+    const column = columnRef.current;
+    const updateAvailable = () => {
+      const available = column.clientHeight;
+      if (available > 0) setSizes((prev) => (prev.available === available ? prev : { ...prev, available }));
+    };
+    updateAvailable();
+    const observer = new ResizeObserver(updateAvailable);
+    observer.observe(column);
     return () => observer.disconnect();
   }, []);
 
-  const visible = sections.filter(({ items }) => items.length > 0);
   const grouped = getSectionsToGroup(
     visible.map(({ key, items }) => ({ key, count: items.length })),
     { ...sizes, gap },

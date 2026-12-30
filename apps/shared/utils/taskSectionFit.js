@@ -15,7 +15,8 @@ export function getSectionsToGroup(sections, { available, rowHeight, gap = 0 }) 
     .filter(({ count }) => count * rowHeight > GROUPED_SECTION_MIN_HEIGHT + gap)
     .sort((a, b) => b.count - a.count);
   for (const { key, count } of candidates) {
-    if (total <= available) break;
+    // 1 px de margen: el alto disponible viene redondeado
+    if (total <= available + 1) break;
     grouped.add(key);
     total += GROUPED_SECTION_MIN_HEIGHT + gap - count * rowHeight;
   }
