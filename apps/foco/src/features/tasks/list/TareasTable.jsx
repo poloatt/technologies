@@ -459,6 +459,7 @@ const TareasTable = ({
                 rowProps={{
                   ...commonRowProps,
                   sectionDay,
+                  startOnly: true,
                   formatDay: (date) => formatTaskWeekday(date, { withMonth }),
                 }}
                 getRowProps={(tarea) => ({ repeticion: repeticiones?.get(tarea) })}

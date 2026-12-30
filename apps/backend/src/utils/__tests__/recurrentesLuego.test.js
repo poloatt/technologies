@@ -2,7 +2,9 @@
 import { jest } from '@jest/globals';
 import mongoose from 'mongoose';
 import { MongoMemoryServer } from 'mongodb-memory-server';
-import { formatTaskRowSchedule, formatTaskWeekday, getTasksForToday, getUpcomingGroups } from '@shared/utils/agendaRules.js';
+import {
+  formatTaskRowSchedule, formatTaskWeekday, getTasksForToday, getUpcomingGroups, getUpcomingScheduleLines,
+} from '@shared/utils/agendaRules.js';
 import { collapseRecurring, describeRrule, getRecurrenceKey, getUpcomingItems } from '@shared/utils/recurringTurns.js';
 import { normalizeTaskList } from '@shared/utils/taskListUtils.js';
 import { Objetivos, Tareas, TareaSeries } from '../../models/index.js';
@@ -12,6 +14,35 @@ import { getTareasForListRange } from '../tareasAgendaUtils.js';
 jest.setTimeout(60000);
 
 const HOY = new Date(2026, 11, 30);
+
+describe('horario de una fila de Luego', () => {
+  const en = (d, h, m = 0, s = 0) => new Date(2027, 0, d, h, m, s).toISOString();
+  const lineas = (task, extra) => getUpcomingScheduleLines(task, { now: HOY, formatDay: formatTaskWeekday, ...extra });
+  const evento = { tipo: 'EVENTO', fechaInicio: en(14, 12, 40), fechaFin: en(14, 14, 25) };
+  const tarea = { tipo: 'TAREA', fechaInicio: en(6, 12, 30), fechaFin: en(6, 13), fechaVencimiento: en(6, 13) };
+
+  test('solo la hora de inicio, con la duración', () => {
+    expect(lineas(evento)).toEqual(['Jue 14 · 12:40 (1h 45m)']);
+    expect(lineas({ ...evento, fechaFin: en(14, 13, 40) })).toEqual(['Jue 14 · 12:40 (1h)']);
+    expect(lineas(tarea)).toEqual(['Mié 6 · 12:30 (30m)']);
+    // Pasada la medianoche sigue siendo del día en que empieza
+    expect(lineas({ ...evento, fechaInicio: en(14, 22), fechaFin: en(15, 2) })).toEqual(['Jue 14 · 22:00 (4h)']);
+    expect(lineas(evento, { now: new Date(2027, 0, 14) })).toEqual(['12:40 (1h 45m)']);
+  });
+
+  test('en una recurrente, la hora debajo del día', () => {
+    expect(lineas(tarea, { recurrente: true })).toEqual(['Mié 6', '12:30h']);
+    expect(lineas({ ...evento, fechaInicio: en(2, 15), fechaFin: en(2, 16) }, { recurrente: true })).toEqual(['Sáb 2', '15h']);
+    expect(lineas(tarea, { recurrente: true, now: new Date(2027, 0, 6) })).toEqual(['12:30h']);
+  });
+
+  test('sin hora, solo el día', () => {
+    const sinHora = { tipo: 'TAREA', fechaInicio: en(6, 12), fechaVencimiento: en(6, 12) };
+    expect(lineas(sinHora, { recurrente: true })).toEqual(['Mié 6']);
+    expect(lineas({ tipo: 'TAREA', fechaInicio: en(6, 13, 30, 14) })).toEqual(['Mié 6']);
+  });
+});
+
 const depi = (m, d, id = 'abc') => {
   const y = m === 12 ? 2026 : 2027;
   const day = `${y}${String(m).padStart(2, '0')}${String(d).padStart(2, '0')}`;

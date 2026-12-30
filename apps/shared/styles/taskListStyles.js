@@ -158,7 +158,8 @@ export function getTaskRowObjetivoChipSx(isMobile = false) {
     verticalAlign: 'middle',
     color: 'text.secondary',
     cursor: 'inherit',
-    '& .MuiChip-label': { px: 0.875, fontSize: isMobile ? FONT_SIZE.xs : FONT_SIZE.sm },
+    bgcolor: 'transparent',
+    '& .MuiChip-label': { px: 0, fontSize: isMobile ? FONT_SIZE.xs : FONT_SIZE.sm },
   };
 }
 

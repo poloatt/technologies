@@ -13,6 +13,7 @@ import {
   formatTaskCompletion,
   formatTaskDelay,
   formatTaskRowSchedule,
+  getUpcomingScheduleLines,
   isGoogleCalendarEvent,
   isTaskCancelled,
   isTaskCompleted,
@@ -68,6 +69,8 @@ export function TaskRow({
   sectionDay,
   /** Cómo escribir el día; por defecto «06 Ene». */
   formatDay,
+  /** Solo la hora de inicio, con la duración; en una recurrente, debajo del día. */
+  startOnly = false,
   repeticion,
 }) {
   const [prioridadLocal, setPrioridadLocal] = useState(tarea.prioridad);
@@ -134,6 +137,14 @@ export function TaskRow({
   const { hoverBg, layoutDividerColor, surfaceBg } = getTaskSurfaceTokens(theme);
   const objetivoNombre = showObjetivo ? tarea.objetivo?.nombre : null;
   const cellPad = getTaskRowCellPadding(isMobile);
+  const getScheduleLines = () => {
+    if (completed) return [formatTaskCompletion(tarea)];
+    const delay = showDelay && formatTaskDelay(tarea);
+    if (delay) return [delay];
+    return startOnly
+      ? getUpcomingScheduleLines(tarea, { now: sectionDay, formatDay, recurrente: Boolean(repeticion) })
+      : [formatTaskRowSchedule(tarea, sectionDay, formatDay)];
+  };
 
   return (
     <TableRow
@@ -214,11 +225,9 @@ export function TaskRow({
             sx={getTaskRowObjetivoChipSx(isMobile)}
           />
         ) : (
-          <Typography sx={getTaskRowScheduleSx(isMobile, cancelled)}>
-            {completed
-              ? formatTaskCompletion(tarea)
-              : (showDelay && formatTaskDelay(tarea)) || formatTaskRowSchedule(tarea, sectionDay, formatDay)}
-          </Typography>
+          getScheduleLines().map((line) => (
+            <Typography key={line} sx={getTaskRowScheduleSx(isMobile, cancelled)}>{line}</Typography>
+          ))
         )}
       </TableCell>
     </TableRow>

@@ -9,7 +9,7 @@ import {
   normalizeDateOnlyDue,
 } from './taskDateUtils.js';
 import { getNormalizedToday } from './dateUtils.js';
-import { formatTaskCardSchedule, formatTaskDay } from './taskCardDateRules.js';
+import { formatTaskCardSchedule, formatTaskDay, getTaskTimedBlock } from './taskCardDateRules.js';
 
 export { isDateOnlyDueRaw, isDateOnlyDueInstant, parseTaskDate, normalizeDateOnlyDue };
 
@@ -135,6 +135,27 @@ export const formatTaskRowSchedule = (task, now = getNormalizedToday(), formatDa
   if (allDay) return day || 'Todo el día';
   const time = end > start ? `${formatTime(start)} – ${formatTime(end)}` : formatTime(start);
   return [day, time].filter(Boolean).join(' · ');
+};
+
+/** «30m», «1h», «1h 45m». */
+const formatDuration = (start, end) => {
+  const minutes = Math.round((end - start) / 60000);
+  return [minutes >= 60 && `${Math.floor(minutes / 60)}h`, minutes % 60 && `${minutes % 60}m`].filter(Boolean).join(' ');
+};
+
+/**
+ * Fecha de una fila de «Luego», por líneas y sin la hora de fin: «Jue 14 · 12:40 (1h 45m)».
+ * En una recurrente la hora va debajo del día: «Mié 6» y «12:30h».
+ */
+export const getUpcomingScheduleLines = (task, { now = getNormalizedToday(), formatDay = formatTaskDay, recurrente = false } = {}) => {
+  const span = isEventTask(task) ? getEventSpan(task) : null;
+  const block = span?.exact ? !span.allDay && span.end - span.start < 86400000 && span : getTaskTimedBlock(task);
+  if (!block) return [formatTaskRowSchedule(task, now, formatDay)];
+  const { start, end } = block;
+  const day = isSameDay(start, now) ? '' : formatDay(start);
+  const time = formatTime(start);
+  if (recurrente) return [day, `${time.replace(/:00$/, '')}h`].filter(Boolean);
+  return [[day, end > start ? `${time} (${formatDuration(start, end)})` : time].filter(Boolean).join(' · ')];
 };
 
 export const getAgendaSortKey = (task) => getAnchorDate(task);

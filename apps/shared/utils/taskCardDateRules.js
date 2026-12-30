@@ -72,6 +72,17 @@ function taskShowsTime(raw, parsed) {
   return parsed.getSeconds() === 0;
 }
 
+/** Hora de una tarea: { start, end }, sin `end` si no tiene. Null si no tiene hora o dura varios días. */
+export function getTaskTimedBlock(task) {
+  const startFields = ['fechaInicio', 'inicio', 'start'];
+  const endFields = ['fechaFin', 'fechaVencimiento', 'vencimiento', 'dueDate', 'fecha'];
+  const start = getTaskStart(task);
+  const end = getTaskCardScheduleEnd(task);
+  if (!start) return end && taskShowsTime(getRawField(task, endFields), end) ? { start: end } : null;
+  if (!taskShowsTime(getRawField(task, startFields), start) || (end && !isSameDay(start, end))) return null;
+  return end > start && taskShowsTime(getRawField(task, endFields), end) ? { start, end } : { start };
+}
+
 function capitalizeFirst(value) {
   if (!value) return value;
   return value.charAt(0).toUpperCase() + value.slice(1);
