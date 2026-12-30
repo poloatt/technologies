@@ -68,8 +68,8 @@ try {
 
 const isGoogleTasksEnabled = () => {
   const hasGoogle = google !== null && oauth2Client !== null;
-  const hasConfig = config.google?.clientId && config.google?.clientSecret;
-  console.log('🔍 Verificando Google Tasks habilitado:', { hasGoogle, hasConfig, clientId: config.google?.clientId ? 'PRESENTE' : 'AUSENTE' });
+  const hasConfig = Boolean(config.google?.clientId && config.google?.clientSecret);
+  console.log('🔍 Verificando Google Tasks habilitado:', { hasGoogle, hasConfig });
   return hasGoogle && hasConfig;
 };
 
