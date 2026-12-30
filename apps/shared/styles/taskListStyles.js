@@ -150,6 +150,18 @@ export function getTaskRowScheduleSx(isMobile = false, cancelled = false) {
   };
 }
 
+/** Chip con el objetivo / lista de la tarea: no aumenta el alto de la fila y recorta nombres largos. */
+export function getTaskRowObjetivoChipSx(isMobile = false) {
+  return {
+    height: 18,
+    maxWidth: isMobile ? 120 : 160,
+    verticalAlign: 'middle',
+    color: 'text.secondary',
+    cursor: 'inherit',
+    '& .MuiChip-label': { px: 0.875, fontSize: isMobile ? FONT_SIZE.xs : FONT_SIZE.sm },
+  };
+}
+
 /**
  * Padding de celdas en fila (mobile vs desktop). Sumado al del cuerpo de la sección da el
  * `headerPx` de la cabecera: iconos, títulos y fechas quedan en línea con ella.

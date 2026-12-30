@@ -438,7 +438,14 @@ const TareasTable = ({
   );
 
   const renderBacklog = () => {
-    const filas = <TaskList floating label={TASK_HORIZON_COPY.backlog} tareas={backlog} rowProps={commonRowProps} />;
+    const filas = (
+      <TaskList
+        floating
+        label={TASK_HORIZON_COPY.backlog}
+        tareas={backlog}
+        rowProps={{ ...commonRowProps, showObjetivo: true }}
+      />
+    );
     return (
       <Box sx={listScrollSx}>
         {backlog.length === 0

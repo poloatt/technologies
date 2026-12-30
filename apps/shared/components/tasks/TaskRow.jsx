@@ -5,6 +5,7 @@ import {
   Box,
   Typography,
   Checkbox,
+  Chip,
 } from '@mui/material';
 import { useResponsive } from '../../hooks';
 import { useValuesVisibility } from '../../context/ValuesVisibilityContext';
@@ -21,6 +22,7 @@ import {
   getTaskRowSx,
   getTaskRowTitleSx,
   getTaskRowScheduleSx,
+  getTaskRowObjetivoChipSx,
   getTaskRowCellPadding,
 } from '../../styles/taskListStyles';
 import TaskStatusIcon from './TaskStatusIcon';
@@ -36,6 +38,7 @@ const LONG_PRESS_MS = 400;
  * Fila de tarea reutilizable (lista, objetivos, archivo).
  * Mobile y desktop comparten el mismo componente; el padding/tipografía responde a `isMobile`.
  * `showDelay`: días de atraso en lugar de la fecha.
+ * `showObjetivo`: chip con el objetivo / lista en lugar de la fecha (tareas sin fecha).
  * `onToggleComplete`: el icono de estado pasa a ser el botón que la completa o la reabre.
  * Los eventos de Google Calendar solo se abren: ni acciones ni selección.
  * Con ratón: clic abre el detalle y clic derecho las acciones rápidas (`onOpenActions`).
@@ -55,6 +58,7 @@ export function TaskRow({
   isMobile: isMobileProp,
   floating = false,
   showDelay = false,
+  showObjetivo = false,
   /** Día que ya nombra la sección: la fila no lo repite. Por defecto, hoy. */
   sectionDay,
 }) {
@@ -118,6 +122,7 @@ export function TaskRow({
 
   const selectionAccent = theme.palette.info.main;
   const { hoverBg, layoutDividerColor, surfaceBg } = getTaskSurfaceTokens(theme);
+  const objetivoNombre = showObjetivo ? tarea.objetivo?.nombre : null;
   const cellPad = getTaskRowCellPadding(isMobile);
 
   return (
@@ -182,11 +187,20 @@ export function TaskRow({
         </Box>
       </TableCell>
       <TableCell align="right" sx={{ ...cellPad, width: isMobile ? 84 : 120 }}>
-        <Typography sx={getTaskRowScheduleSx(isMobile, cancelled)}>
-          {completed
-            ? formatTaskCompletion(tarea)
-            : (showDelay && formatTaskDelay(tarea)) || formatTaskRowSchedule(tarea, sectionDay)}
-        </Typography>
+        {objetivoNombre ? (
+          <Chip
+            size="small"
+            label={showValues ? objetivoNombre : maskText(objetivoNombre)}
+            title={showValues ? objetivoNombre : undefined}
+            sx={getTaskRowObjetivoChipSx(isMobile)}
+          />
+        ) : (
+          <Typography sx={getTaskRowScheduleSx(isMobile, cancelled)}>
+            {completed
+              ? formatTaskCompletion(tarea)
+              : (showDelay && formatTaskDelay(tarea)) || formatTaskRowSchedule(tarea, sectionDay)}
+          </Typography>
+        )}
       </TableCell>
     </TableRow>
   );

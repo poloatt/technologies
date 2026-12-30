@@ -13,6 +13,13 @@ import {
 import { normalizeTaskList } from '@shared/utils/taskListUtils';
 import { buildTareaPayload, syncTareaToGoogleInBackground } from '../form';
 
+/** Por nombre de objetivo; las que no tienen, al final. Dentro de cada uno se conserva el orden. */
+const byObjetivo = (a, b) => {
+  const [nombreA, nombreB] = [a.objetivo?.nombre, b.objetivo?.nombre];
+  if (!nombreA || !nombreB) return Number(!nombreA) - Number(!nombreB);
+  return nombreA.localeCompare(nombreB, 'es', { sensitivity: 'base', numeric: true });
+};
+
 /**
  * Estado, handlers y toolbar compartidos de la página Tareas.
  * Bootstrap de hábitos/rutina: HabitCarouselRow → useEnsureTodayRutina.
@@ -70,7 +77,10 @@ export function useTareasPageController() {
     return getUpcomingGroups(normalizeTaskList(proximas), day);
   }, [tareas, luegoDay]);
 
-  const tareasBacklog = useMemo(() => normalizeTaskList(getBacklogTasks(tareas)), [tareas]);
+  const tareasBacklog = useMemo(
+    () => normalizeTaskList(getBacklogTasks(tareas)).sort(byObjetivo),
+    [tareas],
+  );
 
   const fetchDataStable = useCallback(async () => {
     try {
