@@ -4,26 +4,24 @@ import {
   CalendarTodayOutlined,
   DeleteOutlined,
   Google as GoogleIcon,
-  TuneOutlined,
 } from '@mui/icons-material';
 import { SystemButtons } from '@shared/components/common/SystemButtons';
 import { ToolbarAddButton } from '@shared/components/common/ToolbarAddButton';
-import RutinaToolbarAddButton from './RutinaToolbarAddButton';
 import { useActionHistory } from '@shared/context/ActionHistoryContext';
 import { useUndoScope } from '@shared/hooks/useScopedUndo';
 import { getIconByKey } from '@shared/navigation/menuIcons';
 import { matchTiempoSection } from '@shared/navigation/tiempoToolbarPaths';
 import { TIEMPO_ICON_KEYS } from '@shared/navigation/tiempoIconKeys';
 import { toggleTareasPageView, useTareasPageView } from '../tasks/list/useTareasPageView';
-import { dispatchOpenHabitsManager } from '../habits/manager';
 
 const ScopedUndoButton = SystemButtons.ScopedUndoButton;
 
+const ObjetivosIcon = getIconByKey(TIEMPO_ICON_KEYS.objetivos);
 const TareasMenuIcon = getIconByKey(TIEMPO_ICON_KEYS.tareas);
 
 /**
  * Acciones de contexto del módulo Tiempo (no navegación).
- * Usar en overlay móvil del Hub/Agenda o en el centro de Objetivos/Tareas en desktop.
+ * Usar en overlay móvil del Hub/Agenda o en el centro de Tareas en desktop.
  */
 export default function TiempoToolbarActions({ section: sectionProp, dense = false }) {
   const { pathname } = useLocation();
@@ -72,28 +70,9 @@ export default function TiempoToolbarActions({ section: sectionProp, dense = fal
       return undoAction ? [undoAction] : [];
     }
 
-    if (section === 'rutinas') {
-      return [
-        ...(undoAction ? [undoAction] : []),
-        {
-          key: 'personalizarRutina',
-          icon: <TuneOutlined />,
-          label: 'Personalizar hábitos',
-          tooltip: 'Personalizar hábitos',
-          buttonSx: commonButtonSx,
-          onClick: () => dispatchOpenHabitsManager(),
-        },
-        {
-          key: 'add',
-          icon: <RutinaToolbarAddButton buttonSx={commonButtonSx} />,
-          label: 'Agregar hábito',
-        },
-      ];
-    }
-
     const list = [
       ...(undoAction ? [undoAction] : []),
-      ...((section === 'tareas' || section === 'objetivos') ? [{
+      ...(section === 'tareas' ? [{
         key: 'googleTasks',
         icon: <GoogleIcon sx={{ color: '#fff' }} />,
         label: 'Google Sync',
@@ -133,46 +112,39 @@ export default function TiempoToolbarActions({ section: sectionProp, dense = fal
           }),
         },
         onClick: () => toggleTareasPageView(tareasPageView),
+      }, {
+        key: 'objetivos',
+        icon: <ObjetivosIcon />,
+        label: 'Objetivos',
+        tooltip: 'Objetivos',
+        color: 'text.secondary',
+        hoverColor: 'primary.main',
+        buttonSx: commonButtonSx,
+        onClick: () => window.dispatchEvent(new CustomEvent('openObjetivos')),
       }] : []),
       {
         key: 'deleteSelected',
         icon: <DeleteOutlined />,
         label: 'Eliminar',
-        tooltip: section === 'objetivos' ? 'Eliminar objetivos seleccionados' : 'Eliminar seleccionadas',
+        tooltip: 'Eliminar seleccionadas',
         color: 'error.main',
         hoverColor: 'error.main',
         buttonSx: commonButtonSx,
         show: hasSelectedItems,
-        onClick: () => {
-          if (section === 'objetivos') {
-            window.dispatchEvent(new CustomEvent('deleteSelectedObjetivos'));
-          } else {
-            window.dispatchEvent(new CustomEvent('deleteSelectedTasks'));
-          }
-        },
+        onClick: () => window.dispatchEvent(new CustomEvent('deleteSelectedTasks')),
       },
     ];
-
-    const addTooltip = section === 'objetivos'
-      ? 'Nuevo objetivo'
-      : 'Nueva tarea';
 
     list.push({
       key: 'add',
       icon: (
         <ToolbarAddButton
           buttonSx={commonButtonSx}
-          aria-label={addTooltip}
-          onClick={() => {
-            if (section === 'objetivos') {
-              window.dispatchEvent(new CustomEvent('addObjetivo'));
-            } else {
-              window.dispatchEvent(new CustomEvent('addTask'));
-            }
-          }}
+          aria-label="Nueva tarea"
+          onClick={() => window.dispatchEvent(new CustomEvent('addTask'))}
         />
       ),
-      label: addTooltip,
+      label: 'Nueva tarea',
     });
 
     return list;

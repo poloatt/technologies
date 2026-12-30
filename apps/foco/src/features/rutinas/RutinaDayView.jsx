@@ -3,11 +3,10 @@ import { Box, Typography } from '@mui/material';
 import RutinaCadenceFlatLayout from './views/cadence/RutinaCadenceFlatLayout';
 import { toISODateString, parseAPIDate } from '@shared/utils/dateUtils';
 
-/** Vista del día activo: layout plano por cadencia. */
+/** Vista de hoy: layout plano por cadencia. */
 export function RutinaDayView({
   rutina,
   readOnly = false,
-  isPreview = false,
 }) {
   const rutinaDateKey = (() => {
     try {
@@ -17,7 +16,7 @@ export function RutinaDayView({
     }
   })();
 
-  if (!rutina || (!rutina._id && !isPreview && !rutina.isPreview)) {
+  if (!rutina?._id) {
     return (
       <Box sx={{ textAlign: 'center', py: 6 }}>
         <Typography color="text.secondary">
@@ -28,11 +27,10 @@ export function RutinaDayView({
   }
 
   return (
-    <Box key={rutinaDateKey}>
+    <Box key={rutinaDateKey} sx={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
       <RutinaCadenceFlatLayout
         rutina={rutina}
         readOnly={readOnly}
-        isPreview={isPreview || Boolean(rutina.isPreview)}
       />
     </Box>
   );

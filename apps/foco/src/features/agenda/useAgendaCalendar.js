@@ -13,7 +13,7 @@ import { getNormalizedToday } from '@shared/utils/dateUtils';
 /**
  * Deriva eventos visibles para la vista día o semana.
  */
-export function useAgendaCalendar(tasks, selectedDate, viewMode = 'day', objetivos = [], agendaView = 'ahora') {
+export function useAgendaCalendar(tasks, selectedDate, viewMode = 'day', objetivos = []) {
   const range = useMemo(() => {
     const base = selectedDate || getNormalizedToday();
     if (viewMode === 'week') {

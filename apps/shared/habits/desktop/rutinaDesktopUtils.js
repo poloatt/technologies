@@ -170,14 +170,6 @@ export function sortCadenceEntriesByStableOrder(entries = [], {
   });
 }
 
-/** Títulos legibles por sección de rutina. */
-export const RUTINA_SECTION_LABELS = {
-  bodyCare: 'Cuidado Personal',
-  nutricion: 'Nutrición',
-  ejercicio: 'Ejercicio',
-  cleaning: 'Limpieza',
-};
-
 export { HABIT_SECTIONS };
 
 function resolveSectionItemIds(section, habits, iconsMap) {

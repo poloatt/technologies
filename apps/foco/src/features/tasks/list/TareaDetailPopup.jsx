@@ -1,4 +1,5 @@
 import React, { useEffect } from 'react';
+import { isGoogleCalendarEvent } from '@shared/utils/agendaRules';
 import TareaActions from '../components/TareaActions';
 import TareaDelegateDialog from '../components/TareaDelegateDialog';
 import TareaForm from '../form/TareaForm';
@@ -74,7 +75,7 @@ export default function TareaDetailPopup({
         desktopHalfScreen={desktopHalfScreen}
         embedded={embedded}
         onDelegateRequest={actions.handleDelegate}
-        actionsToolbar={(syncProps) => {
+        actionsToolbar={isGoogleCalendarEvent(tarea) ? undefined : (syncProps) => {
           const props = buildTareaActionsToolbarProps({
             tarea,
             actions,

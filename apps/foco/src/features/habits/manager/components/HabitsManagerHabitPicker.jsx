@@ -1,31 +1,75 @@
-import React from 'react';
-import { Box, Skeleton } from '@mui/material';
-import HabitGroupTabs from '@shared/components/habits/HabitGroupTabs.jsx';
-import { isCustomHabitSection } from '@shared/habits';
-import HabitsManagerGroupHabits from './HabitsManagerGroupHabits';
+import React, { useMemo } from 'react';
+import { Box, ButtonBase, Skeleton, Typography } from '@mui/material';
+import AddIcon from '@mui/icons-material/Add';
+import HabitFormSectionLabel from '@shared/components/habits/HabitFormSectionLabel';
+import { groupHabitsByRoutine } from '@shared/habits';
+import { getIconByName } from '@shared/utils/iconConfig';
+import { FONT_SIZE } from '@shared/tipografia';
 
-/**
- * Primera mitad del Habit Manager: selector de hábito.
- * Pestañas de grupo (flechas + crear/editar grupo) y, debajo, la lista scrolleable
- * de hábitos del grupo con "+ Agregar hábito al grupo" como primer ítem.
- * Ocupa todo el alto disponible del contenedor padre (que define el alto).
- */
+const rowSx = {
+  display: 'flex',
+  justifyContent: 'flex-start',
+  alignItems: 'center',
+  gap: 1,
+  width: '100%',
+  px: 1.25,
+  py: 0.75,
+  mb: 0.5,
+  borderRadius: 1.5,
+  border: '1px solid',
+  textAlign: 'left',
+  transition: 'border-color 0.15s ease',
+};
+
+function HabitRow({ habit, selected, onClick }) {
+  const Icon = getIconByName(habit.icon);
+  const inactive = habit.activo === false;
+  const color = selected ? 'text.primary' : 'text.secondary';
+
+  return (
+    <ButtonBase
+      role="option"
+      aria-selected={selected}
+      onClick={onClick}
+      sx={{
+        ...rowSx,
+        borderColor: selected ? 'text.primary' : 'divider',
+        opacity: inactive ? 0.55 : 1,
+        '&:hover': { borderColor: color },
+      }}
+    >
+      {Icon ? <Icon sx={{ fontSize: '1.1rem', color, flexShrink: 0 }} /> : null}
+      <Typography
+        variant="body2"
+        noWrap
+        sx={{
+          flex: 1,
+          minWidth: 0,
+          fontSize: FONT_SIZE.md,
+          fontWeight: selected ? 600 : 500,
+          color,
+          textDecoration: inactive ? 'line-through' : 'none',
+        }}
+      >
+        {habit.label}
+      </Typography>
+    </ButtonBase>
+  );
+}
+
+/** Todos los hábitos en una sola lista, agrupados por rutina y los sueltos en «Sin rutina». */
 export default function HabitsManagerHabitPicker({
-  sections = [],
   habits = {},
-  activeSection,
-  onSectionChange,
+  habitChains = [],
+  selectedSection = null,
   selectedHabitId = null,
   onSelectHabit,
   onAddHabit,
-  onCreateSection,
-  createSectionLabel = 'Nuevo grupo',
-  onEditSection,
   loading = false,
 }) {
-  const hasAnyHabit = sections.some((section) => (habits[section.value] || []).length > 0);
+  const groups = useMemo(() => groupHabitsByRoutine(habits, habitChains), [habits, habitChains]);
 
-  if (loading && !hasAnyHabit) {
+  if (loading && groups.length === 0) {
     return (
       <Box sx={{ p: 1.5, display: 'flex', flexDirection: 'column', gap: 1 }}>
         {[1, 2, 3].map((i) => (
@@ -35,30 +79,41 @@ export default function HabitsManagerHabitPicker({
     );
   }
 
-  const sectionHabits = Array.isArray(habits[activeSection]) ? habits[activeSection] : [];
-
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
-      <Box sx={{ px: 1.5, pt: 0.5, flexShrink: 0 }}>
-        <HabitGroupTabs
-          sections={sections}
-          value={activeSection}
-          onChange={onSectionChange}
-          onCreate={onCreateSection}
-          createLabel={createSectionLabel}
-          onEdit={isCustomHabitSection(activeSection) && onEditSection
-            ? () => onEditSection(activeSection)
-            : undefined}
-        />
-      </Box>
-      <Box sx={{ flex: 1, minHeight: 0, overflowY: 'auto', px: 1.5, pb: 1 }}>
-        <HabitsManagerGroupHabits
-          habits={sectionHabits}
-          selectedHabitId={selectedHabitId}
-          onSelect={(habitId) => onSelectHabit?.(habitId, activeSection)}
-          onAdd={() => onAddHabit?.(activeSection)}
-        />
-      </Box>
+    <Box
+      role="listbox"
+      aria-label="Hábitos"
+      sx={{ flex: 1, minHeight: 0, overflowY: 'auto', px: 1.5, pt: 1, pb: 1 }}
+    >
+      <ButtonBase
+        onClick={onAddHabit}
+        sx={{
+          ...rowSx,
+          borderStyle: 'dashed',
+          borderColor: 'divider',
+          color: 'text.secondary',
+          '&:hover': { borderColor: 'text.secondary', color: 'text.primary' },
+        }}
+      >
+        <AddIcon sx={{ fontSize: '1.1rem', flexShrink: 0 }} />
+        <Typography variant="body2" sx={{ fontSize: FONT_SIZE.md, fontWeight: 500, color: 'inherit' }}>
+          Agregar hábito
+        </Typography>
+      </ButtonBase>
+
+      {groups.map((group) => (
+        <Box key={group.id ?? 'sin-rutina'} role="group" aria-label={group.label} sx={{ mt: 1 }}>
+          <HabitFormSectionLabel inset="pill">{group.label}</HabitFormSectionLabel>
+          {group.items.map(({ habit, habitId, section }) => (
+            <HabitRow
+              key={`${section}:${habitId}`}
+              habit={habit}
+              selected={habitId === selectedHabitId && section === selectedSection}
+              onClick={() => onSelectHabit?.(habitId, section)}
+            />
+          ))}
+        </Box>
+      ))}
     </Box>
   );
 }

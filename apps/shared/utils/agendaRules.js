@@ -1,11 +1,4 @@
-import {
-  addMonths,
-  isSameDay,
-  isSameMonth,
-  isThisMonth,
-  isThisWeek,
-  isThisYear,
-} from 'date-fns';
+import { differenceInCalendarDays, format, isSameDay } from 'date-fns';
 // Funciones de fecha sin date-fns (compartidas con el backend vía googleTasksScheduleNotes.js)
 import {
   isDateOnlyDueRaw,
@@ -13,19 +6,17 @@ import {
   parseTaskDate,
   normalizeDateOnlyDue,
 } from './taskDateUtils.js';
-import { CADENCIA_WEEK_STARTS_ON } from '../habits/utils/cadenciaUtils.js';
 import { getNormalizedToday } from './dateUtils.js';
+import { formatTaskCardSchedule, formatTaskDay } from './taskCardDateRules.js';
 
 export { isDateOnlyDueRaw, isDateOnlyDueInstant, parseTaskDate, normalizeDateOnlyDue };
 
-const WEEK_OPTS = { weekStartsOn: CADENCIA_WEEK_STARTS_ON };
-
 /**
- * Reglas de agenda (AHORA/LUEGO) basadas en best practices:
+ * Reglas de agenda (lo de un día y lo que viene después) basadas en best practices:
  * - `due` representa el compromiso (lo que vence).
  * - `start` representa disponibilidad (fallback cuando no hay due).
  *
- * Glosario: @see agendaTerminology — taskHorizon.ahora / taskHorizon.luego
+ * Glosario: @see agendaTerminology
  *
  * Nota: las tareas pueden traer hora (ISO con `T`), por lo que NO usamos `parseAPIDate`.
  */
@@ -63,17 +54,17 @@ export const getTaskDue = (t) => {
   return null;
 };
 
+const formatTime = (date) => format(date, 'HH:mm');
+
+export const isEventTask = (t) => String(t?.tipo || '').toUpperCase() === 'EVENTO';
+
+/** Importado de Google Calendar: solo lectura, no se completa ni se atrasa. */
+export const isGoogleCalendarEvent = (t) =>
+  isEventTask(t) && Boolean(t.googleCalendarSync?.googleEventId);
+
 /** Inicio del día de calendario (prefs TZ por defecto; `now` inyectable en tests). */
 export const getStartOfToday = (now = getNormalizedToday()) =>
   new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
-
-export const getEndOfTomorrow = (now = getNormalizedToday()) => {
-  const startOfToday = getStartOfToday(now);
-  const endOfTomorrow = new Date(startOfToday);
-  endOfTomorrow.setDate(startOfToday.getDate() + 1);
-  endOfTomorrow.setHours(23, 59, 59, 999);
-  return endOfTomorrow;
-};
 
 /**
  * Ancla de agenda:
@@ -88,78 +79,185 @@ export const getAnchorDate = (task) => {
   return start || null;
 };
 
-export const isInAhora = (task, now = getNormalizedToday()) => {
-  const due = getTaskDue(task);
-  const start = getTaskStart(task);
-  const endOfTomorrow = getEndOfTomorrow(now);
-
-  // sin fechas => AHORA
-  if (!due && !start) return true;
-  // due manda si existe
-  if (due) return due <= endOfTomorrow;
-  // fallback start
-  return start <= endOfTomorrow;
+/**
+ * Inicio y fin de un evento, o null si no tiene fecha.
+ * Con inicio y fin, las horas se leen tal cual: 09:00 en UTC-3 es `T12:00Z`, que en una tarea
+ * significa «sin hora». Los de todo el día de Google guardan el día en UTC; los propios van de
+ * 00:00 a 23:59. `exact` es false si solo se conoce el día.
+ */
+export const getEventSpan = (event) => {
+  const isGoogle = isGoogleCalendarEvent(event);
+  const start = new Date(event?.fechaInicio || NaN);
+  const end = new Date(event?.fechaFin || (isGoogle && event.fechaInicio) || NaN);
+  if (isGoogle ? Number.isNaN(start.getTime()) : !(end > start)) {
+    const day = getTaskStart(event) || getTaskDue(event);
+    return day && {
+      start: day, end: parseTaskDate(event.fechaFin) || getTaskDue(event) || day, allDay: false, exact: false,
+    };
+  }
+  if (isGoogle && event.googleCalendarSync.allDay) {
+    const toDay = (date) => new Date(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate());
+    return { start: toDay(start), end: toDay(end), allDay: true, exact: true };
+  }
+  const allDay = !isGoogle && formatTime(start) === '00:00' && formatTime(end) === '23:59';
+  return { start, end, allDay, exact: true };
 };
 
-export const isInLuego = (task, now = getNormalizedToday()) => {
-  const due = getTaskDue(task);
-  const start = getTaskStart(task);
-  const endOfTomorrow = getEndOfTomorrow(now);
+/** Último día que ocupa: si termina a medianoche, el siguiente no cuenta. */
+const getEventLastDay = ({ start, end }) => (end > start ? new Date(end.getTime() - 1) : start);
 
-  // sin fechas => no es LUEGO (se queda en AHORA)
-  if (!due && !start) return false;
-  // due manda si existe
-  if (due) return due > endOfTomorrow;
-  // fallback start
-  return start > endOfTomorrow;
+const isEventOnDay = (event, day) => {
+  const span = getEventSpan(event);
+  return Boolean(span)
+    && differenceInCalendarDays(span.start, day) <= 0
+    && differenceInCalendarDays(getEventLastDay(span), day) >= 0;
 };
 
-export const getBucketAhora = (task, now = getNormalizedToday()) => {
-  const anchor = getAnchorDate(task);
-  if (!anchor) return 'SIN FECHA';
-
-  const startOfToday = getStartOfToday(now);
-  const tomorrow = new Date(startOfToday);
-  tomorrow.setDate(startOfToday.getDate() + 1);
-
-  // Overdue: se agrupa en HOY (sin bucket separado)
-  if (anchor < startOfToday) return 'HOY';
-  if (isSameDay(anchor, startOfToday)) return 'HOY';
-  if (isSameDay(anchor, tomorrow)) return 'MAÑANA';
-  if (isThisWeek(anchor, WEEK_OPTS)) return 'ESTA SEMANA';
-  if (isThisMonth(anchor)) return 'ESTE MES';
-  // Nota: "próximo trimestre" = ventana móvil de ~3 meses hacia adelante
-  if (anchor < addMonths(startOfToday, 3)) return 'PRÓXIMO TRIMESTRE';
-  if (isThisYear(anchor)) return 'ESTE AÑO';
-  return 'MÁS ADELANTE';
+/** Primero los de todo el día y después por hora de inicio. */
+const byEventStart = (a, b) => {
+  const [spanA, spanB] = [getEventSpan(a), getEventSpan(b)];
+  return Number(spanB.allDay) - Number(spanA.allDay) || spanA.start - spanB.start;
 };
 
-export const getBucketLuego = (task, now = getNormalizedToday()) => {
-  const anchor = getAnchorDate(task);
-  if (!anchor) return 'SIN FECHA';
-
-  const startOfToday = getStartOfToday(now);
-
-  if (isThisWeek(anchor, WEEK_OPTS)) return 'ESTA SEMANA';
-  if (isThisMonth(anchor)) return 'ESTE MES';
-  // Mes siguiente (calendario) como bucket propio
-  if (isSameMonth(anchor, addMonths(startOfToday, 1))) return 'PRÓXIMO MES';
-  if (anchor < addMonths(startOfToday, 3)) return 'PRÓXIMO TRIMESTRE';
-  if (isThisYear(anchor)) return 'ESTE AÑO';
-  return 'MÁS ADELANTE';
-};
-
-export const getAgendaBucket = (task, agendaView = 'ahora', now = getNormalizedToday()) => {
-  if (agendaView === 'luego') return getBucketLuego(task, now);
-  return getBucketAhora(task, now);
+/** Fecha u horario de una fila. El día se omite si es hoy. */
+export const formatTaskRowSchedule = (task, now = getNormalizedToday()) => {
+  const span = isEventTask(task) ? getEventSpan(task) : null;
+  if (!span?.exact) return formatTaskCardSchedule(task, { now });
+  const { start, end, allDay } = span;
+  const lastDay = getEventLastDay(span);
+  if (!isSameDay(start, lastDay)) {
+    const moment = (date) => (allDay ? formatTaskDay(date) : `${formatTaskDay(date)} ${formatTime(date)}`);
+    return `${moment(start)} – ${moment(end)}`;
+  }
+  const day = isSameDay(start, now) ? '' : formatTaskDay(start);
+  if (allDay) return day || 'Todo el día';
+  const time = end > start ? `${formatTime(start)} – ${formatTime(end)}` : formatTime(start);
+  return [day, time].filter(Boolean).join(' · ');
 };
 
 export const getAgendaSortKey = (task) => getAnchorDate(task);
+
+/** Cuándo se completó. Las antiguas sin ese dato cuentan en el día para el que estaban previstas. */
+export const getTaskCompletionDate = (task) => (
+  isTaskCompleted(task)
+    ? parseTaskDate(task.completadaEn || task.googleTasksSync?.completed) || getAnchorDate(task)
+    : null
+);
+
+const shortDate = (date) => {
+  const sameYear = date.getFullYear() === getNormalizedToday().getFullYear();
+  return sameYear ? formatTaskDay(date) : `${formatTaskDay(date)} ${String(date.getFullYear()).slice(-2)}`;
+};
+
+/** Fecha de una completada: el día en que se completó y, si se creó antes, los dos («25 Dic → 28 Dic»). */
+export const formatTaskCompletion = (task) => {
+  const done = getTaskCompletionDate(task);
+  if (!done) return '';
+  const created = parseTaskDate(task.createdAt);
+  return created && getStartOfToday(created) < getStartOfToday(done)
+    ? `${shortDate(created)} → ${shortDate(done)}`
+    : shortDate(done);
+};
+
+const getTaskDelayDays = (task, now) => {
+  if (isGoogleCalendarEvent(task)) return 0;
+  const due = getTaskDue(task) || parseTaskDate(task?.fechaFin);
+  return due && !isTaskArchived(task) ? Math.max(0, differenceInCalendarDays(now, due)) : 0;
+};
+
+/** Pendiente que venció antes de hoy; las de hoy y las futuras todavía no. */
+export const isTaskOverdue = (task, now = getNormalizedToday()) => getTaskDelayDays(task, now) > 0;
+
+/** Atraso de una pendiente vencida («3 días»); vacío si no está atrasada. */
+export const formatTaskDelay = (task, now = getNormalizedToday()) => {
+  const days = getTaskDelayDays(task, now);
+  if (days < 1) return '';
+  return days === 1 ? '1 día' : `${days} días`;
+};
+
+/** Lo de un día: sus eventos, las tareas previstas aún pendientes y lo que se completó ese día. */
+export const getTasksForDay = (tasks, day) => {
+  const eventos = [];
+  const pendientes = [];
+  const completadas = [];
+  (Array.isArray(tasks) ? tasks : []).forEach((task) => {
+    if (isTaskCancelled(task)) return;
+    if (isTaskCompleted(task)) {
+      const done = getTaskCompletionDate(task);
+      if (done && isSameDay(done, day)) completadas.push(task);
+      return;
+    }
+    if (isEventTask(task)) {
+      if (isEventOnDay(task, day)) eventos.push(task);
+      return;
+    }
+    const anchor = getAnchorDate(task);
+    if (anchor && isSameDay(anchor, day)) pendientes.push(task);
+  });
+  const byTime = (a, b) => getAnchorDate(a) - getAnchorDate(b);
+  return {
+    eventos: eventos.sort(byEventStart),
+    pendientes: pendientes.sort(byTime),
+    completadas: completadas.sort(byTime),
+  };
+};
+
+/** Un evento cuenta desde que empieza; una tarea, desde que vence. */
+const getAgendaDate = (task) => (isEventTask(task) && getEventSpan(task)?.start) || getAnchorDate(task);
+const byAgendaDate = (a, b) => (getAgendaDate(a) || 0) - (getAgendaDate(b) || 0);
+const isActive = (task) => !isTaskArchived(task) && task?.googleTasksSync?.syncStatus !== 'unlinked';
+
+/** Días que faltan desde `day` (0 o menos: ya le toca). */
+const getDaysAhead = (task, day) => {
+  const date = getAgendaDate(task);
+  return date ? differenceInCalendarDays(date, day) : 0;
+};
+
+/** Lista de hoy: eventos, lo que venció antes y lo que toca hoy (también lo que no tiene fecha). */
+export const getTasksForToday = (tasks, now = getNormalizedToday()) => {
+  const deHoy = (Array.isArray(tasks) ? tasks : [])
+    .filter((task) => isActive(task) && getDaysAhead(task, now) <= 0)
+    .sort(byAgendaDate);
+  const alDia = deHoy.filter((task) => !isTaskOverdue(task, now));
+  return {
+    eventos: alDia.filter((task) => isEventTask(task) && isEventOnDay(task, now)).sort(byEventStart),
+    retrasadas: deHoy.filter((task) => isTaskOverdue(task, now)),
+    pendientes: alDia.filter((task) => !isEventTask(task)),
+  };
+};
+
+/** Tramos de «Luego», por cercanía al día que se mira y no por semana o mes de calendario. */
+const UPCOMING_GROUPS = [
+  { key: 'siguiente', maxDays: 1 },
+  { key: 'semana', maxDays: 7 },
+  { key: 'mes', maxDays: 30 },
+  { key: 'despues', maxDays: Infinity },
+];
+
+/** Tareas pendientes y eventos posteriores a `day`, en grupos no vacíos y en orden: [{ key, tareas }]. */
+export const getUpcomingGroups = (tasks, day) => {
+  const proximas = (Array.isArray(tasks) ? tasks : [])
+    .filter((task) => isActive(task) && getDaysAhead(task, day) > 0)
+    .sort(byAgendaDate);
+  return UPCOMING_GROUPS
+    .map(({ key, maxDays }, index) => {
+      const minDays = index === 0 ? 0 : UPCOMING_GROUPS[index - 1].maxDays;
+      return {
+        key,
+        tareas: proximas.filter((task) => {
+          const days = getDaysAhead(task, day);
+          return days > minDays && days <= maxDays;
+        }),
+      };
+    })
+    .filter(({ tareas }) => tareas.length > 0);
+};
 
 export {
   areSameTaskCalendarDay,
   areSameTaskInstant,
   formatTaskCardSchedule,
+  formatTaskDay,
   getTaskCardEndDate,
   getTaskCardScheduleEnd,
   isSameDayAsToday,

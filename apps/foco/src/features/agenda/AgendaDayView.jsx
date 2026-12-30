@@ -16,7 +16,6 @@ export default function AgendaDayView({
   onToggleComplete,
   onSlotClick,
   onEventMove,
-  agendaView = 'ahora',
   showRutinaStrip = true,
   viewMode = 'day',
 }) {
@@ -67,7 +66,7 @@ export default function AgendaDayView({
       </Box>
 
       {showRutinaStrip && (
-        <AgendaCalendarContextBar targetDate={date} agendaView={agendaView} />
+        <AgendaCalendarContextBar targetDate={date} />
       )}
 
       <CalendarDndContext

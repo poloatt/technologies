@@ -31,6 +31,7 @@ import clienteAxios from '@shared/config/axios';
 import { useSnackbar } from 'notistack';
 import TareaActions from '../tasks/components/TareaActions';
 import { TaskRow } from '@shared/components/tasks';
+import { useToggleTareaCompletion } from '../tasks/list/useToggleTareaCompletion';
 import TareaDetailPopup from '../tasks/list/TareaDetailPopup';
 import { buildTareaPayload } from '../tasks/form';
 import { addDays, addWeeks, addMonths, isWeekend, startOfMonth } from 'date-fns';
@@ -61,6 +62,10 @@ const ObjetivoItem = ({
   const [expanded, setExpanded] = useState(false);
   const [tareasLoading, setTareasLoading] = useState(false);
   const [openTareaId, setOpenTareaId] = useState(null);
+  const toggleCompletion = useToggleTareaCompletion({
+    updateWithHistory: updateTareaWithHistory,
+    onUpdateEstado: onUpdateTarea,
+  });
   const tareas = Array.isArray(objetivo.tareas) ? objetivo.tareas : [];
   const [anchorEl, setAnchorEl] = useState(null);
   const [longPressTimer, setLongPressTimer] = useState(null);
@@ -246,18 +251,21 @@ const ObjetivoItem = ({
           </Typography>
         </Box>
         <Stack direction="row" spacing={1} alignItems="center">
-          <Chip
-            size="small"
-            label={tareasLoading ? '…' : `${tareas.filter((t) => !t.completada).length}`}
-            sx={{
-              height: 20,
-              backgroundColor: 'grey.800',
-              '& .MuiChip-label': {
-                px: 1,
-                fontSize: FONT_SIZE.sm
-              }
-            }}
-          />
+          {/* Las tareas se cargan al expandir: antes de eso no hay cantidad que mostrar */}
+          {(tareasLoading || expanded || tareas.length > 0) && (
+            <Chip
+              size="small"
+              label={tareasLoading ? '…' : `${tareas.filter((t) => !t.completada).length}`}
+              sx={{
+                height: 20,
+                backgroundColor: 'grey.800',
+                '& .MuiChip-label': {
+                  px: 1,
+                  fontSize: FONT_SIZE.sm
+                }
+              }}
+            />
+          )}
           <IconButton
             size="small"
             onClick={handleMenuClick}
@@ -360,8 +368,8 @@ const ObjetivoItem = ({
                         isMultiSelectMode={false}
                         selectedTareas={[]}
                         onSelectTarea={() => {}}
-                        onActivateMultiSelect={() => {}}
                         objetivos={objetivos}
+                        onToggleComplete={toggleCompletion}
                         onToggleOpen={(id) => setOpenTareaId((prev) => (prev === id ? null : id))}
                         isMobile={isMobile}
                   />

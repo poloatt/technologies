@@ -1,191 +1,92 @@
-import React, { useMemo, useState } from 'react';
-import { Box, Typography } from '@mui/material';
-import { RUTINA_DAY_GROUP_COPY, RUTINA_DONE_GROUP_COPY } from '@shared/copy/agendaTerminology';
-import { filterRutinaDoneSectionEntries, partitionDoneEntriesByRutinaDay } from '@shared/habits';
-import { getRutinaDayMode } from '@shared/utils/rutinaDayMode';
-import { CollapsibleSection, CollapseSectionLabel } from '@shared/components/collapse';
-import CollapseSectionToggle from '@shared/components/common/CollapseSectionToggle';
-import useResponsive from '@shared/hooks/useResponsive';
+import React from 'react';
+import { Box } from '@mui/material';
+import { useTheme } from '@mui/material/styles';
 import {
-  collapseSectionCountSx,
-  collapseSectionTitleSx,
-  getCollapseSectionCarouselBodySx,
-} from '@shared/styles/collapseSectionStyles';
-import RutinaDoneCarousel from './RutinaDoneCarousel';
-import RutinaDoneDetailRows from './RutinaDoneDetailRows';
+  resolveEntryFranjaFocusHorario,
+  resolveHabitDoneTone,
+  resolveRutinaItemConfig,
+} from '@shared/habits';
+import { RUTINA_DAY_GROUP_COPY, RUTINA_DONE_GROUP_COPY } from '@shared/copy/agendaTerminology';
+import HabitCarouselIconButton from '@shared/components/habits/HabitCarouselIconButton';
+import HabitIconScrollRow from '@shared/components/habits/HabitIconScrollRow';
+import { RoutineGroupPill } from '@shared/components/habits/routines';
+import { getRutinaHabitCarouselSurface } from '@shared/styles/habitCarouselStyles';
+import { RUTINA_HABIT_ICON_SIZE } from '@shared/styles/rutinaIconTokens';
+import { getCurrentTimeOfDay } from '@shared/utils/timeOfDayUtils';
+import { getRutinaDayMode } from '@shared/utils/rutinaDayMode';
 
-/** Sector Hecho: primero completados hoy, luego cuota del período sin marcar hoy. */
+const LABEL_BY_DAY_MODE = {
+  today: RUTINA_DONE_GROUP_COPY.doneToday,
+  future: RUTINA_DONE_GROUP_COPY.doneBefore,
+};
+
+function resolveEntryHorario(entry) {
+  const focusHorario = resolveEntryFranjaFocusHorario(entry);
+  if (focusHorario) return focusHorario;
+  const horarios = Array.isArray(entry.config?.horarios) ? entry.config.horarios : [];
+  return horarios.length === 1 ? String(horarios[0]).toUpperCase() : null;
+}
+
+/**
+ * Hábitos hechos de un día: como un grupo de rutina pero sin borde, en una línea deslizable y
+ * siempre abajo (el contenedor debe ser una columna flex que ocupe el alto disponible).
+ */
 export default function RutinaDoneSection({
-  items = [],
-  rutina,
-  habits = null,
-  habitsPreferences = {},
-  readOnly = false,
-  onToggle,
-  alignIconsLeft = false,
-  collapsible = false,
-  collapseThreshold = 5,
-  defaultExpanded = false,
-  /** 'carousel' = colapsado muestra iconos en línea; expandido muestra filas por rutina. */
-  collapsePreviewMode = 'hide',
-  doneHeadingLabel,
-  doneTodayLabel,
-  doneBeforeLabel,
-  stackVariant = 'inline',
+  entries = [], rutina, habitPrefs = {}, readOnly = false, onToggle,
 }) {
-  const { isMobileOrTablet } = useResponsive();
-  const sectionItems = useMemo(
-    () => filterRutinaDoneSectionEntries(items, rutina),
-    [items, rutina],
-  );
+  const theme = useTheme();
+  const { iconFontSize } = getRutinaHabitCarouselSurface(theme, { mobile: true });
+  const size = RUTINA_HABIT_ICON_SIZE.carouselDefault;
+  if (entries.length === 0) return null;
 
-  const usesCarouselPreview = collapsePreviewMode === 'carousel';
-  const shouldCollapseSection = collapsible && (
-    usesCarouselPreview || sectionItems.length > collapseThreshold
-  );
-  const [expanded, setExpanded] = useState(
-    defaultExpanded || (!shouldCollapseSection && !usesCarouselPreview),
-  );
-
-  const { doneOnDay, doneByQuota } = useMemo(
-    () => partitionDoneEntriesByRutinaDay(sectionItems, rutina, rutina, { habits }),
-    [sectionItems, rutina, habits],
-  );
-
-  const dayMode = rutina?.fecha ? getRutinaDayMode(rutina.fecha) : 'today';
-  const visibleDoneByQuota = dayMode === 'today' ? [] : doneByQuota;
-
-  const hasSplitGroups = doneOnDay.length > 0 && visibleDoneByQuota.length > 0;
-  const todayLabel = doneTodayLabel || RUTINA_DONE_GROUP_COPY.doneToday;
-  const beforeLabel = doneBeforeLabel || RUTINA_DONE_GROUP_COPY.doneBefore;
-  const defaultHeadingLabel = RUTINA_DAY_GROUP_COPY.done;
-  const headingLabel = useMemo(() => {
-    if (!doneHeadingLabel) return defaultHeadingLabel;
-    if (hasSplitGroups) return doneHeadingLabel;
-    if (doneOnDay.length === 0 && visibleDoneByQuota.length > 0) {
-      return beforeLabel;
-    }
-    if (doneOnDay.length > 0 && visibleDoneByQuota.length === 0) {
-      return doneTodayLabel || doneHeadingLabel;
-    }
-    return doneHeadingLabel;
-  }, [
-    doneHeadingLabel,
-    doneTodayLabel,
-    beforeLabel,
-    hasSplitGroups,
-    doneOnDay.length,
-    visibleDoneByQuota.length,
-    defaultHeadingLabel,
-  ]);
-
-  if (!sectionItems.length) return null;
-
-  const renderDoneCarousel = (carouselItems, alignLeft = false, groupDoneTone = null) => (
-    <RutinaDoneCarousel
-      items={carouselItems}
-      rutina={rutina}
-      habitsPreferences={habitsPreferences}
-      readOnly={readOnly}
-      onToggle={onToggle}
-      centerWhenFits={alignLeft ? false : undefined}
-      doneTone={groupDoneTone}
-    />
-  );
-
-  const renderDoneGroup = (groupItems, label, alignLeft = false, groupDoneTone = null) => (
-    <Box sx={{ width: '100%', minWidth: 0 }}>
-      <Typography variant="body2" sx={{ ...collapseSectionTitleSx, mb: 0.5 }}>
-        {label}
-        <Box component="span" sx={collapseSectionCountSx}>{groupItems.length}</Box>
-      </Typography>
-      {renderDoneCarousel(groupItems, alignLeft, groupDoneTone)}
-    </Box>
-  );
-
-  const renderDoneDetailRows = (detailItems) => (
-    <RutinaDoneDetailRows
-      items={detailItems}
-      rutina={rutina}
-      habits={habits}
-      readOnly={readOnly}
-      onToggle={onToggle}
-      stackVariant={stackVariant}
-    />
-  );
-
-  const carouselContent = hasSplitGroups ? (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, width: '100%' }}>
-      {doneOnDay.length > 0 && renderDoneGroup(doneOnDay, todayLabel, alignIconsLeft, 'today')}
-      {visibleDoneByQuota.length > 0 && renderDoneGroup(visibleDoneByQuota, beforeLabel, true, 'before')}
-    </Box>
-  ) : (
-    renderDoneCarousel(sectionItems, alignIconsLeft || defaultExpanded)
-  );
-
-  const expandedDetailContent = hasSplitGroups ? (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, width: '100%' }}>
-      {doneOnDay.length > 0 && (
-        <Box sx={{ width: '100%', minWidth: 0 }}>
-          <Typography variant="body2" sx={{ ...collapseSectionTitleSx, mb: 0.5 }}>
-            {todayLabel}
-            <Box component="span" sx={collapseSectionCountSx}>{doneOnDay.length}</Box>
-          </Typography>
-          {renderDoneDetailRows(doneOnDay)}
-        </Box>
-      )}
-      {visibleDoneByQuota.length > 0 && (
-        <Box sx={{ width: '100%', minWidth: 0 }}>
-          <Typography variant="body2" sx={{ ...collapseSectionTitleSx, mb: 0.5 }}>
-            {beforeLabel}
-            <Box component="span" sx={collapseSectionCountSx}>{visibleDoneByQuota.length}</Box>
-          </Typography>
-          {renderDoneDetailRows(visibleDoneByQuota)}
-        </Box>
-      )}
-    </Box>
-  ) : (
-    renderDoneDetailRows(sectionItems)
-  );
-
-  const doneContent = carouselContent;
-
-  if (shouldCollapseSection && usesCarouselPreview) {
-    return (
-      <CollapseSectionToggle
-        expanded={expanded}
-        onToggle={() => setExpanded((prev) => !prev)}
-        title={headingLabel}
-        count={sectionItems.length}
-        showDivider={expanded}
-        contentSx={getCollapseSectionCarouselBodySx(isMobileOrTablet, { expanded })}
-      >
-        {expanded ? expandedDetailContent : carouselContent}
-      </CollapseSectionToggle>
-    );
-  }
-
-  if (shouldCollapseSection) {
-    return (
-      <CollapsibleSection
-        title={headingLabel}
-        count={sectionItems.length}
-        collapsible
-        expanded={expanded}
-        onToggle={() => setExpanded((prev) => !prev)}
-        animated
-      >
-        {doneContent}
-      </CollapsibleSection>
-    );
-  }
+  const dayMode = getRutinaDayMode(rutina?.fecha);
 
   return (
-    <CollapseSectionLabel
-      title={headingLabel}
-      count={sectionItems.length}
-    >
-      {doneContent}
-    </CollapseSectionLabel>
+    <Box sx={{ mt: 'auto', position: 'sticky', bottom: 0, zIndex: 2, pb: 1, bgcolor: 'background.default' }}>
+      <RoutineGroupPill
+        outlined={false}
+        label={`${LABEL_BY_DAY_MODE[dayMode] || RUTINA_DAY_GROUP_COPY.done} · ${entries.length}`}
+      >
+        <HabitIconScrollRow
+          itemCount={entries.length}
+          iconSize={size}
+          gap={0.35}
+          fadeColor={theme.palette.background.default}
+          showEdgeCaps={false}
+        >
+          {(guardClick) => entries.map((entry) => {
+            const { section, itemId, Icon, label, franjas, franjaKey } = entry;
+            if (!Icon) return null;
+            const itemConfig = resolveRutinaItemConfig(section, itemId, rutina, habitPrefs);
+            const itemValue = entry.itemValue ?? rutina?.[section]?.[itemId];
+            return (
+              <HabitCarouselIconButton
+                key={`${section}-${itemId}-${franjaKey || 'dia'}`}
+                section={section}
+                itemId={itemId}
+                Icon={Icon}
+                label={label}
+                itemConfig={itemConfig}
+                itemValue={itemValue}
+                currentTimeOfDay={getCurrentTimeOfDay()}
+                rutinaHoy={rutina}
+                displayHorario={franjas ? franjas[0] ?? null : resolveEntryHorario(entry)}
+                franjas={franjas ?? null}
+                dense={false}
+                interactive={!readOnly}
+                showCompletionState
+                consolidateDoneFranjas={!franjas}
+                doneTone={resolveHabitDoneTone({ config: itemConfig, itemValue, itemId, section, rutina }) || 'today'}
+                size={size}
+                iconFontSize={iconFontSize}
+                onToggle={(...args) => {
+                  if (!guardClick()) onToggle?.(...args);
+                }}
+              />
+            );
+          })}
+        </HabitIconScrollRow>
+      </RoutineGroupPill>
+    </Box>
   );
 }

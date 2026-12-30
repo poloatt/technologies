@@ -23,8 +23,6 @@ export const focoConfig = {
   // Rutas principales de la app
   defaultRoute: '/tareas',
   routes: {
-    rutinas: '/rutinas',
-    objetivos: '/objetivos', 
     tareas: '/tareas',
     archivo: '/archivo'
   },

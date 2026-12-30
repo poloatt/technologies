@@ -26,11 +26,7 @@ import { prefetchTasksForCalendar } from './features/tasks/hooks/useTasksForCale
 import { prefetchObjetivosLight } from './features/tasks/hooks/useObjetivosLight';
 
 // Páginas Foco (lazy)
-const Rutinas = React.lazy(() => import('./pages/Rutinas'));
 const Tareas = React.lazy(() => import('./pages/Tareas'));
-const Objetivos = React.lazy(() =>
-  import('./pages/Objetivos').then((m) => ({ default: m.Objetivos }))
-);
 const Archivo = React.lazy(() => import('./pages/Archivo'));
 const Perfil = React.lazy(() => import('@shared/pages/Perfil'));
 const Configuracion = React.lazy(() => import('@shared/pages/Configuracion'));
@@ -54,7 +50,7 @@ function AppContent() {
     const warmSecondary = () => {
       prefetchTasksForCalendar(null, 'week', true);
       prefetchObjetivosLight();
-      import('./pages/Objetivos').catch(() => {});
+      import('./features/objetivos/ObjetivosDialog').catch(() => {});
     };
     const ric = typeof window !== 'undefined' && window.requestIdleCallback;
     const id = ric
@@ -92,8 +88,8 @@ function AppContent() {
         <Route element={<Layout />}>
           <Route path="/foco" element={<Navigate to="/tareas" replace />} />
           <Route path="/agenda" element={<Navigate to="/tareas" replace />} />
-          <Route path="/rutinas" element={<Rutinas />} />
-          <Route path="/objetivos" element={<Objetivos />} />
+          <Route path="/rutinas" element={<Navigate to="/tareas" replace state={{ openRutinas: true }} />} />
+          <Route path="/objetivos" element={<Navigate to="/tareas" replace state={{ openObjetivos: true }} />} />
           <Route path="/proyectos" element={<Navigate to="/objetivos" replace />} />
           <Route path="/tiempo/proyectos" element={<Navigate to="/objetivos" replace />} />
           <Route path="/tiempo/objetivos" element={<Navigate to="/objetivos" replace />} />

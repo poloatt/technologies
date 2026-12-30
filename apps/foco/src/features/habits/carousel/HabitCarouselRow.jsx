@@ -27,7 +27,6 @@ export default function HabitCarouselRow({
   enableDragScroll = true,
   interactive = true,
   targetDate,
-  showCompletedToggle = false,
   mobile = false,
 }) {
   const theme = useTheme();
@@ -70,7 +69,7 @@ export default function HabitCarouselRow({
     [habits],
   );
 
-  const { pendingItems, carouselItems, completedTodayItems } = useHabitCarouselItems(mode, {
+  const { pendingItems, carouselItems } = useHabitCarouselItems(mode, {
     rutinaHoy,
     sectionIconsMap,
     habits,
@@ -79,7 +78,6 @@ export default function HabitCarouselRow({
     habitChains: habitChains || [],
     customSections,
     allRutinas: rutinas,
-    includeCompletedToday: showCompletedToggle,
   });
 
   const handleToggle = useHabitCarouselToggle({
@@ -102,7 +100,6 @@ export default function HabitCarouselRow({
   const isInitialLoading = (
     !rutinasError
     && pendingItems.length === 0
-    && completedTodayItems.length === 0
     && (!prefsReady || !habitsReady || dayLoading || (!rutinaHoy && (rutinasLoading || habitsLoading)))
   );
 
@@ -145,8 +142,6 @@ export default function HabitCarouselRow({
       interactive={isInteractive}
       carouselItems={carouselItems}
       pendingItems={pendingItems}
-      completedTodayItems={completedTodayItems}
-      showCompletedToggle={showCompletedToggle}
       rutinaHoy={rutinaHoy}
       sectionIconsMap={sectionIconsMap}
       habitsPreferences={habitsPreferences || {}}

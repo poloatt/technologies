@@ -136,7 +136,7 @@ class TareasController extends BaseController {
   // GET /api/tareas/list — lista Ahora/Luego acotada (sin paginar todo el universo)
   async getList(req, res) {
     try {
-      const { from, to, view, includeCompleted } = req.query;
+      const { from, to, view, includeCompleted, includeCalendarEvents } = req.query;
       const { getTareasForListRange, getDefaultListRange } = await import(
         '../utils/tareasAgendaUtils.js',
       );
@@ -166,7 +166,11 @@ class TareasController extends BaseController {
         req.user.id,
         rangeFrom,
         rangeTo,
-        { view: normalizedView, includeCompleted: include },
+        {
+          view: normalizedView,
+          includeCompleted: include,
+          includeCalendarEvents: includeCalendarEvents === 'true',
+        },
       );
 
       res.json({
@@ -208,6 +212,7 @@ class TareasController extends BaseController {
         req.user.id,
         rangeFrom,
         rangeTo,
+        { completedInRange: true },
       );
       // La grilla muestra las completadas del rango (tachadas), como Google Calendar.
       // Canceladas y desvinculadas siguen fuera.

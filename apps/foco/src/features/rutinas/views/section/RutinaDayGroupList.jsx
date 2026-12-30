@@ -20,7 +20,6 @@ import ChecklistItem from '../../components/ChecklistItem';
 import SortableRutinaHabitRow from '../../components/SortableRutinaHabitRow';
 import SortableRutinaStackHabitRow from '../../components/SortableRutinaStackHabitRow';
 import RutinaStackHabitRow from '../../components/RutinaStackHabitRow';
-import RutinaDoneSection from './RutinaDoneSection';
 import RutinaFranjaIconCarousel from '../cadence/RutinaFranjaIconCarousel';
 import { RUTINA_DAY_GROUP_COPY, DAILY_CADENCE_SECTION_COPY } from '@shared/copy/agendaTerminology';
 import HabitFormSectionLabel from '@shared/components/habits/HabitFormSectionLabel';
@@ -481,12 +480,11 @@ function HabitRows({
 }
 
 /**
- * Listado agrupado por franja (Sin hacer / Ahora / Noche / Hecho) o por Hoy/Hecho en buckets sin franja.
+ * Listado agrupado por franja (Sin hacer / Ahora / Noche) o por Hoy en buckets sin franja.
  * Con `sectionLabel` + `useFranjaHeadings`, el encabezado es directo: "Esta mañana".
  */
 export default function RutinaDayGroupList({
   today = [],
-  done = [],
   notToday = [],
   sinHacer = [],
   luego = [],
@@ -501,7 +499,6 @@ export default function RutinaDayGroupList({
   onReorder,
   onReorderSection,
   onItemClick,
-  onDoneToggle,
   localData = null,
   localDataBySection = null,
   habitsPreferences = {},
@@ -512,7 +509,6 @@ export default function RutinaDayGroupList({
   activeFranja = 'MAÑANA',
   activeFranjaLabel = null,
   rowKeyPrefix = '',
-  hideDone = false,
   hideGroupHeadings = false,
   hideNotToday = false,
   stackVariant = 'inline',
@@ -520,12 +516,6 @@ export default function RutinaDayGroupList({
   expandableCarousels = false,
   /** Claves iniciales expandidas en secciones con carrusel colapsable (p. ej. `['today']`). */
   defaultExpandedCarouselKeys = [],
-  doneHeadingLabel,
-  doneTodayLabel,
-  doneBeforeLabel,
-  doneDefaultExpanded = false,
-  doneCollapsible = false,
-  doneCollapsePreviewMode = 'hide',
 }) {
   const { isMobileOrTablet } = useResponsive();
   const { deferHabitItem } = useRutinas();
@@ -553,7 +543,6 @@ export default function RutinaDayGroupList({
     || useSectionFranjaLayout
     || luegoWeekdayGroups.length > 0;
   const hasToday = today.length > 0;
-  const hasDone = done.length > 0;
   const visibleItems = useMemo(() => [...today, ...notToday], [today, notToday]);
   const sortableDisplayRows = useMemo(
     () => groupEntriesIntoDisplayRows(visibleItems, { orderStacksByChain: true }),
@@ -668,14 +657,6 @@ export default function RutinaDayGroupList({
 
     onReorder?.(buildSectionReorderIds(sectionHabits, reorderedIds));
   }, [multiSection, onReorderSection, habits, section, onReorder, sectionHabits, visibleItems]);
-
-  const handleDoneToggle = useCallback((itemSection, itemId, horario) => {
-    if (multiSection) {
-      onDoneToggle?.(itemSection, itemId, null, horario);
-      return;
-    }
-    onDoneToggle?.(itemId, null, horario);
-  }, [multiSection, onDoneToggle]);
 
   const handleCarouselToggle = useCallback((entrySection, itemId, horario) => {
     if (multiSection) {
@@ -919,25 +900,6 @@ export default function RutinaDayGroupList({
             />
           </CollapseSectionLabel>
         )
-      )}
-      {!hideDone && hasDone && (
-        <RutinaDoneSection
-          items={done}
-          rutina={rutina}
-          habitsPreferences={habitsPreferences}
-          readOnly={readOnly}
-          onToggle={handleDoneToggle}
-          alignIconsLeft={useSectionFranjaLayout}
-          doneHeadingLabel={doneHeadingLabel}
-          doneTodayLabel={doneTodayLabel}
-          doneBeforeLabel={doneBeforeLabel}
-          defaultExpanded={doneDefaultExpanded}
-          collapsible={doneCollapsible}
-          collapsePreviewMode={doneCollapsePreviewMode}
-          collapseThreshold={doneCollapsible && doneCollapsePreviewMode === 'carousel' ? 0 : 5}
-          habits={habits}
-          stackVariant={effectiveStackVariant}
-        />
       )}
     </Box>
   );

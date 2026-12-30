@@ -13,6 +13,8 @@ import {
 export default function RoutineGroupPill({
   label = null,
   completed = false,
+  /** false = mismo grupo con título flotante, sin el borde (p. ej. Hecho). */
+  outlined = true,
   sx,
   bodySx,
   children,
@@ -23,6 +25,7 @@ export default function RoutineGroupPill({
       component="fieldset"
       sx={{
         ...rutinaRoutineGroupPillSx,
+        ...(outlined ? null : { borderColor: 'transparent' }),
         ...(completed ? { opacity: 0.72 } : null),
         ...sx,
       }}

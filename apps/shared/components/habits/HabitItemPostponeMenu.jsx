@@ -15,7 +15,6 @@ import {
   findChainForHabit,
   isGroupedRoutineChain,
   resolveRoutineDisplayName,
-  resolveSectionLabel,
   resolveHabitChainContext,
   isEntryGroupedRoutineChain,
 } from '@shared/habits';
@@ -94,6 +93,8 @@ export default function HabitItemPostponeMenu({
   onPostpone,
   onEmpujar,
   onIgnoreToday,
+  /** Con varias franjas en un icono: marcar o desmarcar una en concreto. */
+  onToggleFranja = null,
   habitLabel = null,
   Icon = null,
   iconName = null,
@@ -118,8 +119,6 @@ export default function HabitItemPostponeMenu({
 
   const routineName = routineNameProp
     || (resolvedChain ? resolveRoutineDisplayName(resolvedChain) : HABIT_CHAIN_COPY.noRoutine);
-
-  const sectionLabel = section ? resolveSectionLabel(section) : null;
 
   const title = habitLabel || itemId || 'Hábito';
   const DisplayIcon = Icon
@@ -197,19 +196,6 @@ export default function HabitItemPostponeMenu({
             >
               {routineName}
             </Typography>
-            {sectionLabel ? (
-              <Typography
-                variant="caption"
-                sx={{
-                  display: 'block',
-                  mt: 0.1,
-                  color: alpha(theme.palette.text.secondary, 0.85),
-                  fontSize: FONT_SIZE.xs,
-                }}
-              >
-                {sectionLabel}
-              </Typography>
-            ) : null}
           </Box>
         </Box>
 
@@ -223,6 +209,7 @@ export default function HabitItemPostponeMenu({
                 section={section}
                 itemId={itemId}
                 itemValue={itemValue}
+                onToggleFranja={onToggleFranja}
               />
             </Box>
           </>

@@ -8,7 +8,6 @@ import CollapsibleSection from '../collapse/CollapsibleSection';
 export default function TaskGroupSection(props) {
   return (
     <CollapsibleSection
-      chevronPosition="start"
       animated={false}
       withShadow
       {...props}

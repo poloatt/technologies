@@ -6,7 +6,6 @@ import {
   resolveRutinaScheduleBucket,
   resolveCadenceViewBucket,
   isEntryDueOnRutinaDay,
-  buildDailyCadenceDisplaySections,
   reorderFlatEntriesByDisplayRowDnD,
   buildRutinaGlobalDoneItems,
 } from '@shared/habits';
@@ -504,64 +503,6 @@ describe('groupDailyCadenceBucketByFranjaSchedule', () => {
 
     expect(grouped.ahora.map((e) => e.itemId)).toContain('weekly');
     expect(grouped.luego.map((e) => e.itemId)).not.toContain('weekly');
-  });
-});
-
-describe('buildDailyCadenceDisplaySections', () => {
-  const groupsByKey = {
-    MAÑANA: { franjaKey: 'MAÑANA', franjaLabel: 'Mañana', today: [{ itemId: 'a' }], notToday: [], done: [] },
-    TARDE: { franjaKey: 'TARDE', franjaLabel: 'Tarde', today: [{ itemId: 'b' }], notToday: [], done: [] },
-    NOCHE: { franjaKey: 'NOCHE', franjaLabel: 'Noche', today: [{ itemId: 'c' }], notToday: [], done: [] },
-  };
-
-  it('mañana activa: Ahora (lista) + Tarde y Noche (carrusel)', () => {
-    const sections = buildDailyCadenceDisplaySections({
-      groupsByKey,
-      activeFranja: 'MAÑANA',
-      isViewingToday: true,
-      labels: { ahora: 'Ahora' },
-    });
-    expect(sections.map((s) => s.id)).toEqual(['AHORA', 'TARDE', 'NOCHE']);
-    expect(sections.find((s) => s.id === 'AHORA').isActive).toBe(true);
-    expect(sections.find((s) => s.id === 'AHORA').group.today.map((e) => e.itemId)).toEqual(['a']);
-    expect(sections.find((s) => s.id === 'TARDE').isActive).toBe(false);
-  });
-
-  it('tarde activa: Ahora = mañana+tarde, luego Noche', () => {
-    const sections = buildDailyCadenceDisplaySections({
-      groupsByKey,
-      activeFranja: 'TARDE',
-      isViewingToday: true,
-      labels: { ahora: 'Ahora', sinHacer: 'Sin hacer' },
-    });
-    expect(sections.map((s) => ({ id: s.id, label: s.label, isActive: s.isActive }))).toEqual([
-      { id: 'AHORA', label: 'Ahora', isActive: true },
-      { id: 'NOCHE', label: 'Noche', isActive: false },
-    ]);
-    expect(sections[0].group.today.map((e) => e.itemId)).toEqual(['b', 'a']);
-    expect(sections[0].group.today.map((e) => e.franjaScheduleSlot)).toEqual(['ahora', 'sinHacer']);
-  });
-
-  it('noche activa: Ahora = mañana+tarde+noche (sin sección Sin hacer)', () => {
-    const sections = buildDailyCadenceDisplaySections({
-      groupsByKey,
-      activeFranja: 'NOCHE',
-      isViewingToday: true,
-      labels: { ahora: 'Ahora', sinHacer: 'Sin hacer' },
-    });
-    expect(sections.map((s) => s.id)).toEqual(['AHORA']);
-    expect(sections[0].group.today.map((e) => e.itemId)).toEqual(['c', 'a', 'b']);
-    expect(sections[0].isActive).toBe(true);
-  });
-
-  it('día histórico: orden fijo Mañana → Tarde → Noche sin sección activa', () => {
-    const sections = buildDailyCadenceDisplaySections({
-      groupsByKey,
-      activeFranja: 'TARDE',
-      isViewingToday: false,
-    });
-    expect(sections.every((s) => !s.isActive)).toBe(true);
-    expect(sections.map((s) => s.id)).toEqual(['MAÑANA', 'TARDE', 'NOCHE']);
   });
 });
 

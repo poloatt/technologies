@@ -31,17 +31,12 @@ export default function HabitsManagerCreateDialog({
   onSave,
   saving = false,
   initialType = 'habits',
-  defaultSection = 'bodyCare',
-  sectionOptions = [],
-  onCreateSection,
-  createSectionLabel = 'Nuevo grupo',
   zIndex = Z_INDEX.modalOverlay,
 }) {
   const { isMobile } = useResponsive();
   const [type, setType] = useState(initialType);
   const [label, setLabel] = useState('');
   const [icon, setIcon] = useState(DEFAULT_HABIT_ICON);
-  const [section, setSection] = useState(defaultSection);
   const [errors, setErrors] = useState({});
 
   useEffect(() => {
@@ -49,9 +44,8 @@ export default function HabitsManagerCreateDialog({
     setType(initialType);
     setLabel('');
     setIcon(DEFAULT_HABIT_ICON);
-    setSection(defaultSection);
     setErrors({});
-  }, [open, initialType, defaultSection]);
+  }, [open, initialType]);
 
   const handleSave = async () => {
     const trimmedLabel = (label || '').trim();
@@ -63,9 +57,6 @@ export default function HabitsManagerCreateDialog({
     if (type === 'habits' && !icon) {
       nextErrors.icon = 'Debe seleccionar un icono';
     }
-    if (type === 'habits' && !section) {
-      nextErrors.section = 'Selecciona un grupo';
-    }
 
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) return;
@@ -74,7 +65,6 @@ export default function HabitsManagerCreateDialog({
       type,
       label: trimmedLabel,
       icon,
-      section,
     });
   };
 
@@ -120,13 +110,6 @@ export default function HabitsManagerCreateDialog({
               error={Boolean(errors.label)}
               helperText={errors.label}
               iconError={Boolean(errors.icon)}
-              section={section}
-              onSectionChange={setSection}
-              sectionOptions={sectionOptions}
-              sectionError={errors.section}
-              showSection
-              onCreateSection={onCreateSection}
-              createSectionLabel={createSectionLabel}
               autoFocus
               required
             />

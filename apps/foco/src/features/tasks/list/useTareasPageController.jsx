@@ -1,11 +1,15 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useSnackbar } from 'notistack';
-import { useValuesVisibility } from '@shared/context';
-import { usePageWithHistory, useResponsive } from '@shared/hooks';
-import { useAgendaFilter } from '../../agenda/hooks/useAgendaFilter';
+import { useHabits, useRutinas, useValuesVisibility } from '@shared/context';
+import { useResponsive, useScopedPageHistory } from '@shared/hooks';
 import { useObjetivosLight } from '../hooks/useObjetivosLight';
+import { useTasksForDay } from '../hooks/useTasksForCalendar';
 import { useTasksForList } from '../hooks/useTasksForList';
-import { isInAhora, isInLuego, isTaskCompleted, isTaskCancelled } from '@shared/utils/agendaRules';
+import { formatDateForAPI, parseAPIDate } from '@shared/utils/dateUtils';
+import {
+  getTasksForToday, getUpcomingGroups, isGoogleCalendarEvent, isTaskOverdue,
+} from '@shared/utils/agendaRules';
+import { normalizeTaskList } from '@shared/utils/taskListUtils';
 import { buildTareaPayload, syncTareaToGoogleInBackground } from '../form';
 
 /**
@@ -14,6 +18,14 @@ import { buildTareaPayload, syncTareaToGoogleInBackground } from '../form';
  */
 export function useTareasPageController() {
   const { tasks: tareas, setTasks: setTareas, loading, isFetching, refetch: refetchTareas } = useTasksForList();
+  const {
+    today, viewDate, markItemComplete, patchRutinaSection, updateItemConfiguration,
+  } = useRutinas();
+  const viewDay = formatDateForAPI(viewDate);
+  const otherDay = viewDay === today ? null : viewDay;
+  const {
+    tareasDelDia, setTasks: setDayTasks, isFetching: isFetchingDay, refetch: refetchDay,
+  } = useTasksForDay(viewDate);
   const { objetivos, refetch: refetchObjetivos } = useObjetivosLight();
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingTarea, setEditingTarea] = useState(null);
@@ -23,49 +35,67 @@ export function useTareasPageController() {
   const { isMobile } = useResponsive();
   const { showValues } = useValuesVisibility();
 
-  const { filteredTasks: tareasAgenda, showCompleted, agendaView } = useAgendaFilter(tareas);
+  /** Lo del día que se mira: eventos y tareas por estado. */
+  const tareasPorEstado = useMemo(() => {
+    if (otherDay) {
+      return {
+        eventos: tareasDelDia.eventos,
+        retrasadas: tareasDelDia.pendientes.filter((t) => isTaskOverdue(t)),
+        pendientes: tareasDelDia.pendientes.filter((t) => !isTaskOverdue(t)),
+        completadas: tareasDelDia.completadas,
+      };
+    }
+    const { eventos, retrasadas, pendientes } = getTasksForToday(tareas);
+    const visibles = new Set(normalizeTaskList([...eventos, ...retrasadas, ...pendientes]));
+    return {
+      eventos: eventos.filter((t) => visibles.has(t)),
+      retrasadas: retrasadas.filter((t) => visibles.has(t)),
+      pendientes: pendientes.filter((t) => visibles.has(t)),
+      completadas: tareasDelDia.completadas,
+    };
+  }, [otherDay, tareas, tareasDelDia]);
 
-  const tareasAhora = useMemo(() => {
-    if (isMobile) return [];
-    const tasksArray = Array.isArray(tareas) ? tareas : [];
-    const now = new Date();
-    return tasksArray.filter((t) => {
-      if (isTaskCancelled(t)) return false;
-      const isCompleted = isTaskCompleted(t);
-      if (!showCompleted && isCompleted) return false;
-      return isInAhora(t, now);
-    });
-  }, [tareas, showCompleted, isMobile]);
-
+  /**
+   * Lo que viene después del día que se mira. Desde un día pasado, «después» mezclaría lo ya
+   * hecho y lo vencido hasta hoy: ahí se cuenta siempre desde hoy.
+   */
+  const isPastDay = viewDay < today;
+  const luegoDay = isPastDay ? today : viewDay;
   const tareasLuego = useMemo(() => {
-    if (isMobile) return [];
-    const tasksArray = Array.isArray(tareas) ? tareas : [];
-    const now = new Date();
-    return tasksArray.filter((t) => {
-      if (isTaskCancelled(t)) return false;
-      const isCompleted = isTaskCompleted(t);
-      if (!showCompleted && isCompleted) return false;
-      return isInLuego(t, now);
-    });
-  }, [tareas, showCompleted, isMobile]);
+    const day = parseAPIDate(luegoDay);
+    const proximas = getUpcomingGroups(tareas, day).flatMap((grupo) => grupo.tareas);
+    return getUpcomingGroups(normalizeTaskList(proximas), day);
+  }, [tareas, luegoDay]);
 
   const fetchDataStable = useCallback(async () => {
     try {
-      await Promise.all([refetchObjetivos(), refetchTareas()]);
+      await Promise.all([refetchObjetivos(), refetchTareas(), refetchDay()]);
     } catch (error) {
       console.error('Error al recargar datos:', error);
       enqueueSnackbar('Error al recargar datos', { variant: 'error' });
     }
-  }, [refetchObjetivos, refetchTareas, enqueueSnackbar]);
+  }, [refetchObjetivos, refetchTareas, refetchDay, enqueueSnackbar]);
+
+  const { fetchHabits } = useHabits();
+
+  const undoDeps = useMemo(() => ({
+    markItemComplete,
+    patchRutinaSection,
+    updateItemConfiguration,
+  }), [markItemComplete, patchRutinaSection, updateItemConfiguration]);
+
+  const refetchAfterUndo = useCallback(async () => {
+    await Promise.all([fetchDataStable(), fetchHabits().catch(() => {})]);
+  }, [fetchDataStable, fetchHabits]);
 
   const {
     createWithHistory,
     updateWithHistory,
     deleteWithHistory,
-  } = usePageWithHistory(fetchDataStable, (error) => {
+  } = useScopedPageHistory(refetchAfterUndo, (error) => {
     console.error('Error al revertir acción:', error);
     enqueueSnackbar('Error al revertir la acción', { variant: 'error' });
-  });
+  }, { deps: undoDeps });
 
   const openNewTareaForm = useCallback(() => {
     setEditingTarea(null);
@@ -94,8 +124,10 @@ export function useTareasPageController() {
   }, []);
 
   const handleSelectAll = useCallback(() => {
+    // Los eventos de Google son de solo lectura: no entran en la selección
+    const seleccionables = tareas.filter((tarea) => !isGoogleCalendarEvent(tarea));
     setSelectedTareas((prev) => {
-      if (prev.length === tareas.length) {
+      if (prev.length === seleccionables.length) {
         window.dispatchEvent(new CustomEvent('selectionChanged', {
           detail: { hasSelections: false },
         }));
@@ -104,7 +136,7 @@ export function useTareasPageController() {
       window.dispatchEvent(new CustomEvent('selectionChanged', {
         detail: { hasSelections: true },
       }));
-      return tareas.map((tarea) => tarea._id);
+      return seleccionables.map((tarea) => tarea._id);
     });
   }, [tareas]);
 
@@ -145,6 +177,7 @@ export function useTareasPageController() {
     try {
       const result = await deleteWithHistory(id);
 
+      setDayTasks((prev) => prev.filter((tarea) => tarea._id !== id));
       if (result?.message === 'Ya eliminada') {
         enqueueSnackbar('La tarea ya fue eliminada', { variant: 'warning' });
         setTareas((prevTareas) => prevTareas.filter((tarea) => tarea._id !== id));
@@ -156,18 +189,24 @@ export function useTareasPageController() {
       console.error('Error al eliminar tarea:', error);
       enqueueSnackbar('Error al eliminar la tarea', { variant: 'error' });
     }
-  }, [deleteWithHistory, enqueueSnackbar, setTareas]);
+  }, [deleteWithHistory, enqueueSnackbar, setTareas, setDayTasks]);
 
   const handleUpdateEstado = useCallback((tareaActualizada) => {
-    setTareas((prevTareas) =>
-      prevTareas.map((tarea) =>
-        tarea._id === tareaActualizada._id ? tareaActualizada : tarea,
-      ),
-    );
+    // Una completada que se reabre no estaba en la lista: se suma para que no desaparezca
+    setTareas((prevTareas) => (
+      prevTareas.some((tarea) => tarea._id === tareaActualizada._id)
+        ? prevTareas.map((tarea) => (tarea._id === tareaActualizada._id ? tareaActualizada : tarea))
+        : [...prevTareas, tareaActualizada]
+    ));
+    // Puede entrar en el día recién ahora (p. ej. una retrasada que se completa hoy)
+    setDayTasks((prev) => [
+      ...prev.filter((tarea) => tarea._id !== tareaActualizada._id),
+      tareaActualizada,
+    ]);
     setEditingTarea((prev) =>
       prev && prev._id === tareaActualizada._id ? tareaActualizada : prev,
     );
-  }, [setTareas]);
+  }, [setTareas, setDayTasks]);
 
   const handleFormSubmit = useCallback(async (formData, tareaOverride = null) => {
     const editing = tareaOverride || editingTarea;
@@ -269,20 +308,24 @@ export function useTareasPageController() {
 
     window.addEventListener('headerAddButtonClicked', handleHeaderAddButton);
     window.addEventListener('addTask', handleAddTask);
+    window.addEventListener('tareasChanged', fetchDataStable);
     window.addEventListener('undoAction', handleUndoAction);
     window.addEventListener('undoAction_tarea', handleUndoTareaAction);
     window.addEventListener('openGoogleTasksConfig', handleOpenGoogleTasksConfig);
     window.addEventListener('googleTasksSyncCompleted', handleGoogleTasksSyncCompleted);
+    window.addEventListener('googleCalendarSyncCompleted', fetchDataStable);
     window.addEventListener('deleteSelectedTasks', handleDeleteSelected);
     window.addEventListener('selectAllTasks', handleSelectAll);
 
     return () => {
       window.removeEventListener('headerAddButtonClicked', handleHeaderAddButton);
       window.removeEventListener('addTask', handleAddTask);
+      window.removeEventListener('tareasChanged', fetchDataStable);
       window.removeEventListener('undoAction', handleUndoAction);
       window.removeEventListener('undoAction_tarea', handleUndoTareaAction);
       window.removeEventListener('openGoogleTasksConfig', handleOpenGoogleTasksConfig);
       window.removeEventListener('googleTasksSyncCompleted', handleGoogleTasksSyncCompleted);
+      window.removeEventListener('googleCalendarSyncCompleted', fetchDataStable);
       window.removeEventListener('deleteSelectedTasks', handleDeleteSelected);
       window.removeEventListener('selectAllTasks', handleSelectAll);
     };
@@ -290,9 +333,6 @@ export function useTareasPageController() {
 
   const tareasTableCommonProps = {
     showHabitCarousel: true,
-    showCompleted,
-    groupingEnabled: true,
-    isFetching,
     onSubmit: handleFormSubmit,
     onObjetivosUpdate: refetchObjetivos,
     onDelete: handleDelete,
@@ -303,7 +343,6 @@ export function useTareasPageController() {
     isMultiSelectMode: selectedTareas.length > 0,
     selectedTareas,
     onSelectTarea: handleSelectTarea,
-    onActivateMultiSelect: () => {},
     onRefreshData: fetchDataStable,
     objetivos,
   };
@@ -315,11 +354,12 @@ export function useTareasPageController() {
     objetivos,
     refetchObjetivos,
     isMobile,
-    showCompleted,
-    agendaView,
-    tareasAgenda,
-    tareasAhora,
+    otherDay,
+    isPastDay,
+    isFetchingDay,
+    tareasPorEstado,
     tareasLuego,
+    luegoFromToday: luegoDay === today,
     tareasTableCommonProps,
     isFormOpen,
     setIsFormOpen,

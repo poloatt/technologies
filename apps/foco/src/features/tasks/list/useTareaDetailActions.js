@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { useSnackbar } from 'notistack';
 import { getNextPushDate } from '../utils/taskPushSchedule';
 import { syncTareaStatusToGoogleInBackground } from '../form/tareaGoogleSync';
+import { useToggleTareaCompletion } from './useToggleTareaCompletion';
 
 function normalizeOwnerIds(owners = [], creatorId) {
   const ids = (Array.isArray(owners) ? owners : [])
@@ -135,49 +136,15 @@ export function useTareaDetailActions({ tarea, updateWithHistory, onUpdateEstado
     }
   };
 
-  const handleComplete = async (t) => {
-    try {
-      const tareaOriginal = { ...t };
-      const nuevasSubtareas = (t.subtareas || []).map((st) => ({ ...st, completada: true }));
-      const updateData = { estado: 'COMPLETADA', completada: true };
-      if (t.subtareas?.length > 0) updateData.subtareas = nuevasSubtareas;
+  const toggleCompletion = useToggleTareaCompletion({ updateWithHistory, onUpdateEstado, onRefreshData });
 
-      const response = await updateWithHistory(t._id, updateData, tareaOriginal);
-      if (onUpdateEstado) onUpdateEstado(response);
-      syncTareaStatusToGoogleInBackground(response, t);
-
-      setEstadoLocal('COMPLETADA');
-      if (t.subtareas?.length > 0) setSubtareasLocal(nuevasSubtareas);
-      if (onRefreshData) await onRefreshData();
-
-      enqueueSnackbar('Tarea completada exitosamente', { variant: 'success' });
-    } catch (error) {
-      console.error('Error al completar tarea:', error);
-      enqueueSnackbar('Error al completar tarea', { variant: 'error' });
-    }
+  const setCompletion = async (t, completar) => {
+    if (!await toggleCompletion(t, completar)) return;
+    setEstadoLocal(completar ? 'COMPLETADA' : 'PENDIENTE');
+    setSubtareasLocal((t.subtareas || []).map((st) => ({ ...st, completada: completar })));
   };
-
-  const handleReactivate = async (t) => {
-    try {
-      const tareaOriginal = { ...t };
-      const nuevasSubtareas = (t.subtareas || []).map((st) => ({ ...st, completada: false }));
-      const updateData = { estado: 'PENDIENTE', completada: false };
-      if (t.subtareas?.length > 0) updateData.subtareas = nuevasSubtareas;
-
-      const response = await updateWithHistory(t._id, updateData, tareaOriginal);
-      if (onUpdateEstado) onUpdateEstado(response);
-      syncTareaStatusToGoogleInBackground(response, t);
-
-      setEstadoLocal('PENDIENTE');
-      if (t.subtareas?.length > 0) setSubtareasLocal(nuevasSubtareas);
-      if (onRefreshData) await onRefreshData();
-
-      enqueueSnackbar('Tarea reactivada exitosamente', { variant: 'success' });
-    } catch (error) {
-      console.error('Error al reactivar tarea:', error);
-      enqueueSnackbar('Error al reactivar tarea', { variant: 'error' });
-    }
-  };
+  const handleComplete = (t) => setCompletion(t, true);
+  const handleReactivate = (t) => setCompletion(t, false);
 
   const handleCancel = async (t) => {
     try {

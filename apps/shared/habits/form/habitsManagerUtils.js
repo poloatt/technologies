@@ -1,15 +1,5 @@
-import { HABIT_SECTION_OPTIONS, DEFAULT_HABIT_CONFIG } from './habitFormDefaults.js';
+import { DEFAULT_HABIT_CONFIG } from './habitFormDefaults.js';
 import { normalizeTimeOfDay } from '../../utils/timeOfDayUtils.js';
-import { resolveHabitSections, resolveSectionLabel } from '../domain/resolveHabitSections.js';
-
-export function buildHabitManagerSections(customSections = []) {
-  return resolveHabitSections(customSections).map((value) => ({
-    value,
-    label: resolveSectionLabel(value, customSections),
-  }));
-}
-
-export const SECTIONS = HABIT_SECTION_OPTIONS;
 
 export function getDefaultHabitConfig(habit = {}) {
   return {

@@ -107,8 +107,6 @@ export const modulos = [
     icon: TIEMPO_MODULE_ICON_KEY,
     path: '/tareas',
     subItems: [
-      { id: 'rutinas', title: 'Rutinas', icon: TIEMPO_ICON_KEYS.rutinas, path: '/rutinas', canAdd: true },
-      { id: 'objetivos', title: 'Objetivos', icon: TIEMPO_ICON_KEYS.objetivos, path: '/objetivos', canAdd: true },
       { id: 'tareas', title: 'Tareas', icon: TIEMPO_ICON_KEYS.tareas, path: '/tareas', canAdd: true },
     ]
   },

@@ -35,7 +35,6 @@ export default function AgendaWeekView({
   onToggleComplete,
   onSlotClick,
   onEventMove,
-  agendaView = 'ahora',
   showRutinaStrip = true,
 }) {
   const swipeRef = useAgendaSwipeNavigate('week');
@@ -154,7 +153,7 @@ export default function AgendaWeekView({
       </Box>
 
       {showRutinaStrip && (
-        <AgendaCalendarContextBar targetDate={selectedDate} agendaView={agendaView} />
+        <AgendaCalendarContextBar targetDate={selectedDate} />
       )}
 
       <CalendarDndContext

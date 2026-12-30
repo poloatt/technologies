@@ -3,7 +3,7 @@ export { TIEMPO_ICON_KEYS, TIEMPO_MODULE_ICON_KEY } from './tiempoIconKeys.js';
 import { resolveFlatModulePages, resolveFlatModulePagesMap } from './appNavResolver.js';
 
 /** Orden de secciones Foco (toolbar desktop y bottom nav móvil). */
-export const TIEMPO_NAV_ORDER = ['rutinas', 'objetivos', 'tareas'];
+export const TIEMPO_NAV_ORDER = ['tareas'];
 
 /** Mapa id → destino para TiempoToolbarRight (desde menuStructure vía appNavResolver). */
 export function getTiempoNavTargets() {

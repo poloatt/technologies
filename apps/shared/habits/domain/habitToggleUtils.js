@@ -75,6 +75,22 @@ export function computeFranjaToggleValue({
   return newObject;
 }
 
+/**
+ * Un toque sobre un icono que reúne varias franjas: marca la primera pendiente y,
+ * si ya están todas, las desmarca para volver a empezar.
+ */
+export function computeFranjaCycleValue({ itemValue, horariosConfig = [], franjas = [] }) {
+  const pending = franjas.find((franja) => !isFranjaCompleted(itemValue, franja));
+  return (pending ? [pending] : franjas).reduce(
+    (value, franja) => computeFranjaToggleValue({
+      itemValue: value,
+      horariosConfig,
+      normalizedHorario: franja,
+    }),
+    itemValue,
+  );
+}
+
 export function computeNextHabitValue({
   itemValue,
   itemConfig = {},

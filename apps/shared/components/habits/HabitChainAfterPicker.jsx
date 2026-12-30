@@ -1,4 +1,4 @@
-import React, { useMemo, useState, useCallback } from 'react';
+import React, { useMemo, useCallback } from 'react';
 import { Box, ButtonBase, Tooltip, Typography } from '@mui/material';
 import DragIndicatorIcon from '@mui/icons-material/DragIndicator';
 import {
@@ -12,10 +12,9 @@ import {
 } from '@dnd-kit/core';
 import { CSS } from '@dnd-kit/utilities';
 import { getIconByName } from '@shared/utils/iconConfig';
-import { buildHabitManagerSections } from '@shared/habits/form/habitsManagerUtils';
-import { normalizeHabitStep, stepsEqual } from '@shared/habits';
+import { groupHabitsByRoutine, normalizeHabitStep, stepsEqual } from '@shared/habits';
 import { HABIT_CHAIN_COPY } from '@shared/copy/agendaTerminology';
-import HabitGroupTabs from './HabitGroupTabs.jsx';
+import HabitFormSectionLabel from './HabitFormSectionLabel.jsx';
 import { FONT_SIZE } from '../../tipografia';
 
 function stepKey(section, habitId) {
@@ -239,11 +238,11 @@ function HabitPickRow({
 }
 
 /**
- * Multi-select minimal de hábitos con pestañas por grupo.
+ * Multi-select minimal de hábitos, en una sola lista agrupada por rutina.
  */
 export default function HabitChainAfterPicker({
   habits = {},
-  customSections = [],
+  habitChains = [],
   linkedSteps = [],
   onChange,
   excludeSection = '',
@@ -253,30 +252,15 @@ export default function HabitChainAfterPicker({
   pinSelectedAboveGroups = false,
   sortableSelected = false,
 }) {
-  const sections = useMemo(
-    () => buildHabitManagerSections(customSections),
-    [customSections],
-  );
-
-  const habitsBySection = useMemo(() => {
-    const map = {};
-    sections.forEach(({ value }) => {
-      map[value] = (habits[value] || [])
-        .filter((h) => h?.activo !== false)
-        .filter((h) => {
-          const id = h.id || h._id;
-          if (!id) return false;
-          if (value === excludeSection && id === excludeHabitId) return false;
-          return true;
-        })
-        .sort((a, b) => (a.orden || 0) - (b.orden || 0));
-    });
-    return map;
-  }, [habits, sections, excludeSection, excludeHabitId]);
-
-  const sectionsWithHabits = useMemo(
-    () => sections.filter(({ value }) => (habitsBySection[value]?.length || 0) > 0),
-    [sections, habitsBySection],
+  const groups = useMemo(
+    () => groupHabitsByRoutine(habits, habitChains)
+      .map((group) => ({
+        ...group,
+        items: group.items.filter(({ section, habitId, habit }) => habit.activo !== false
+          && !(section === excludeSection && habitId === excludeHabitId)),
+      }))
+      .filter((group) => group.items.length > 0),
+    [habits, habitChains, excludeSection, excludeHabitId],
   );
 
   const normalizedSteps = useMemo(
@@ -289,37 +273,12 @@ export default function HabitChainAfterPicker({
     [normalizedSteps],
   );
 
-  const selectedEntries = useMemo(
-    () => normalizedSteps.map((step) => {
-      const sectionHabits = habitsBySection[step.section] || [];
-      const habit = sectionHabits.find((entry) => (entry.id || entry._id) === step.habitId);
-      if (!habit) return null;
-      return { habit, section: step.section };
-    }).filter(Boolean),
-    [normalizedSteps, habitsBySection],
-  );
-
-  // Las pestañas y la lista de cada grupo incluyen siempre todos sus hábitos;
-  // los incluidos en la rutina solo se ven marcados.
-  const sectionsForTabs = sectionsWithHabits;
-
-  const [activeSection, setActiveSection] = useState(
-    () => sectionsForTabs[0]?.value || sectionsWithHabits[0]?.value || sections[0]?.value || 'bodyCare',
-  );
-
-  React.useEffect(() => {
-    if (!sectionsForTabs.some(({ value }) => value === activeSection)) {
-      setActiveSection(sectionsForTabs[0]?.value || sectionsWithHabits[0]?.value || sections[0]?.value || 'bodyCare');
-    }
-  }, [activeSection, sectionsForTabs, sectionsWithHabits, sections]);
-
-  const tabsStickySx = {
-    position: fillHeight ? 'relative' : 'sticky',
-    top: 0,
-    zIndex: 1,
-  };
-
-  const visibleHabits = habitsBySection[activeSection] || [];
+  const selectedEntries = useMemo(() => {
+    const items = groups.flatMap((group) => group.items);
+    return normalizedSteps
+      .map((step) => items.find((item) => stepsEqual(item, step)))
+      .filter(Boolean);
+  }, [normalizedSteps, groups]);
 
   const toggleHabit = (section, habitId) => {
     const step = { section, habitId };
@@ -354,7 +313,7 @@ export default function HabitChainAfterPicker({
 
   const canSortSelected = sortableSelected && pinSelectedAboveGroups && selectedEntries.length > 1;
 
-  if (sectionsWithHabits.length === 0) {
+  if (groups.length === 0) {
     return (
       <Typography variant="body2" color="text.secondary" sx={{ py: 1 }}>
         {HABIT_CHAIN_COPY.noHabitsAvailable}
@@ -432,110 +391,41 @@ export default function HabitChainAfterPicker({
         </Box>
       )}
 
-      {pinSelectedAboveGroups && sectionsForTabs.length > 0 ? (
-        <Box
-          sx={{
-            display: fillHeight ? 'flex' : 'block',
-            flexDirection: fillHeight ? 'column' : undefined,
-            flex: fillHeight ? 1 : undefined,
-            minHeight: fillHeight ? 0 : undefined,
-            borderTop: 1,
-            borderColor: 'divider',
-          }}
+      {pinSelectedAboveGroups && (
+        <Typography
+          variant="caption"
+          sx={{ ...PICKER_SECTION_LABEL_SX, pt: 0.75, borderTop: 1, borderColor: 'divider' }}
         >
-          <Typography
-            variant="caption"
-            sx={{
-              ...PICKER_SECTION_LABEL_SX,
-              pt: 0.75,
-            }}
-          >
-            {HABIT_CHAIN_COPY.addHabitsLabel}
-          </Typography>
-          <HabitGroupTabs
-            sections={sectionsForTabs}
-            value={activeSection}
-            onChange={setActiveSection}
-            sx={tabsStickySx}
-          />
-          <Box
-            role="listbox"
-            aria-multiselectable="true"
-            aria-label={HABIT_CHAIN_COPY.addHabitsLabel}
-            sx={{
-              pt: 0.75,
-              pb: 0.25,
-              flex: fillHeight ? 1 : undefined,
-              minHeight: fillHeight ? 0 : undefined,
-              maxHeight: fillHeight ? undefined : 200,
-              overflowY: 'auto',
-            }}
-          >
-            {visibleHabits.map((habit) => {
-              const habitId = habit.id || habit._id;
-              const key = stepKey(activeSection, habitId);
-              return (
-                <HabitPickRow
-                  key={key}
-                  habit={habit}
-                  selected={selectedKeys.has(key)}
-                  onToggle={(id) => toggleHabit(activeSection, id)}
-                />
-              );
-            })}
-
-            {visibleHabits.length === 0 && (
-              <Typography variant="body2" color="text.secondary" sx={{ py: 1, textAlign: 'center' }}>
-                {HABIT_CHAIN_COPY.emptySection}
-              </Typography>
-            )}
-          </Box>
-        </Box>
-      ) : (
-        <>
-          {sectionsForTabs.length > 0 && (
-            <HabitGroupTabs
-              sections={sectionsForTabs}
-              value={activeSection}
-              onChange={setActiveSection}
-              sx={tabsStickySx}
-            />
-          )}
-
-          <Box
-            role="listbox"
-            aria-multiselectable="true"
-            aria-label={HABIT_CHAIN_COPY.pickLabel}
-            sx={{
-              pt: 0.75,
-              pb: 0.25,
-              flex: fillHeight ? 1 : undefined,
-              minHeight: fillHeight ? 0 : undefined,
-              maxHeight: fillHeight ? undefined : 200,
-              overflowY: 'auto',
-            }}
-          >
-            {visibleHabits.map((habit) => {
-              const habitId = habit.id || habit._id;
-              const key = stepKey(activeSection, habitId);
-              return (
-                <HabitPickRow
-                  key={key}
-                  habit={habit}
-                  selected={selectedKeys.has(key)}
-                  onToggle={(id) => toggleHabit(activeSection, id)}
-                />
-              );
-            })}
-
-            {visibleHabits.length === 0 && (
-              <Typography variant="body2" color="text.secondary" sx={{ py: 1, textAlign: 'center' }}>
-                {HABIT_CHAIN_COPY.emptySection}
-              </Typography>
-            )}
-          </Box>
-        </>
+          {HABIT_CHAIN_COPY.addHabitsLabel}
+        </Typography>
       )}
+      <Box
+        role="listbox"
+        aria-multiselectable="true"
+        aria-label={HABIT_CHAIN_COPY.addHabitsLabel}
+        sx={{
+          pt: 0.75,
+          pb: 0.25,
+          flex: fillHeight ? 1 : undefined,
+          minHeight: fillHeight ? 0 : undefined,
+          maxHeight: fillHeight ? undefined : 200,
+          overflowY: 'auto',
+        }}
+      >
+        {groups.map((group) => (
+          <Box key={group.id ?? 'sin-rutina'} role="group" aria-label={group.label} sx={{ mb: 1 }}>
+            <HabitFormSectionLabel inset="pill">{group.label}</HabitFormSectionLabel>
+            {group.items.map(({ habit, habitId, section }) => (
+              <HabitPickRow
+                key={stepKey(section, habitId)}
+                habit={habit}
+                selected={selectedKeys.has(stepKey(section, habitId))}
+                onToggle={() => toggleHabit(section, habitId)}
+              />
+            ))}
+          </Box>
+        ))}
+      </Box>
     </Box>
   );
 }

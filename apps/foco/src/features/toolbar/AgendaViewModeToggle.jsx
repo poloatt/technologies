@@ -14,7 +14,7 @@ const OPTIONS = [
 ];
 
 /**
- * Selector "Semana | Día" para Agenda en la barra unificada (mismo slot que Ahora/Luego).
+ * Selector "Semana | Día" para Agenda en la barra unificada.
  * Estado sincronizado vía agendaCalendarState; cambia con agendaSetViewMode.
  */
 export default function AgendaViewModeToggle() {

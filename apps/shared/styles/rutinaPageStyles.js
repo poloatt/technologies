@@ -435,10 +435,15 @@ export const rutinaRoutineGroupPillSx = {
   bgcolor: 'transparent',
 };
 
+/** Alto fijo del título: la mitad queda dentro del pill y el cuerpo la recupera. */
+const ROUTINE_LABEL_HEIGHT_PX = 14;
+
 /** Título flotante sobre el borde, desplazado para no caer en la curva. */
 export const rutinaRoutineGroupPillLabelSx = {
   ...taskFormTipoFloatingLabelSx,
-  mx: 2.5,
+  height: ROUTINE_LABEL_HEIGHT_PX,
+  lineHeight: `${ROUTINE_LABEL_HEIGHT_PX}px`,
+  mx: 2,
   px: 0.5,
   maxWidth: 240,
   overflow: 'hidden',
@@ -452,9 +457,10 @@ export const rutinaRoutineGroupBodySx = {
   flexDirection: 'row',
   alignItems: 'center',
   gap: 0.75,
-  px: 1.75,
-  pb: 0.25,
+  px: 1,
   minWidth: 0,
+  // Los iconos quedan centrados entre el borde de arriba y el de abajo, con o sin título
+  'legend + &': { mt: `-${ROUTINE_LABEL_HEIGHT_PX / 2}px` },
 };
 
 export const rutinaStackCellSx = {

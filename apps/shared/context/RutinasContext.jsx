@@ -20,7 +20,7 @@ import {
   recordRutinaSectionDiff,
 } from '../undo/undoRecordingUtils';
 
-const SCOPES_WITH_SECTION_UNDO = new Set(['tareas', 'rutinas']);
+const SCOPES_WITH_RUTINA_UNDO = new Set(['tareas', 'rutinas']);
 
 import { HABIT_SECTIONS } from '@shared/habits';
 
@@ -556,7 +556,7 @@ export const RutinasProvider = ({ children }) => {
     const { day, record } = resolveRecord(rutinaId);
     if (!day) return;
 
-    if (recordUndo && undoScope && SCOPES_WITH_SECTION_UNDO.has(undoScope)) {
+    if (recordUndo && undoScope && SCOPES_WITH_RUTINA_UNDO.has(undoScope)) {
       const beforeSection = record?.[section] || {};
       recordRutinaSectionDiff(undoRecorder, rutinaId, section, beforeSection, { ...beforeSection, ...nextSectionData });
     }
@@ -618,7 +618,7 @@ export const RutinasProvider = ({ children }) => {
       });
       patchDay(day, (r) => mergeMarkResponse(r, response, section, settled));
 
-      if (undoScope && SCOPES_WITH_SECTION_UNDO.has(undoScope)) {
+      if (undoScope && SCOPES_WITH_RUTINA_UNDO.has(undoScope)) {
         entries.forEach(([itemId, newValue]) => {
           recordRutinaSectionAction(undoRecorder, {
             rutinaId: response?._id || rutinaId,
@@ -853,7 +853,7 @@ export const RutinasProvider = ({ children }) => {
         upsertRutina(await rutinasService.saveDay(targetDay, updateData));
       }
 
-      if (undoScope === 'rutinas') {
+      if (SCOPES_WITH_RUTINA_UNDO.has(undoScope)) {
         recordRutinaConfigAction(undoRecorder, {
           rutinaId: targetRutinaId,
           section,
@@ -896,7 +896,7 @@ export const RutinasProvider = ({ children }) => {
       const rutinaToDelete = rutinas.find((r) => r._id === rutinaId) || rutina;
       await rutinasService.deleteRutina(rutinaId);
       updateRutinas((list) => list.filter((r) => r._id !== rutinaId));
-      if (undoScope === 'rutinas' && rutinaToDelete) {
+      if (SCOPES_WITH_RUTINA_UNDO.has(undoScope) && rutinaToDelete) {
         recordRutinaCrudAction(undoRecorder, ACTION_TYPES.DELETE, null, rutinaToDelete);
       }
       enqueueSnackbar('Rutina eliminada correctamente', { variant: 'success' });

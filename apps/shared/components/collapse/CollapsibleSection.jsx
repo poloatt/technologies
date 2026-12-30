@@ -25,13 +25,11 @@ export default function CollapsibleSection({
   collapsible = false,
   expanded = true,
   onToggle,
-  chevronPosition = 'start',
   animated = false,
   withShadow = true,
   headerContent = null,
   headerLeading = null,
   headerTrailing = null,
-  onHeaderClick,
 }) {
   const { isMobile: isMobileResponsive, theme } = useResponsive();
   const isMobile = isMobileProp ?? isMobileResponsive;
@@ -56,23 +54,14 @@ export default function CollapsibleSection({
       headerLeading={headerLeading}
       headerTrailing={headerTrailing}
       collapsible={collapsible}
-      isMobile={isMobile}
+      showDivider={isExpanded}
       headerSx={headerSx}
-      onHeaderClick={onHeaderClick}
     />
   );
 
   return (
     <Shell {...shellProps}>
-      <Box
-        sx={{
-          borderBottom: isExpanded ? 1 : 0,
-          borderColor: 'divider',
-          flexShrink: 0,
-        }}
-      >
-        {headerContent ?? defaultHeader}
-      </Box>
+      {headerContent ?? defaultHeader}
       {animated ? (
         <Collapse in={isExpanded} {...collapsePanelProps}>
           <Box sx={{ bgcolor: layoutBg, ...sectionBodySx }}>{children}</Box>

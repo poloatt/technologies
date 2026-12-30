@@ -13,8 +13,6 @@ import {
   mapRutinaDoneEntriesToCarouselItems,
   filterRutinaDoneSectionEntries,
   isHabitMarkedCompleteForConfig,
-  RUTINA_SECTION_LABELS,
-  HABIT_SECTIONS,
   getHabitDisplayLabel,
 } from '@shared/habits';
 import { jest } from '@jest/globals';
@@ -938,14 +936,6 @@ describe('rutinaDesktopUtils', () => {
         ],
       };
       expect(getHabitDisplayLabel('bodyCare', 'bath', habits)).toBe('Mi ducha personalizada');
-    });
-  });
-
-  describe('RUTINA_SECTION_LABELS', () => {
-    it('has labels for all sections', () => {
-      HABIT_SECTIONS.forEach((section) => {
-        expect(RUTINA_SECTION_LABELS[section]).toBeTruthy();
-      });
     });
   });
 });

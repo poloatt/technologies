@@ -1,21 +1,18 @@
-import React, { useContext, useEffect } from 'react';
+import React, { useEffect } from 'react';
 import { Box } from '@mui/material';
 import { useUISettings } from '../context/UISettingsContext';
 import { useNavigate, Outlet, useLocation } from 'react-router-dom';
 import { useSidebar } from '../context/SidebarContext';
 import { useAuth } from '../context/AuthContext';
 import { Header, Toolbar, AgendaUnifiedBar } from '../navigation';
-import RutinaPageNavigationBar from '../navigation/RutinaPageNavigationBar.jsx';
 import { isUnifiedToolbarPath } from '../navigation/unifiedBarPaths';
 import {
   calculateTopPadding,
   getMainBottomPadding,
-  getRutinaPageMainMargin,
   shouldRenderAppSidebar,
   HEADER_CONFIG,
   FOOTER_CONFIG,
   SPACING,
-  isRutinasPath,
 } from '../config/uiConstants.js';
 import { Footer } from '../navigation';
 import { Sidebar, BottomNavigation } from '../navigation';
@@ -25,14 +22,6 @@ import { FormManagerProvider } from '../context/FormContext';
 import { GlobalFormEventListener } from '../context/GlobalFormEventListener';
 import useResponsive from '../hooks/useResponsive';
 import { useNavigationState } from '../utils/navigationUtils';
-import RutinasContext, { RutinasProvider } from '../context/RutinasContext';
-
-// Evita doble provider (p.ej. cuando el host app ya envuelve con RutinasProvider, como `apps/foco/src/App.jsx`)
-function MaybeRutinasProvider({ children }) {
-  const existing = useContext(RutinasContext);
-  if (existing) return children;
-  return <RutinasProvider>{children}</RutinasProvider>;
-}
 
 export function Layout() {
   const { isMobile, isTablet, isMobileOrTablet } = useResponsive();
@@ -71,10 +60,8 @@ export function Layout() {
   // En tablet/desktop la Toolbar siempre debe mostrarse (evita que quede "oculta" en pantallas medianas).
   const showToolbar = isMobile ? showEntityToolbarNavigation : true;
   const unifiedBar = isUnifiedToolbarPath(currentPath);
-  const isRutinasPage = isRutinasPath(currentPath);
-  const rutinasSubNav = unifiedBar && isRutinasPage;
-  const totalTopPadding = calculateTopPadding(showToolbar, unifiedBar, rutinasSubNav);
-  const sidebarTopPadding = calculateTopPadding(showToolbar, unifiedBar, false);
+  const totalTopPadding = calculateTopPadding(showToolbar, unifiedBar);
+  const sidebarTopPadding = calculateTopPadding(showToolbar, unifiedBar);
   const showHeader = !unifiedBar;
   const showLegacyToolbar = showToolbar && !unifiedBar;
   const showAgendaBar = unifiedBar;
@@ -86,9 +73,6 @@ export function Layout() {
   const shouldRenderSidebar = shouldRenderAppSidebar(isMobileOrTablet, currentPath);
 
   const getMainContentMargin = () => {
-    if (isRutinasPage) {
-      return getRutinaPageMainMargin(isMobileOrTablet, isOpen, sidebarWidth);
-    }
     if (isMobileOrTablet) {
       return 0;
     }
@@ -115,170 +99,83 @@ export function Layout() {
             <AgendaUnifiedBar currentPath={currentPath} />
           </Box>
         )}
-        {/* Toolbar + Sidebar + Main: envueltos por RutinasProvider cuando corresponde */}
-        {isRutinasPage ? (
-          <MaybeRutinasProvider>
-            {showAgendaBar && <RutinaPageNavigationBar />}
-            {/* Toolbar siempre se renderiza */}
-            {showLegacyToolbar && (
-              <Box sx={{ position: 'fixed', top: `${HEADER_CONFIG.height}px`, left: 0, width: '100vw', zIndex: 1399 }}>
-                <Toolbar 
-                  moduloActivo={moduloActivo}
-                  nivel1={nivel2}
-                  currentPath={currentPath}
-                />
-              </Box>
-            )}
-            {/* Sidebar */}
-            {isOpen !== undefined && shouldRenderSidebar && (
-              <Box
-                sx={{
-                  position: 'fixed',
-                  top: `${sidebarTopPadding}px`,
-                  left: 0,
-                  height: isMobile
-                    ? `calc(100vh - ${sidebarTopPadding}px - ${SPACING.bottomNavigationHeight}px)`
-                    : `calc(100vh - ${sidebarTopPadding}px - ${FOOTER_CONFIG.height}px)`,
-                  zIndex: 1100,
-                  width: isOpen ? sidebarWidth : collapsedWidth,
-                  transition: 'width 0.3s',
-                  bgcolor: 'background.default',
-                  borderRight: '1.5px solid #232323',
-                  overflow: 'hidden',
-                  display: 'block',
-                }}
-              >
-                <Sidebar moduloActivo={moduloActivo} nivel1Activo={nivel1Activo} />
-              </Box>
-            )}
-            {/* Main content */}
-            <Box
-              sx={{
-                position: 'fixed',
-                top: 0,
-                left: mainContentMargin,
-                right: 0,
-                bottom: mainScrollBottom,
-                pt: `${mainTopPadding}px`,
-                pb: isMobileOrTablet ? 2 : mainBottomPadding,
-                bgcolor: 'background.default',
-                overflowY: 'auto',
-                overflowX: 'hidden',
-                zIndex: 1,
-                scrollbarGutter: 'stable',
-                transition: 'left 0.3s',
-                '&::-webkit-scrollbar': {
-                  width: '8px',
-                },
-                '&::-webkit-scrollbar-track': {
-                  background: 'transparent',
-                },
-                '&::-webkit-scrollbar-thumb': {
-                  background: 'rgba(255, 255, 255, 0.1)',
-                  borderRadius: '4px',
-                },
-                '&::-webkit-scrollbar-thumb:hover': {
-                  background: 'rgba(255, 255, 255, 0.2)',
-                }
-              }}
-            >
-              <Box sx={{
-                width: '100%',
-                height: '100%',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: 0,
-                minHeight: 0,
-                border: 'none',
-                outline: 'none',
-                pb: { xs: 1, sm: 0 },
-              }}>
-                <Outlet />
-              </Box>
-              <CustomSnackbarProvider />
-            </Box>
-          </MaybeRutinasProvider>
-        ) : (
-          <>
-            {showLegacyToolbar && (
-              <Box sx={{ position: 'fixed', top: `${HEADER_CONFIG.height}px`, left: 0, width: '100vw', zIndex: 1399 }}>
-                <Toolbar 
-                  moduloActivo={moduloActivo}
-                  nivel1={nivel2}
-                  currentPath={currentPath}
-                />
-              </Box>
-            )}
-            {/* Sidebar */}
-            {isOpen !== undefined && shouldRenderSidebar && (
-              <Box
-                sx={{
-                  position: 'fixed',
-                  top: `${sidebarTopPadding}px`,
-                  left: 0,
-                  height: isMobile
-                    ? `calc(100vh - ${sidebarTopPadding}px - ${SPACING.bottomNavigationHeight}px)`
-                    : `calc(100vh - ${sidebarTopPadding}px - ${FOOTER_CONFIG.height}px)`,
-                  zIndex: 1100,
-                  width: isOpen ? sidebarWidth : collapsedWidth,
-                  transition: 'width 0.3s',
-                  bgcolor: 'background.default',
-                  borderRight: '1.5px solid #232323',
-                  overflow: 'hidden',
-                  display: 'block',
-                }}
-              >
-                <Sidebar moduloActivo={moduloActivo} nivel1Activo={nivel1Activo} />
-              </Box>
-            )}
-            {/* Main content */}
-            <Box
-              sx={{
-                position: 'fixed',
-                top: 0,
-                left: mainContentMargin,
-                right: 0,
-                bottom: mainScrollBottom,
-                pt: `${mainTopPadding}px`,
-                pb: isMobileOrTablet ? 2 : mainBottomPadding,
-                bgcolor: 'background.default',
-                overflowY: 'auto',
-                overflowX: 'hidden',
-                zIndex: 1,
-                scrollbarGutter: 'stable',
-                transition: 'left 0.3s',
-                '&::-webkit-scrollbar': {
-                  width: '8px',
-                },
-                '&::-webkit-scrollbar-track': {
-                  background: 'transparent',
-                },
-                '&::-webkit-scrollbar-thumb': {
-                  background: 'rgba(255, 255, 255, 0.1)',
-                  borderRadius: '4px',
-                },
-                '&::-webkit-scrollbar-thumb:hover': {
-                  background: 'rgba(255, 255, 255, 0.2)',
-                }
-              }}
-            >
-              <Box sx={{
-                width: '100%',
-                height: '100%',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: 0,
-                minHeight: 0,
-                border: 'none',
-                outline: 'none',
-                pb: { xs: 1, sm: 0 },
-              }}>
-                <Outlet />
-              </Box>
-              <CustomSnackbarProvider />
-            </Box>
-          </>
+        {showLegacyToolbar && (
+          <Box sx={{ position: 'fixed', top: `${HEADER_CONFIG.height}px`, left: 0, width: '100vw', zIndex: 1399 }}>
+            <Toolbar 
+              moduloActivo={moduloActivo}
+              nivel1={nivel2}
+              currentPath={currentPath}
+            />
+          </Box>
         )}
+        {/* Sidebar */}
+        {isOpen !== undefined && shouldRenderSidebar && (
+          <Box
+            sx={{
+              position: 'fixed',
+              top: `${sidebarTopPadding}px`,
+              left: 0,
+              height: isMobile
+                ? `calc(100vh - ${sidebarTopPadding}px - ${SPACING.bottomNavigationHeight}px)`
+                : `calc(100vh - ${sidebarTopPadding}px - ${FOOTER_CONFIG.height}px)`,
+              zIndex: 1100,
+              width: isOpen ? sidebarWidth : collapsedWidth,
+              transition: 'width 0.3s',
+              bgcolor: 'background.default',
+              borderRight: '1.5px solid #232323',
+              overflow: 'hidden',
+              display: 'block',
+            }}
+          >
+            <Sidebar moduloActivo={moduloActivo} nivel1Activo={nivel1Activo} />
+          </Box>
+        )}
+        {/* Main content */}
+        <Box
+          sx={{
+            position: 'fixed',
+            top: 0,
+            left: mainContentMargin,
+            right: 0,
+            bottom: mainScrollBottom,
+            pt: `${mainTopPadding}px`,
+            pb: isMobileOrTablet ? 2 : mainBottomPadding,
+            bgcolor: 'background.default',
+            overflowY: 'auto',
+            overflowX: 'hidden',
+            zIndex: 1,
+            scrollbarGutter: 'stable',
+            transition: 'left 0.3s',
+            '&::-webkit-scrollbar': {
+              width: '8px',
+            },
+            '&::-webkit-scrollbar-track': {
+              background: 'transparent',
+            },
+            '&::-webkit-scrollbar-thumb': {
+              background: 'rgba(255, 255, 255, 0.1)',
+              borderRadius: '4px',
+            },
+            '&::-webkit-scrollbar-thumb:hover': {
+              background: 'rgba(255, 255, 255, 0.2)',
+            }
+          }}
+        >
+          <Box sx={{
+            width: '100%',
+            height: '100%',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 0,
+            minHeight: 0,
+            border: 'none',
+            outline: 'none',
+            pb: { xs: 1, sm: 0 },
+          }}>
+            <Outlet />
+          </Box>
+          <CustomSnackbarProvider />
+        </Box>
         {isMobileOrTablet && <BottomNavigation />}
         {/* Footer health-check: solo desktop; en móvil compite con BottomNavigation */}
         {!isMobileOrTablet && (

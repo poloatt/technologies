@@ -9,14 +9,12 @@ import {
 import OpenInNewIcon from '@mui/icons-material/OpenInNew';
 import {
   TareaFormTipoSelector,
-  TAREA_FORM_TIPO_ALL,
   TAREA_FORM_TIPO_EVENTO_TAREA,
   TareaFormHeader,
   TareaFormFooter,
   TareaFormPriorityToggle,
   tareaFormTitleFieldSx,
   TareaFormHeaderTitleRow,
-  HabitFormTitleField,
   TAREA_FORM_HEADER_ACTION_GUTTER,
   TareaFormDialogShell,
   TareaFormAttachmentsSection,
@@ -26,11 +24,7 @@ import { useAuth } from '@shared/context/AuthContext';
 import TareaFormAdvancedFields from './TareaFormAdvancedFields';
 import TareaDelegateDialog from '../components/TareaDelegateDialog';
 import TareaFormDetailShell from './components/TareaFormDetailShell';
-import HabitFormFields from '@shared/components/habits/HabitFormFields.jsx';
-import { saveHabitFromForm } from '@shared/habits/form';
-import { useHabitFormState } from '../../habits/manager';
 import { useResponsive } from '@shared/hooks';
-import { useHabits, useRutinas } from '@shared/context';
 import { useSnackbar } from 'notistack';
 import clienteAxios from '@shared/config/axios';
 import {
@@ -79,20 +73,8 @@ const TareaForm = ({
 }) => {
   const { isMobile } = useResponsive();
   const { user } = useAuth();
-  const { habits, addHabit, fetchHabits } = useHabits();
-  const { updateUserHabitPreference } = useRutinas();
   const [isObjetivoFormOpen, setIsObjetivoFormOpen] = useState(false);
   const [delegateOpen, setDelegateOpen] = useState(false);
-  const {
-    habitSection,
-    setHabitSection,
-    habitIcon,
-    habitConfig,
-    handleConfigChange,
-    handleIconChange,
-    validateHabitForm,
-    resetHabitForm,
-  } = useHabitFormState();
   const [saving, setSaving] = useState(false);
   const { enqueueSnackbar } = useSnackbar();
   
@@ -129,7 +111,6 @@ const TareaForm = ({
   const [syncingToGoogle, setSyncingToGoogle] = useState(false);
   const { handleFileChange, removeFile } = useTareaFormAttachments(setFormData);
 
-  const isHabitMode = formData.tipo === 'HABITO';
   const isGoogleCalendarReadonly = useMemo(() => {
     const sync = formData.googleCalendarSync || initialData?.googleCalendarSync;
     const tipo = formData.tipo || initialData?.tipo;
@@ -145,7 +126,7 @@ const TareaForm = ({
       window.open(calendarHtmlLink, '_blank', 'noopener,noreferrer');
     }
   };
-  const canSelectHabit = !isEditing && !initialData?._id;
+  const canSelectTipo = !isEditing && !initialData?._id;
 
   useEffect(() => {
     if (open) {
@@ -164,7 +145,6 @@ const TareaForm = ({
         owners: initialData?.owners || [],
         usuario: initialData?.usuario,
       });
-      resetHabitForm();
       setErrors({});
     }
   }, [initialData, open, objetivoId]);
@@ -260,30 +240,6 @@ const TareaForm = ({
       else onClose?.();
       return;
     }
-    if (isHabitMode) {
-      if (!validateHabitForm(formData.titulo, errors, setErrors)) return;
-      setSaving(true);
-      try {
-        await saveHabitFromForm({
-          label: formData.titulo,
-          section: habitSection,
-          icon: habitIcon,
-          config: habitConfig,
-          habits,
-          addHabit,
-          updateUserHabitPreference,
-          fetchHabits,
-        });
-        enqueueSnackbar('Hábito creado', { variant: 'success' });
-        onClose();
-      } catch (error) {
-        enqueueSnackbar(error.message || 'Error al crear el hábito', { variant: 'error' });
-      } finally {
-        setSaving(false);
-      }
-      return;
-    }
-
     if (validateForm()) {
       try {
         // Si no hay objetivoId, significa que estamos en la vista de tareas
@@ -467,7 +423,7 @@ const TareaForm = ({
   const toolsSlot = hasTools
     ? actionsToolbar({
       onAttach: handleFileChange,
-      canGoogleSync: Boolean(isEditing && formData._id && !isHabitMode && !isGoogleCalendarReadonly),
+      canGoogleSync: Boolean(isEditing && formData._id && !isGoogleCalendarReadonly),
       handleSyncToGoogle,
       syncingToGoogle,
       googleTasksSync: formData.googleTasksSync,
@@ -533,43 +489,29 @@ const TareaForm = ({
             </Alert>
           )}
 
-          {hasTools && !isHabitMode && (
+          {hasTools && (
             <Box sx={{ mb: 1.25 }}>
               {toolsSlot}
             </Box>
           )}
 
-          {canSelectHabit && (
+          {canSelectTipo && (
             <TareaFormTipoSelector
               value={formData.tipo || 'TAREA'}
-              options={TAREA_FORM_TIPO_ALL}
+              options={TAREA_FORM_TIPO_EVENTO_TAREA}
               onChange={(v) => {
                 setFormData((prev) => ({ ...prev, tipo: v }));
-                if (v !== 'HABITO') setErrors({});
+                setErrors({});
               }}
               sx={{
-                mb: isHabitMode ? 1 : 1.5,
+                mb: 1.5,
                 pr: footerOutside ? 0 : TAREA_FORM_HEADER_ACTION_GUTTER,
               }}
             />
           )}
 
-          {isHabitMode ? (
-            <HabitFormTitleField
-              value={formData.titulo}
-              onChange={handleChange('titulo')}
-              icon={habitIcon}
-              onIconChange={(name) => handleIconChange(name, (field) => setErrors((e) => ({ ...e, [field]: undefined })))}
-              placeholder="Nombre del hábito"
-              error={!!errors.titulo}
-              iconError={!!errors.icon}
-              helperText={errors.titulo}
-              required
-              autoFocus
-            />
-          ) : (
-          <Box sx={{ position: 'relative', ...(!canSelectHabit ? { pt: 1.35 } : null) }}>
-            {!canSelectHabit && (
+          <Box sx={{ position: 'relative', ...(!canSelectTipo ? { pt: 1.35 } : null) }}>
+            {!canSelectTipo && (
               <TareaFormTipoSelector
                 value={formData.tipo || 'TAREA'}
                 options={TAREA_FORM_TIPO_EVENTO_TAREA}
@@ -608,24 +550,9 @@ const TareaForm = ({
               />
             </TareaFormHeaderTitleRow>
           </Box>
-          )}
         </TareaFormHeader>
 
         <Box sx={{ px: 2 }}>
-        {isHabitMode ? (
-          <HabitFormFields
-            section={habitSection}
-            onSectionChange={setHabitSection}
-            icon={habitIcon}
-            onIconChange={(name) => handleIconChange(name, (field) => setErrors((e) => ({ ...e, [field]: undefined })))}
-            config={habitConfig}
-            onConfigChange={handleConfigChange}
-            errors={errors}
-            showSection
-            showIconPicker={false}
-            showCadence
-          />
-        ) : (
         <TareaFormAdvancedFields
           formData={formData}
           setFormData={isGoogleCalendarReadonly ? () => {} : setFormData}
@@ -646,14 +573,11 @@ const TareaForm = ({
           showGoogleSyncToggle={!isGoogleCalendarReadonly}
           onToggleGoogleSync={isGoogleCalendarReadonly ? undefined : handleToggleGoogleSync}
         />
-        )}
 
-          {!isHabitMode && (
-            <TareaFormAttachmentsSection
-              archivos={formData.archivos}
-              onRemove={removeFile}
-            />
-          )}
+          <TareaFormAttachmentsSection
+            archivos={formData.archivos}
+            onRemove={removeFile}
+          />
         </Box>
 
         {!footerOutside && footerEl}

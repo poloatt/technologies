@@ -1,22 +1,27 @@
 import React, { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import { useLocation } from 'react-router-dom';
+import { addDays } from 'date-fns';
 import { Box, Typography } from '@mui/material';
-import { getTaskHorizonCopy } from '@shared/copy/agendaTerminology';
+import { TASK_HORIZON_COPY } from '@shared/copy/agendaTerminology';
 import { hubSectionTitleSx } from '@shared/styles/hubSectionStyles';
 import { SplitScreen } from '@shared/components/common';
+import { useRutinas } from '@shared/context';
+import ObjetivosDialogHost from '../../objetivos/ObjetivosDialogHost';
+import { RutinaDateHeroBar, RutinasPanel } from '../../rutinas';
 import TareasTable from './TareasTable';
 import { useTareasPageController } from './useTareasPageController';
+import useDaySwipe from './useDaySwipe';
 import { useTareasPageView } from './useTareasPageView';
 import TareasPageOverlays from './TareasPageOverlays';
 
 const AgendaCalendarPage = React.lazy(() => import('../../agenda/AgendaCalendarPage'));
 const TareaDetailPopup = React.lazy(() => import('./TareaDetailPopup'));
 
-function TaskHorizonColumnHeader({ view }) {
-  const copy = getTaskHorizonCopy(view);
+function TaskHorizonColumnHeader({ label }) {
   return (
     <Box sx={{ mb: 1, px: { xs: 0.5, sm: 0 }, flexShrink: 0 }}>
       <Typography variant="subtitle2" sx={{ ...hubSectionTitleSx, mb: 0 }}>
-        {copy.label}
+        {label}
       </Typography>
     </Box>
   );
@@ -58,10 +63,12 @@ function TareasListPageContent() {
     objetivos,
     refetchObjetivos,
     isMobile,
-    agendaView,
-    tareasAgenda,
-    tareasAhora,
+    tareasPorEstado,
     tareasLuego,
+    luegoFromToday,
+    otherDay,
+    isPastDay,
+    isFetchingDay,
     tareasTableCommonProps,
     isFormOpen,
     setIsFormOpen,
@@ -76,6 +83,28 @@ function TareasListPageContent() {
     deleteWithHistory,
   } = controller;
 
+  // Rutinas vive en el carrusel: al extenderlo ocupa el lugar de la lista de tareas. Solo su
+  // botón lo abre o lo cierra; cambiar de día conserva el estado en que esté.
+  const location = useLocation();
+  const { viewDate, setViewDate } = useRutinas();
+  const [rutinasOpen, setRutinasOpen] = useState(Boolean(location.state?.openRutinas));
+  const openRutinas = useCallback(() => setRutinasOpen(true), []);
+  const closeRutinas = useCallback(() => setRutinasOpen(false), []);
+
+  const listaDelDiaProps = {
+    otherDay,
+    dia: tareasPorEstado,
+    // Un día pasado es un registro: se lee de corrido
+    sinSecciones: isPastDay,
+    isFetching: otherDay ? isFetchingDay : isFetching,
+  };
+  const luegoProps = { luego: tareasLuego, luegoFromToday, isFetchingLuego: isFetching };
+
+  const swipeRef = useDaySwipe(useCallback(
+    (step) => setViewDate(addDays(viewDate, step)),
+    [setViewDate, viewDate],
+  ));
+
   const closeDesktopTask = useCallback(() => setDesktopOpenTask(null), []);
 
   const openFromAhora = useCallback((tarea) => {
@@ -89,20 +118,18 @@ function TareasListPageContent() {
   const openKey = desktopOpenTask ? taskKey(desktopOpenTask.tarea) : null;
   const openSource = desktopOpenTask?.sourceView ?? null;
 
-  const resolvedDesktopTarea = useMemo(() => {
-    if (!openKey || !openSource || !desktopOpenTask) return null;
-    const list = openSource === 'ahora' ? tareasAhora : tareasLuego;
-    const fresh = (Array.isArray(list) ? list : []).find((t) => taskKey(t) === openKey);
-    return fresh || desktopOpenTask.tarea;
-  }, [openKey, openSource, desktopOpenTask, tareasAhora, tareasLuego]);
+  const freshDesktopTarea = useMemo(() => {
+    if (!openKey) return null;
+    const list = openSource === 'ahora'
+      ? Object.values(tareasPorEstado).flat()
+      : tareasLuego.flatMap((grupo) => grupo.tareas);
+    return list.find((t) => taskKey(t) === openKey) || null;
+  }, [openKey, openSource, tareasPorEstado, tareasLuego]);
+  const resolvedDesktopTarea = freshDesktopTarea || desktopOpenTask?.tarea || null;
 
   useEffect(() => {
-    if (isMobile || !openKey || !openSource) return undefined;
-    const list = openSource === 'ahora' ? tareasAhora : tareasLuego;
-    const exists = (Array.isArray(list) ? list : []).some((t) => taskKey(t) === openKey);
-    if (!exists) setDesktopOpenTask(null);
-    return undefined;
-  }, [isMobile, openKey, openSource, tareasAhora, tareasLuego]);
+    if (!isMobile && openKey && !freshDesktopTarea) setDesktopOpenTask(null);
+  }, [isMobile, openKey, freshDesktopTarea]);
 
   useEffect(() => {
     if (isMobile) setDesktopOpenTask(null);
@@ -135,11 +162,14 @@ function TareasListPageContent() {
 
   return (
     <Box
+      ref={swipeRef}
       sx={{
         px: { xs: 1, sm: 2, md: 3 },
         width: '100%',
         flex: 1,
         minHeight: 0,
+        // Aprovecha el margen inferior del layout: lo de abajo queda junto a la navegación
+        mb: { xs: -1, sm: 0 },
         display: 'flex',
         flexDirection: 'column',
       }}
@@ -153,39 +183,53 @@ function TareasListPageContent() {
           flexDirection: 'column',
         }}
       >
+        <Box sx={{ px: { xs: 0, sm: 1 }, flexShrink: 0 }}>
+          <RutinaDateHeroBar />
+        </Box>
         <Box sx={scrollContainerSx} aria-busy={isFetching}>
           {isMobile ? (
             <Box sx={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
-              <TareasTable {...tareasTableCommonProps} tareas={tareasAgenda} agendaView={agendaView} />
+              {rutinasOpen ? (
+                <RutinasPanel onCollapse={closeRutinas} />
+              ) : (
+                <TareasTable
+                  {...tareasTableCommonProps}
+                  onExpandRutinas={openRutinas}
+                  {...listaDelDiaProps}
+                  {...(isPastDay ? null : luegoProps)}
+                />
+              )}
             </Box>
           ) : (
             <SplitScreen
               detail={desktopOpenTask ? renderDesktopDetail(openSource) : null}
               detailSide={openSource === 'luego' ? 'start' : 'end'}
-              start={(
+              start={rutinasOpen ? (
+                <RutinasPanel onCollapse={closeRutinas} />
+              ) : (
                 <>
-                  <TaskHorizonColumnHeader view="ahora" />
+                  <TaskHorizonColumnHeader label={otherDay ? TASK_HORIZON_COPY.dia : TASK_HORIZON_COPY.hoy} />
                   <Box sx={scrollableColumnSx}>
                     <TareasTable
                       {...tareasTableCommonProps}
-                      tareas={tareasAhora}
-                      agendaView="ahora"
                       suppressDetailPopup
                       onOpenTarea={openFromAhora}
+                      onExpandRutinas={openRutinas}
+                      {...listaDelDiaProps}
                     />
                   </Box>
                 </>
               )}
               end={(
                 <>
-                  <TaskHorizonColumnHeader view="luego" />
+                  <TaskHorizonColumnHeader label={TASK_HORIZON_COPY.luego} />
                   <Box sx={scrollableColumnSx}>
                     <TareasTable
                       {...tareasTableCommonProps}
-                      tareas={tareasLuego}
-                      agendaView="luego"
+                      {...luegoProps}
                       suppressDetailPopup
                       onOpenTarea={openFromLuego}
+                      showHabitCarousel={!otherDay}
                     />
                   </Box>
                 </>
@@ -217,15 +261,17 @@ function TareasListPageContent() {
 
 export function TareasListPage() {
   const pageView = useTareasPageView();
-  // Agenda monta su propio usePageWithHistory; no montar el de la lista.
-  if (pageView === 'agenda') {
-    return (
-      <Suspense fallback={null}>
-        <AgendaCalendarPage />
-      </Suspense>
-    );
-  }
-  return <TareasListPageContent />;
+  return (
+    <>
+      {/* Agenda monta su propio usePageWithHistory; no montar el de la lista. */}
+      {pageView === 'agenda' ? (
+        <Suspense fallback={null}>
+          <AgendaCalendarPage />
+        </Suspense>
+      ) : <TareasListPageContent />}
+      <ObjetivosDialogHost />
+    </>
+  );
 }
 
 export default TareasListPage;

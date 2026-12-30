@@ -3,8 +3,9 @@ export const OPEN_HABITS_MANAGER_EVENT = 'openHabitsManager';
 /** @deprecated Use OPEN_HABITS_MANAGER_EVENT */
 export const LEGACY_OPEN_HABIT_TEMPLATES_EVENT = 'openHabitTemplates';
 
-export function dispatchOpenHabitsManager() {
-  window.dispatchEvent(new CustomEvent(OPEN_HABITS_MANAGER_EVENT));
+/** `create`: abre directamente el diálogo para crear un hábito o una rutina. */
+export function dispatchOpenHabitsManager({ create = false } = {}) {
+  window.dispatchEvent(new CustomEvent(OPEN_HABITS_MANAGER_EVENT, { detail: { create } }));
 }
 
 export function listenOpenHabitsManager(handler) {

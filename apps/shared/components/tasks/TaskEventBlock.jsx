@@ -47,14 +47,13 @@ export default function TaskEventBlock({
     ? format(start, 'HH:mm', { locale: es })
     : null;
 
-  const timeRangeLabel = allDay
+  const hoursLabel = start && end
+    ? `${format(start, 'HH:mm', { locale: es })} – ${format(end, 'HH:mm', { locale: es })}`
+    : null;
+  const cardLabel = isEvento
     ? null
-    : (formatTaskCardSchedule(
-      { ...task, fechaInicio: start, fechaFin: end },
-      { isMobile: false, uppercase: false },
-    ) || (start && end
-      ? `${format(start, 'HH:mm', { locale: es })} – ${format(end, 'HH:mm', { locale: es })}`
-      : null));
+    : formatTaskCardSchedule({ ...task, fechaInicio: start, fechaFin: end });
+  const timeRangeLabel = allDay ? null : (cardLabel || hoursLabel);
 
   const showTaskToggle = Boolean(onToggleComplete) && !isEvento && !isVirtual;
   const durationMin = start && end

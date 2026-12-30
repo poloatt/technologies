@@ -10,7 +10,7 @@ describe('formatTaskCardSchedule', () => {
     const instant = new Date(2026, 5, 21, 14, 30, 0);
     const label = formatTaskCardSchedule(
       { fechaInicio: instant, fechaFin: instant },
-      { now: fixedNow, uppercase: false },
+      { now: fixedNow },
     );
     expect(label).toMatch(/21 jun/i);
     expect(label).toMatch(/14:30/);
@@ -23,7 +23,7 @@ describe('formatTaskCardSchedule', () => {
         fechaInicio: new Date(2026, 5, 21, 14, 30, 0),
         fechaFin: new Date(2026, 5, 21, 15, 36, 0),
       },
-      { now: fixedNow, uppercase: false },
+      { now: fixedNow },
     );
     expect(label).toMatch(/21 jun/i);
     expect(label).toMatch(/14:30 – 15:36/);
@@ -36,7 +36,7 @@ describe('formatTaskCardSchedule', () => {
         fechaInicio: new Date(2026, 5, 20, 10, 0, 0),
         fechaFin: new Date(2026, 5, 22, 18, 0, 0),
       },
-      { now: fixedNow, uppercase: false },
+      { now: fixedNow },
     );
     expect(label).toMatch(/20/i);
     expect(label).toMatch(/22/i);
@@ -50,7 +50,7 @@ describe('formatTaskCardSchedule', () => {
         fechaInicio: today,
         fechaFin: new Date(2026, 5, 21, 15, 36, 0),
       },
-      { now: fixedNow, uppercase: false },
+      { now: fixedNow },
     );
     expect(label).toBe('14:30 – 15:36');
     expect(label).not.toMatch(/jun/i);
@@ -59,7 +59,7 @@ describe('formatTaskCardSchedule', () => {
   test('returns empty when only due is today', () => {
     const label = formatTaskCardSchedule(
       { fechaVencimiento: new Date(2026, 5, 21, 12, 0, 0) },
-      { now: fixedNow, uppercase: false },
+      { now: fixedNow },
     );
     expect(label).toBe('');
   });
@@ -67,9 +67,9 @@ describe('formatTaskCardSchedule', () => {
   test('shows due when not today', () => {
     const label = formatTaskCardSchedule(
       { fechaVencimiento: new Date(2026, 5, 25, 12, 0, 0) },
-      { now: fixedNow, uppercase: false },
+      { now: fixedNow },
     );
-    expect(label).toMatch(/25/i);
+    expect(label).toBe('25 Jun');
   });
 });
 

@@ -5,8 +5,9 @@
 
 export const AGENDA_GLOSSARY = `
 TAREAS (horizonte de fechas) — agendaRules.js
-  taskHorizon.ahora / luego: filtro por fecha de vencimiento/inicio.
-  isInAhora, getBucketAhora, getBucketLuego.
+  Hoy: eventos, retrasadas y pendientes (getTasksForToday); otro día: getTasksForDay.
+  Los eventos de Google Calendar son de solo lectura: ni se completan ni se atrasan.
+  Luego: lo que vence después del día que se mira, por cercanía (getUpcomingGroups).
 
 HÁBITOS DIARIOS — habitTimeLogic / habitVisibilityEngine
   Ahora: sin franja o franja actual; franjas retrasadas del mismo día.
@@ -37,7 +38,7 @@ export const RUTINA_DAY_GROUP_COPY = {
   done: 'Hecho',
 };
 
-/** Subgrupos dentro de Hecho. */
+/** Título de la sección Hecho según el día; en el pasado, solo «Hecho». */
 export const RUTINA_DONE_GROUP_COPY = {
   doneToday: 'Hecho hoy',
   doneBefore: 'Hecho antes',
@@ -52,9 +53,6 @@ export const DAILY_CADENCE_SECTION_COPY = {
 
 /** Vista de registro histórico (días pasados). */
 export const RUTINA_HISTORICAL_COPY = {
-  unmarked: 'Sin marcar',
-  doneThatDay: 'Completado ese día',
-  doneBeforeThatDay: 'Completado antes',
   completionTooltip: (done, total) => `${done}/${total} completados ese día`,
 };
 
@@ -76,20 +74,23 @@ export const HABIT_CHAIN_COPY = {
   routineHabitsLabel: 'Hábitos de la rutina',
   addHabitsLabel: 'Hábitos a agregar',
   noHabitsAvailable: 'No hay otros hábitos disponibles para agregar.',
-  emptySection: 'No hay hábitos en este grupo',
   selectedCount: (n) => `${n} seleccionado${n === 1 ? '' : 's'}`,
 };
 
-export const TASK_HORIZON_COPY = {
-  ahora: {
-    label: 'Ahora',
-    ariaLabel: 'Horizonte de tareas: ahora',
-  },
-  luego: {
-    label: 'Luego',
-    ariaLabel: 'Horizonte de tareas: luego',
-  },
+/** Títulos de la lista de Tareas y de los tramos de «Luego». */
+export const TASK_HORIZON_COPY = { hoy: 'Ahora', dia: 'Tareas del día', luego: 'Luego' };
+
+export const UPCOMING_GROUP_COPY = {
+  siguiente: 'Día siguiente',
+  semana: 'Próximos 7 días',
+  mes: 'Próximos 30 días',
+  despues: 'Más adelante',
 };
+
+/** «Mañana» solo si se mira desde hoy. */
+export function getUpcomingGroupCopy(key, { fromToday = false } = {}) {
+  return key === 'siguiente' && fromToday ? 'Mañana' : UPCOMING_GROUP_COPY[key];
+}
 
 export const HABIT_SLOT_COPY = {
   ahora: {
@@ -118,10 +119,6 @@ export const HABIT_PERIODIC_COPY = {
   cadenciaDebt: 'Pendiente',
 };
 
-export function getTaskHorizonCopy(view) {
-  return TASK_HORIZON_COPY[view] || TASK_HORIZON_COPY.ahora;
-}
-
 export function getHabitSlotCopy(mode) {
   return HABIT_SLOT_COPY[mode] || HABIT_SLOT_COPY.ahora;
 }
@@ -136,5 +133,3 @@ export function getPeriodicCarouselCopy(mode, { isCadenciaDebt } = {}) {
   if (mode === 'luego') return HABIT_PERIODIC_COPY.luegoFlexible;
   return '';
 }
-
-export const TASK_HORIZON_GROUP_ARIA = 'Horizonte de tareas';

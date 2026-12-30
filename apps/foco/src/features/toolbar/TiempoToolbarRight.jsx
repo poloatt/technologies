@@ -6,7 +6,7 @@ import { getTiempoNavTargets, TIEMPO_NAV_ORDER } from '@shared/navigation/tiempo
 import useResponsive from '@shared/hooks/useResponsive';
 import { matchTiempoSection } from '@shared/navigation/tiempoToolbarPaths';
 
-/** Toolbar derecha: navegación Rutinas / Objetivos / Tareas (desktop). */
+/** Toolbar derecha: navegación de Foco (desktop). */
 export default function TiempoToolbarRight() {
   const navigate = useNavigate();
   const { pathname } = useLocation();

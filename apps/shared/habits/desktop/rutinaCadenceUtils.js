@@ -1,4 +1,4 @@
-import { resolveHabitSections, resolveSectionLabel } from '../domain/resolveHabitSections.js';
+import { resolveHabitSections } from '../domain/resolveHabitSections.js';
 import { resolveRutinaItemConfig } from '../domain/resolveRutinaItemConfig.js';
 import {
   RUTINA_CADENCE_BUCKETS,
@@ -600,87 +600,6 @@ export function groupSectionHabitsByFranjaSchedule(params) {
   };
 }
 
-/**
- * Secciones visibles del bucket Diario según la franja activa del día.
- * Hoy: «Ahora» = franja activa (+ pendientes anteriores); luego franjas futuras.
- * Histórico: Mañana → Tarde → Noche estáticos.
- */
-export function buildDailyCadenceDisplaySections({
-  groupsByKey = {},
-  activeFranja = 'MAÑANA',
-  isViewingToday = true,
-  labels = {},
-}) {
-  const ahoraLabel = labels.ahora || 'Ahora';
-
-  const group = (key) => groupsByKey[key] || null;
-  const labelOf = (key) => group(key)?.franjaLabel || getTimeOfDayLabel(key);
-
-  const staticSection = (key, { isActive = false } = {}) => ({
-    id: key,
-    label: labelOf(key),
-    group: group(key),
-    isActive,
-    franjaKey: key,
-  });
-
-  if (!isViewingToday) {
-    return VALID_TIME_OF_DAY.map((key) => staticSection(key));
-  }
-
-  const pastKeys = VALID_TIME_OF_DAY.filter(
-    (key) => VALID_TIME_OF_DAY.indexOf(key) < VALID_TIME_OF_DAY.indexOf(activeFranja),
-  );
-  const futureKeys = VALID_TIME_OF_DAY.filter(
-    (key) => VALID_TIME_OF_DAY.indexOf(key) > VALID_TIME_OF_DAY.indexOf(activeFranja),
-  );
-
-  const activeGroup = group(activeFranja);
-  const pastGroups = pastKeys.map((key) => group(key)).filter(Boolean);
-
-  const tagFranjaEntries = (entries, franjaKey, slot) => (entries || []).map((entry) => ({
-    ...entry,
-    franjaKey: entry.franjaKey || franjaKey,
-    franjaScheduleSlot: entry.franjaScheduleSlot || slot,
-  }));
-
-  const ahoraToday = [
-    ...tagFranjaEntries(activeGroup?.today, activeFranja, 'ahora'),
-    ...pastGroups.flatMap((g) => tagFranjaEntries(g.today, g.franjaKey, 'sinHacer')),
-  ];
-  const ahoraNotToday = [
-    ...(activeGroup?.notToday || []),
-    ...pastGroups.flatMap((g) => g.notToday || []),
-  ];
-  const ahoraDone = [
-    ...(activeGroup?.done || []),
-    ...pastGroups.flatMap((g) => g.done || []),
-  ];
-
-  const hasAhoraContent = ahoraToday.length > 0
-    || ahoraNotToday.length > 0
-    || ahoraDone.length > 0;
-
-  return [
-    {
-      id: 'AHORA',
-      label: ahoraLabel,
-      group: hasAhoraContent
-        ? {
-          franjaKey: activeFranja,
-          franjaLabel: ahoraLabel,
-          today: ahoraToday,
-          notToday: ahoraNotToday,
-          done: ahoraDone,
-        }
-        : null,
-      isActive: true,
-      franjaKey: activeFranja,
-    },
-    ...futureKeys.map((key) => staticSection(key)),
-  ];
-}
-
 function isWeeklyCadenceConfig(config = {}) {
   const tipo = (config?.tipo || 'DIARIO').toUpperCase();
   const periodo = (config?.periodo || 'CADA_DIA').toUpperCase();
@@ -853,7 +772,6 @@ export function groupRutinaHabitsByCadence({
       bucketsMap[bucketId].push({
         ...entry,
         section,
-        sectionLabel: resolveSectionLabel(section, customSections),
       });
     });
   });

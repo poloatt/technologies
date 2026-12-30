@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
 import { createSchema, commonFields } from './BaseSchema.js';
+import { resolveCompletionDate } from '../utils/taskCompletionDate.js';
 
 const subtareaSchema = new mongoose.Schema({
   titulo: {
@@ -117,6 +118,11 @@ const tareaSchema = createSchema({
   completada: {
     type: Boolean,
     default: false
+  },
+  /** Cuándo se completó. Las completadas antes de existir este campo no lo tienen. */
+  completadaEn: {
+    type: Date,
+    default: null
   },
   archivos: [{
     nombre: String,
@@ -496,6 +502,15 @@ tareaSchema.pre('findOneAndUpdate', async function() {
     incomingSync.syncStatus = 'synced';
   }
 
+  const completadaEn = resolveCompletionDate({
+    before: docToUpdate,
+    after: {
+      completada: patch.completada ?? (patch.estado !== undefined ? false : docToUpdate.completada),
+      estado: patch.estado ?? (patch.completada !== undefined ? null : docToUpdate.estado),
+    },
+  });
+  if (completadaEn !== undefined) patch.completadaEn = completadaEn;
+
   // findByIdAndUpdate no pasa por pre('save'): marcar el export cuando cambian campos locales
   if (incomingSync.enabled ?? prevSync.enabled) {
     const sameInstant = (a, b) => {
@@ -639,6 +654,20 @@ tareaSchema.pre('save', function(next) {
   next();
 });
 
+// Fecha de completado: va después de calcular el estado a partir de las subtareas
+tareaSchema.pre('save', function(next) {
+  if (this.isNew || this.isModified('completada') || this.isModified('estado')) {
+    const done = this.completada || this.estado === 'COMPLETADA';
+    const completadaEn = resolveCompletionDate({
+      before: { completada: Boolean(this.completadaEn) },
+      after: { completada: done },
+      googleCompleted: this.googleTasksSync?.completed,
+    });
+    if (completadaEn !== undefined) this.completadaEn = completadaEn;
+  }
+  next();
+});
+
 // Middleware para actualizar el estado del objetivo cuando cambia el estado de la tarea
 tareaSchema.post('save', async function() {
   if (!this.objetivo) return;
@@ -692,6 +721,7 @@ tareaSchema.statics.formatGoogleDueDateOnly = function formatGoogleDueDateOnly(d
 // Índices para acelerar las queries por rango de fechas de la agenda (Foco)
 tareaSchema.index({ usuario: 1, fechaVencimiento: 1 });
 tareaSchema.index({ usuario: 1, fechaInicio: 1 });
+tareaSchema.index({ usuario: 1, completadaEn: 1 });
 tareaSchema.index({ usuario: 1, estado: 1, fechaVencimiento: 1 });
 // Rama EVENTO del overlap query de la agenda (fechaInicio <= to, fechaFin >= from)
 tareaSchema.index({ usuario: 1, tipo: 1, fechaInicio: 1 });

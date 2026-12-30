@@ -4,6 +4,7 @@ import { HabitCounterBadge } from '../common/HabitCounterBadge';
 import {
   getHorarioForCarousel,
   isHabitFullyCompletedToday,
+  isHabitHorarioCompleted,
   resolveHabitIconPresentation,
   resolveDoneFranjaBadges,
   resolveHabitDeferralMenuOptions,
@@ -44,7 +45,9 @@ export default function HabitCarouselIconButton({
   currentTimeOfDay,
   rutinaHoy,
   mode = 'ahora',
-  displayHorario = null,
+  displayHorario: displayHorarioProp = null,
+  /** Varias franjas en un solo icono con sus insignias; un toque avanza a la siguiente. */
+  franjas = null,
   isCadenciaDebt = false,
   dense,
   interactive,
@@ -70,6 +73,12 @@ export default function HabitCarouselIconButton({
   const horariosConfig = Array.isArray(itemConfig?.horarios) ? itemConfig.horarios : [];
   const completadoHoy = itemValue !== undefined ? itemValue : false;
 
+  const groupsFranjas = franjas?.length > 1;
+  const isFranjaDone = (franja) => isHabitHorarioCompleted(completadoHoy, franja);
+  const displayHorario = groupsFranjas
+    ? (franjas.find((franja) => !isFranjaDone(franja)) || franjas[0])
+    : displayHorarioProp;
+
   const horarioToShow = displayHorario || getHorarioForCarousel(
     mode,
     horariosConfig,
@@ -88,7 +97,9 @@ export default function HabitCarouselIconButton({
 
   let isCompleted = false;
   if (showCompletionState) {
-    if (consolidateDoneFranjas && hasMultipleDaily && isObjectFormat && !displayHorario) {
+    if (groupsFranjas) {
+      isCompleted = franjas.every(isFranjaDone);
+    } else if (consolidateDoneFranjas && hasMultipleDaily && isObjectFormat && !displayHorario) {
       // Hecho cerrado (sin franjaKey): icono limpio, desmarca última franja al toggle.
       isCompleted = isHabitFullyCompletedToday(itemValue, horariosConfig);
     } else if (hasMultipleDaily && isObjectFormat && horarioToShow) {
@@ -130,7 +141,9 @@ export default function HabitCarouselIconButton({
   });
 
   const isDoneVisual = presentation.doneTone != null;
-  const statusLabel = isDoneVisual ? 'completado' : 'pendiente';
+  const statusLabel = groupsFranjas
+    ? franjas.map((franja) => `${franja.toLowerCase()} ${isFranjaDone(franja) ? 'hecha' : 'pendiente'}`).join(', ')
+    : (isDoneVisual ? 'completado' : 'pendiente');
   const isNotTodaySlot = showCompletionState
     && !isHistoricalDay
     && (carouselSlot === 'notToday' || (!carouselSlot && !isScheduled));
@@ -147,7 +160,7 @@ export default function HabitCarouselIconButton({
   const canQuickToggle = interactive && !requireExpand && !isNotTodaySlot;
   const canInteract = interactive && !isNotTodaySlot && !requireExpand;
   // Hecho cerrado sin franjaKey: no forzar horario de carrusel (desmarca la última).
-  const toggleHorario = (consolidateDoneFranjas && !displayHorario && fullyCompleted)
+  const toggleHorario = groupsFranjas ? franjas : (consolidateDoneFranjas && !displayHorario && fullyCompleted)
     ? null
     : (displayHorario || horarioToShow);
 
@@ -310,15 +323,15 @@ export default function HabitCarouselIconButton({
     </IconButton>
   );
 
-  const habitBadge = (child, reserveBadgeSpace = showCompletionState && !isNotTodaySlot) => (
+  const habitBadge = (child) => (
     <HabitCounterBadge
       config={itemConfig}
       currentTimeOfDay={currentTimeOfDay}
       displayHorario={completedFranjaBadges ? null : (displayHorario || horarioToShow)}
       completedHorarios={completedFranjaBadges}
+      franjas={franjas}
       size={dense && !iconFontSize ? 'small' : 'medium'}
       overlap="subtle"
-      reserveBadgeSpace={reserveBadgeSpace}
       rutina={rutinaHoy}
       section={section}
       itemId={itemId}
@@ -352,10 +365,7 @@ export default function HabitCarouselIconButton({
           }}
         >
           {wrapBadge
-            ? habitBadge(
-              renderedButton,
-              isDoneVisual ? false : (showCompletionState && !isNotTodaySlot),
-            )
+            ? habitBadge(renderedButton)
             : renderedButton}
         </Box>
       </Tooltip>
@@ -375,6 +385,7 @@ export default function HabitCarouselIconButton({
           section={section}
           itemId={itemId}
           itemValue={completadoHoy}
+          onToggleFranja={groupsFranjas ? (franja) => onToggle(section, itemId, franja) : null}
           onPostpone={() => {
             if (!menuState.canPostpone) return;
             const defer = onDefer || onPostpone;

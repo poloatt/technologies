@@ -30,24 +30,15 @@ export default function CollapseSectionLabel({
         ...shellSx,
       }}
     >
-      <Box
-        sx={{
-          borderBottom: showDivider && hasBody ? 1 : 0,
-          borderColor: 'divider',
-          flexShrink: 0,
-        }}
-      >
-        <CollapseSectionHeader
-          collapsible={false}
-          reserveChevronSpace
-          title={title}
-          count={count}
-          headerLeading={headerLeading}
-          headerTrailing={headerTrailing}
-          headerSx={headerSx}
-          isMobile={isMobile}
-        />
-      </Box>
+      <CollapseSectionHeader
+        collapsible={false}
+        showDivider={showDivider && hasBody}
+        title={title}
+        count={count}
+        headerLeading={headerLeading}
+        headerTrailing={headerTrailing}
+        headerSx={headerSx}
+      />
       {hasBody ? <Box sx={bodySx}>{children}</Box> : null}
     </Paper>
   );

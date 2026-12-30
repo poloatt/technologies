@@ -1,0 +1,74 @@
+import React, { useState } from 'react';
+import { IconButton } from '@mui/material';
+import CheckCircleOutlinedIcon from '@mui/icons-material/CheckCircleOutlined';
+import EventOutlinedIcon from '@mui/icons-material/EventOutlined';
+import ErrorOutlineOutlinedIcon from '@mui/icons-material/ErrorOutlineOutlined';
+import RadioButtonUncheckedIcon from '@mui/icons-material/RadioButtonUnchecked';
+import { RUTINA_HABIT_ICON_GLYPH } from '../../styles/rutinaIconTokens';
+import { TASK_ROW_ICON_SIZE } from '../../styles/taskListStyles';
+import {
+  isEventTask,
+  isGoogleCalendarEvent,
+  isTaskCancelled,
+  isTaskCompleted,
+  isTaskOverdue,
+} from '../../utils/agendaRules';
+import { THIN_LINE, thinOutline } from '../../utils/thinOutlineIcon';
+
+// El icono de tarea es más chico que el de hábito: se compensa para que la línea mida lo mismo
+const LINE = THIN_LINE * (parseFloat(RUTINA_HABIT_ICON_GLYPH.mobile) / parseFloat(TASK_ROW_ICON_SIZE.mobile));
+const CompletedIcon = thinOutline(CheckCircleOutlinedIcon, LINE);
+const OverdueIcon = thinOutline(ErrorOutlineOutlinedIcon, LINE);
+const PendingIcon = thinOutline(RadioButtonUncheckedIcon, LINE);
+const iconSx = { fontSize: TASK_ROW_ICON_SIZE.mobile, flexShrink: 0 };
+
+function StatusGlyph({ tarea }) {
+  if (isTaskCompleted(tarea)) {
+    return <CompletedIcon titleAccess="Completada" sx={{ ...iconSx, color: 'success.main' }} />;
+  }
+  if (isTaskCancelled(tarea)) return null;
+  if (isTaskOverdue(tarea)) {
+    return <OverdueIcon titleAccess="Retrasada" sx={{ ...iconSx, color: 'warning.main' }} />;
+  }
+  if (isEventTask(tarea)) {
+    const color = tarea.googleCalendarSync?.backgroundColor || 'text.secondary';
+    return <EventOutlinedIcon titleAccess="Evento" sx={{ ...iconSx, color }} />;
+  }
+  return <PendingIcon titleAccess="Pendiente" sx={{ ...iconSx, color: 'text.secondary' }} />;
+}
+
+// Zona táctil más grande que el icono, sin agrandar la fila: el margen negativo compensa el
+// padding, y se anula el tamaño mínimo que el tema da a los botones
+const buttonSx = { p: 1, m: -1, minWidth: 0, minHeight: 0, width: 'auto', height: 'auto', flexShrink: 0 };
+
+/**
+ * Estado de una tarea: check verde completada, «!» naranja retrasada, círculo gris de hoy o futura;
+ * un evento lleva un calendario, con su color de Google.
+ * Con `onToggle` es un botón que la completa o la reabre, salvo en eventos de Google (solo lectura).
+ */
+export default function TaskStatusIcon({ tarea, onToggle }) {
+  const [saving, setSaving] = useState(false);
+  if (!onToggle || isTaskCancelled(tarea) || isGoogleCalendarEvent(tarea)) return <StatusGlyph tarea={tarea} />;
+
+  const handleClick = async (event) => {
+    event.stopPropagation();
+    setSaving(true);
+    try {
+      await onToggle(tarea);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <IconButton
+      onClick={handleClick}
+      onTouchStart={(event) => event.stopPropagation()}
+      disabled={saving}
+      aria-label={isTaskCompleted(tarea) ? 'Marcar como pendiente' : 'Marcar como completada'}
+      sx={{ ...buttonSx, opacity: saving ? 0.4 : 1 }}
+    >
+      <StatusGlyph tarea={tarea} />
+    </IconButton>
+  );
+}

@@ -11,7 +11,7 @@ import {
 import { HABIT_ICON_DONE_TONE } from '../habits/presentation/habitIconPresentation.js';
 
 /** Grosor del anillo activo — proporcional al stroke MUI Outlined. */
-export const HABIT_ICON_ACTIVE_RING_WIDTH = 1.5;
+export const HABIT_ICON_ACTIVE_RING_WIDTH = 0.75;
 
 /** Escala del glifo outline dentro del círculo (aire vs anillo). */
 export const HABIT_ICON_OUTLINE_INSET_SCALE = 0.84;
@@ -55,7 +55,9 @@ function baseIconBoxSx(size, mr, resolvedGlyph, { outline = false, variant = nul
   };
 }
 
-/** Hecho hoy: filled plano, brillo pleno. */
+/** Hecho hoy: se distingue del pendiente por el relleno y algo más de luz, sin resplandor. */
+const DONE_TODAY_OPACITY = 0.86;
+
 function completedTodaySx(theme) {
   return {
     color: theme.palette.primary.main,
@@ -63,12 +65,12 @@ function completedTodaySx(theme) {
     border: 'none',
     borderStyle: 'none',
     borderColor: 'transparent',
-    opacity: 1,
-    filter: `drop-shadow(0 0 4px ${alpha(theme.palette.primary.main, 0.55)})`,
+    opacity: DONE_TODAY_OPACITY,
+    filter: 'none',
     '&:hover': {
       color: theme.palette.primary.main,
       bgcolor: alpha(theme.palette.primary.main, 0.08),
-      filter: `drop-shadow(0 0 5px ${alpha(theme.palette.primary.main, 0.65)})`,
+      opacity: 1,
     },
   };
 }
@@ -206,7 +208,7 @@ export function getHabitCarouselIconButtonSx({
     ...(dashed ? { borderStyle: 'dashed' } : null),
     '&.Mui-disabled': tone || variant === 'completedToday' || variant === 'completedBefore'
       ? {
-        opacity: (tone === HABIT_ICON_DONE_TONE.BEFORE || variant === 'completedBefore') ? 0.42 : 1,
+        opacity: (tone === HABIT_ICON_DONE_TONE.BEFORE || variant === 'completedBefore') ? 0.42 : DONE_TODAY_OPACITY,
         color: 'primary.main',
         bgcolor: 'transparent',
       }

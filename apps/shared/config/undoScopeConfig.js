@@ -10,7 +10,7 @@ export const UNDO_SCOPES = {
     paths: ['/objetivos'],
   },
   tareas: {
-    entities: ['tarea', 'rutina_section'],
+    entities: ['tarea', 'rutina', 'rutina_section', 'rutina_config', 'habit'],
     paths: ['/tareas'],
   },
   rutinas: {

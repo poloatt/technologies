@@ -145,7 +145,7 @@ export function getCajaBottomNavItems() {
 
 /**
  * Ítems para bottom nav móvil.
- * - Foco: páginas hijas (Rutinas, Objetivos, Tareas).
+ * - Foco: páginas hijas (Tareas).
  * - Pulso: secciones del menú (Data, Nutrición, Lab).
  * - Caja: ramas parent (Finanzas / Propiedades / Inventario).
  * El switcher de apps vive en AppsButton / sidebar, no en el footer.

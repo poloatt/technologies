@@ -28,7 +28,6 @@ export default function RoutineAssignmentFields({
   habits = {},
   currentSection = '',
   currentHabitId = null,
-  customSections = [],
   error,
   showDivider = false,
   showPicker = true,
@@ -130,7 +129,7 @@ export default function RoutineAssignmentFields({
           >
             <HabitChainAfterPicker
               habits={habits}
-              customSections={customSections}
+              habitChains={habitChains}
               linkedSteps={config.linkedSteps || []}
               excludeSection={currentSection}
               excludeHabitId={currentHabitId}

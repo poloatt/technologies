@@ -6,12 +6,19 @@ import { listenOpenHabitsManager } from './openHabitsManager';
 export default function HabitsManagerHost() {
   const [open, setOpen] = useState(false);
 
-  useEffect(() => listenOpenHabitsManager(() => setOpen(true)), []);
+  const [creating, setCreating] = useState(false);
+
+  useEffect(() => listenOpenHabitsManager((event) => (
+    event.detail?.create ? setCreating(true) : setOpen(true)
+  )), []);
 
   return (
     <HabitsManager
       open={open}
       onClose={() => setOpen(false)}
+      creating={creating}
+      onCreatingClose={() => setCreating(false)}
+      onCreated={() => setOpen(true)}
     />
   );
 }

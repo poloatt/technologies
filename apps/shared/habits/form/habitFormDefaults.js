@@ -1,11 +1,4 @@
 import { normalizeTimeOfDay } from '../../utils/timeOfDayUtils.js';
-import { HABIT_SECTIONS } from '../domain/habitSectionIds.js';
-import { RUTINA_SECTION_LABELS } from '../desktop/rutinaDesktopUtils.js';
-
-export const HABIT_SECTION_OPTIONS = HABIT_SECTIONS.map((value) => ({
-  value,
-  label: RUTINA_SECTION_LABELS[value] || value,
-}));
 
 export const DEFAULT_HABIT_CONFIG = {
   tipo: 'DIARIO',

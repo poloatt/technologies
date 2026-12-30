@@ -1,28 +1,50 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore,
+} from 'react';
 import { addDays, addWeeks, endOfDay, endOfWeek, startOfDay, startOfWeek } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { CADENCIA_WEEK_STARTS_ON } from '@shared/habits';
 import { useSnackbar } from 'notistack';
 import { normalizeTaskList } from '@shared/utils/taskListUtils';
+import { getTasksForDay } from '@shared/utils/agendaRules';
 import { getNormalizedToday } from '@shared/utils/dateUtils';
 import { fetchTasksForAgendaRange } from '../api/tasksApi';
 
 const AGENDA_TTL_MS = 30000;
 const agendaCache = new Map();
 const agendaInFlight = new Map();
+const agendaListeners = new Set();
+/** Sube con cada cambio local: una respuesta pedida antes ya no vale. */
+let agendaEpoch = 0;
+
+function subscribeAgenda(listener) {
+  agendaListeners.add(listener);
+  return () => agendaListeners.delete(listener);
+}
+
+function notifyAgenda() {
+  agendaListeners.forEach((listener) => listener());
+}
 
 function loadAgendaRange(rangeKey, { from, to, includeCompleted, force = false }) {
   if (!force && agendaInFlight.has(rangeKey)) {
     return agendaInFlight.get(rangeKey);
   }
+  const epoch = agendaEpoch;
+  const release = () => {
+    if (agendaInFlight.get(rangeKey) === promise) agendaInFlight.delete(rangeKey);
+  };
   const promise = fetchTasksForAgendaRange({ from, to, includeCompleted })
     .then((docs) => {
+      if (epoch !== agendaEpoch) {
+        release();
+        return loadAgendaRange(rangeKey, { from, to, includeCompleted });
+      }
       agendaCache.set(rangeKey, { docs, timestamp: Date.now() });
+      notifyAgenda();
       return docs;
     })
-    .finally(() => {
-      agendaInFlight.delete(rangeKey);
-    });
+    .finally(release);
   agendaInFlight.set(rangeKey, promise);
   return promise;
 }
@@ -95,10 +117,16 @@ export function useTasksForCalendar(selectedDate, viewMode = 'week') {
   const rangeRef = useRef({ rangeKey, range, includeCompleted });
   rangeRef.current = { rangeKey, range, includeCompleted };
 
+  // Al salir de la Agenda se vence la caché: pudo mover tareas sin actualizarla
+  useEffect(() => () => {
+    agendaCache.forEach((cached) => { cached.timestamp = 0; });
+  }, []);
+
   const refetch = useCallback(async () => {
     const { rangeKey: key, range: r, includeCompleted: inc } = rangeRef.current;
     setIsFetching(true);
     try {
+      agendaEpoch += 1;
       agendaCache.clear();
       const docs = await loadAgendaRange(key, {
         from: r.start,
@@ -193,5 +221,86 @@ export function useTasksForCalendar(selectedDate, viewMode = 'week') {
     range,
     refetch,
     includeCompleted,
+  };
+}
+
+/** Las tareas y eventos del día, sin duplicados de serie. Se deduplica por día: en toda la semana, el
+ * ancla de una serie taparía sus otras instancias. */
+function selectDay(docs, day) {
+  const ofDay = new Set(Object.values(getTasksForDay(docs, day)).flat());
+  return getTasksForDay(normalizeTaskList(docs.filter((task) => ofDay.has(task))), day);
+}
+
+/**
+ * Tareas de un día, para pasar de un día a otro sin esperar a la red: se carga la semana
+ * entera (más la anterior y la siguiente) y cada día sale de la caché en el mismo render.
+ */
+export function useTasksForDay(day) {
+  const { enqueueSnackbar } = useSnackbar();
+  const range = computeRange(day, 'week');
+  const rangeKey = rangeKeyOf(range, true);
+  const entry = useSyncExternalStore(subscribeAgenda, () => agendaCache.get(rangeKey));
+  const docs = entry?.docs;
+  const [failedKey, setFailedKey] = useState(null);
+
+  const tareasDelDia = useMemo(() => selectDay(docs || [], day), [docs, day]);
+
+  const dayRef = useRef(day);
+  useEffect(() => { dayRef.current = day; }, [day]);
+
+  const prefetchAround = useCallback((base) => {
+    prefetchAgendaRange(computeRange(addWeeks(base, -1), 'week'), true);
+    prefetchAgendaRange(computeRange(addWeeks(base, 1), 'week'), true);
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    const week = computeRange(day, 'week');
+    const key = rangeKeyOf(week, true);
+    const cached = peekAgendaCache(key);
+    if (cached) {
+      prefetchAgendaRange(week, true);
+      prefetchAround(day);
+      return undefined;
+    }
+    setFailedKey(null);
+    const loading = loadAgendaRange(key, { from: week.start, to: week.end, includeCompleted: true });
+    prefetchAround(day);
+    loading
+      .catch(() => {
+        if (cancelled) return;
+        setFailedKey(key);
+        enqueueSnackbar('Error al cargar las tareas del día', { variant: 'error' });
+      });
+    return () => { cancelled = true; };
+  }, [day, prefetchAround, enqueueSnackbar]);
+
+  /** Aplica el cambio en todas las semanas en caché: una tarea puede verse en más de una. */
+  const setTasks = useCallback((updater) => {
+    agendaEpoch += 1;
+    agendaCache.forEach((cached, key) => {
+      agendaCache.set(key, { ...cached, docs: updater(cached.docs) });
+    });
+    notifyAgenda();
+  }, []);
+
+  /** Lo que hay en caché sigue a la vista, vencido, mientras se vuelve a pedir. */
+  const refetch = useCallback(async () => {
+    const base = dayRef.current;
+    const week = computeRange(base, 'week');
+    agendaEpoch += 1;
+    agendaCache.forEach((cached) => { cached.timestamp = 0; });
+    const fresh = await loadAgendaRange(rangeKeyOf(week, true), {
+      from: week.start, to: week.end, includeCompleted: true, force: true,
+    });
+    prefetchAround(base);
+    return fresh;
+  }, [prefetchAround]);
+
+  return {
+    tareasDelDia,
+    setTasks,
+    isFetching: !entry && failedKey !== rangeKey,
+    refetch,
   };
 }

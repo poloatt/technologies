@@ -7,9 +7,9 @@ import {
   taskFormTitleFieldSx,
 } from '@shared/components/forms/tareaFormUi';
 import HabitChainAfterPicker from '@shared/components/habits/HabitChainAfterPicker.jsx';
-import HabitGroupTabs from '@shared/components/habits/HabitGroupTabs.jsx';
 import { normalizeHabitStep } from '@shared/habits';
 import HabitsManagerMobileChangeButton from './HabitsManagerMobileChangeButton';
+import HabitsManagerRoutineTabs from './HabitsManagerRoutineTabs';
 
 function EmptyRoutineDetail({
   showMobileChange = false,
@@ -79,7 +79,7 @@ export default function HabitsManagerRoutineDetail({
   chainId,
   draft,
   habits = {},
-  customSections = [],
+  habitChains = [],
   loading = false,
   saving = false,
   isDirty = false,
@@ -132,8 +132,8 @@ export default function HabitsManagerRoutineDetail({
     >
     {showRoutineTabs ? (
       <Box sx={{ px: 2, pt: 1, flexShrink: 0 }}>
-        <HabitGroupTabs
-          sections={routineOptions}
+        <HabitsManagerRoutineTabs
+          options={routineOptions}
           value={chainId}
           onChange={onSelectRoutine}
         />
@@ -186,7 +186,7 @@ export default function HabitsManagerRoutineDetail({
         >
           <HabitChainAfterPicker
             habits={habits}
-            customSections={customSections}
+            habitChains={habitChains}
             linkedSteps={steps}
             onChange={(linkedSteps) => onDraftChange?.({ steps: linkedSteps })}
             flat

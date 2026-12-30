@@ -1,6 +1,27 @@
 import React, { useCallback, useEffect, useRef, useState, useMemo } from 'react';
 import { Box } from '@mui/material';
 import { alpha, useTheme } from '@mui/material/styles';
+import ChevronLeftIcon from '@mui/icons-material/ChevronLeft';
+import ChevronRightIcon from '@mui/icons-material/ChevronRight';
+
+/** Señal de que hay más hábitos hacia ese lado; queda sobre el borde desvanecido. */
+function MoreHint({ side }) {
+  const Icon = side === 'left' ? ChevronLeftIcon : ChevronRightIcon;
+  return (
+    <Icon
+      aria-hidden
+      sx={{
+        position: 'absolute',
+        [side]: -8,
+        top: 'calc(50% - 8px)',
+        zIndex: 2,
+        fontSize: 16,
+        color: 'text.secondary',
+        pointerEvents: 'none',
+      }}
+    />
+  );
+}
 
 /**
  * Carril horizontal con bordes de inicio/fin, fades y centrado cuando cabe.
@@ -15,6 +36,8 @@ export default function HabitCarouselScrollTrack({
   mergeScrollRef,
   observeKey = '',
   centerWhenFits = false,
+  /** Barras verticales en el inicio y el fin del carril; sin ellas, flechas donde hay más. */
+  showEdgeCaps = true,
   children,
 }) {
   const themeFromHook = useTheme();
@@ -59,8 +82,8 @@ export default function HabitCarouselScrollTrack({
     };
   }, [itemCount, observeKey, updateEdgeState]);
 
-  const showStartCap = edgeState.hasOverflow && edgeState.atStart;
-  const showEndCap = edgeState.hasOverflow && edgeState.atEnd;
+  const showStartCap = showEdgeCaps && edgeState.hasOverflow && edgeState.atStart;
+  const showEndCap = showEdgeCaps && edgeState.hasOverflow && edgeState.atEnd;
 
   const trackSx = useMemo(() => ({
     ...scrollTrackSx,
@@ -77,7 +100,7 @@ export default function HabitCarouselScrollTrack({
         minWidth: 0,
         width: '100%',
         maxWidth: '100%',
-        overflow: 'hidden',
+        overflow: showEdgeCaps ? 'hidden' : 'visible',
         borderLeft: showStartCap ? `2px solid ${alpha(theme.palette.primary.main, 0.45)}` : 'none',
         borderRight: showEndCap ? `2px solid ${alpha(theme.palette.text.disabled, 0.35)}` : 'none',
         borderRadius: (showStartCap || showEndCap) ? 0.5 : 0,
@@ -86,6 +109,8 @@ export default function HabitCarouselScrollTrack({
         transition: 'border-color 0.15s ease, padding 0.15s ease',
       }}
     >
+      {!showEdgeCaps && edgeState.hintLeft && <MoreHint side="left" />}
+      {!showEdgeCaps && edgeState.hintRight && <MoreHint side="right" />}
       {edgeState.hintLeft && (
         <Box
           aria-hidden

@@ -66,7 +66,7 @@ function buildUserAccessClause(userId) {
   };
 }
 
-function buildOverlapQuery(userId, from, to, extraClauses = []) {
+function buildOverlapQuery(userId, from, to, extraClauses = [], { completedInRange = false } = {}) {
   return {
     $and: [
       buildUserAccessClause(userId),
@@ -79,6 +79,11 @@ function buildOverlapQuery(userId, from, to, extraClauses = []) {
             fechaInicio: { $lte: to },
             fechaFin: { $gte: from },
           },
+          // Completadas ese día aunque vencieran otro
+          ...(completedInRange ? [
+            { completadaEn: { $gte: from, $lte: to } },
+            { 'googleTasksSync.completed': { $gte: from, $lte: to } },
+          ] : []),
         ],
       },
       ...extraClauses,
@@ -123,7 +128,7 @@ export async function getTareasForAgendaRange(userId, rangeFrom, rangeTo, option
 
   const [{ series, anchorsBySerie }, realDocs] = await Promise.all([
     seriesWithAnchorsPromise,
-    Tareas.find(buildOverlapQuery(userId, from, to, extraClauses))
+    Tareas.find(buildOverlapQuery(userId, from, to, extraClauses, options))
       .select('-googleDueHistory -archivos -googleTasksSync.syncErrors')
       .populate('objetivo', 'nombre estado')
       .populate('owners', 'nombre email')
@@ -233,14 +238,17 @@ export function filterDocsForListView(docs, options = {}, now = new Date()) {
 
 /**
  * Lista agenda (/tareas): rango acotado + virtuales, sin paginar todo el universo.
+ * Los eventos de Google Calendar van solo con `includeCalendarEvents`.
  */
 export async function getTareasForListRange(userId, rangeFrom, rangeTo, options = {}) {
   const docs = await getTareasForAgendaRange(userId, rangeFrom, rangeTo, {
     excludeCancelled: true,
     excludeCompletedNonRecurring: options.includeCompleted !== true,
   });
-  const withoutCalendarEvents = docs.filter((d) => !isGoogleCalendarImportedEvent(d));
-  return filterDocsForListView(withoutCalendarEvents, options);
+  const visibles = options.includeCalendarEvents === true
+    ? docs
+    : docs.filter((d) => !isGoogleCalendarImportedEvent(d));
+  return filterDocsForListView(visibles, options);
 }
 
 export { buildOverlapQuery };

@@ -1,5 +1,4 @@
 import { alpha } from '@mui/material/styles';
-import { getEstadoColor } from '../components/common/StatusSystem';
 import {
   HUB_SECTION,
   hubSectionBg,
@@ -15,8 +14,8 @@ import {
 import { TASK_PILL_HEIGHT_PX } from '../utils/calendar/calendarLayout';
 import { FONT_SIZE } from '../tipografia';
 
-/** Ancho de la barra de acento por estado (borde izquierdo). */
-export const TASK_ACCENT_BAR_WIDTH = 4;
+/** Tamaño de los iconos de una fila de tarea. */
+export const TASK_ROW_ICON_SIZE = { mobile: '1.1rem', desktop: '1rem' };
 
 /** Tokens de superficie para listas de tareas (alineados con hub / rutinas). */
 export function getTaskSurfaceTokens(theme) {
@@ -47,22 +46,6 @@ export function getTaskSurfaceTokens(theme) {
   };
 }
 
-export function normalizeTaskEstado(estado) {
-  return String(estado || '').toUpperCase();
-}
-
-/** Tokens de color por estado de tarea (StatusSystem + fondos suaves). */
-export function getTaskEstadoTokens(theme, estado) {
-  const e = normalizeTaskEstado(estado);
-  const main = getEstadoColor(e, 'TAREA') || getEstadoColor('PENDIENTE', 'TAREA');
-
-  return {
-    main,
-    softBg: theme.palette.mode === 'dark' ? alpha(main, 0.10) : alpha(main, 0.08),
-    softBorder: theme.palette.mode === 'dark' ? alpha(main, 0.35) : alpha(main, 0.28),
-  };
-}
-
 /** Shell de grupo por período (HOY, MAÑANA, etc.) — patrón hub section. */
 export function getTaskGroupShellSx(isMobile = false) {
   return {
@@ -74,6 +57,47 @@ export function getTaskGroupShellSx(isMobile = false) {
     width: '100%',
     minHeight: 0,
     boxShadow: (theme) => theme.shadows[1],
+  };
+}
+
+/** Filas que una sección abierta muestra como mínimo aunque compita por el alto. */
+const STATUS_SECTION_MIN_ROWS = 2;
+
+/** Reparto del alto entre secciones de estado: solo ceden las largas, y desplazan por dentro. */
+export function getTaskStatusSectionSx({ expanded, count }) {
+  const canShrink = expanded && count > STATUS_SECTION_MIN_ROWS;
+  return {
+    shell: {
+      mb: 0,
+      display: 'flex',
+      flexDirection: 'column',
+      flex: canShrink ? '0 1 auto' : '0 0 auto',
+      minHeight: canShrink ? HUB_SECTION.headerHeight + 72 : 0,
+    },
+    // La barra no le quita ancho a las filas: así las fechas siguen en línea con la cabecera
+    content: {
+      minHeight: 0,
+      overflowY: 'auto',
+      overflowX: 'hidden',
+      scrollbarWidth: 'none',
+      '&::-webkit-scrollbar': { display: 'none' },
+      // Sombra en el borde donde quedan filas ocultas: las dos primeras capas se desplazan
+      // con el contenido y la tapan al llegar al tope
+      backgroundImage: ({ palette }) => {
+        const bg = palette.background.default;
+        const shade = alpha(palette.text.primary, 0.2);
+        return [
+          `linear-gradient(${bg}, ${bg})`,
+          `linear-gradient(${bg}, ${bg})`,
+          `linear-gradient(to bottom, ${shade}, transparent)`,
+          `linear-gradient(to top, ${shade}, transparent)`,
+        ].join(', ');
+      },
+      backgroundPosition: 'top, bottom, top, bottom',
+      backgroundSize: '100% 16px',
+      backgroundRepeat: 'no-repeat',
+      backgroundAttachment: 'local, local, scroll, scroll',
+    },
   };
 }
 
@@ -110,7 +134,7 @@ export function getTaskRowTitleSx(isMobile = false, completed = false) {
     fontSize: isMobile ? FONT_SIZE.md : TASK_FORM_BODY_FONT_SIZE,
     lineHeight: 1.25,
     textDecoration: completed ? 'line-through' : 'none',
-    opacity: completed ? 0.72 : 1,
+    opacity: completed ? 0.85 : 1,
   };
 }
 
@@ -124,11 +148,14 @@ export function getTaskRowScheduleSx(isMobile = false) {
   };
 }
 
-/** Padding de celdas en fila (mobile vs desktop). */
+/**
+ * Padding de celdas en fila (mobile vs desktop). Sumado al del cuerpo de la sección da el
+ * `headerPx` de la cabecera: iconos, títulos y fechas quedan en línea con ella.
+ */
 export function getTaskRowCellPadding(isMobile = false) {
   return {
     py: isMobile ? 0.75 : 0.625,
-    px: isMobile ? 1 : 1.25,
+    px: isMobile ? 0.75 : 0.5,
   };
 }
 
@@ -139,7 +166,6 @@ export function getTaskRowCellPadding(isMobile = false) {
 export function getTaskRowSx({
   theme,
   isMobile = false,
-  estadoColor,
   selectionAccent,
   isLongPressing = false,
   isSelected = false,
@@ -148,25 +174,28 @@ export function getTaskRowSx({
   surfaceBg,
   hoverBg,
   layoutDividerColor,
+  /** Fila suelta: sin fondo ni divisores. */
+  floating = false,
 }) {
+  const divider = floating ? 'none' : `1px solid ${layoutDividerColor}`;
   const accent = selectionAccent || theme.palette.info.main;
 
   return {
-    '& > *': { borderBottom: `1px solid ${layoutDividerColor}` },
+    '& > *': { borderBottom: divider },
     cursor: 'pointer',
     '&:hover': { backgroundColor: hoverBg },
     position: 'relative',
     '& .MuiSvgIcon-root': {
-      fontSize: isMobile ? '1.1rem' : '1rem',
+      fontSize: isMobile ? TASK_ROW_ICON_SIZE.mobile : TASK_ROW_ICON_SIZE.desktop,
     },
     '& .MuiTableCell-root': {
-      borderBottom: `1px solid ${layoutDividerColor} !important`,
+      borderBottom: `${divider} !important`,
       ...getTaskRowCellPadding(isMobile),
       lineHeight: 1.2,
     },
     bgcolor: isLongPressing
       ? alpha(accent, 0.16)
-      : (isSelected ? alpha(accent, 0.12) : surfaceBg),
+      : (isSelected ? alpha(accent, 0.12) : (floating ? 'transparent' : surfaceBg)),
     transition: 'background-color 0.2s ease',
     ...(hasSelections && {
       outline: isSelected ? '2px solid' : 'none',
@@ -188,16 +217,6 @@ export function getTaskRowSx({
     ...(hasSelections && !isSelected && {
       animation: 'taskListSubtlePulse 3s infinite',
     }),
-    '&::before': {
-      content: '""',
-      position: 'absolute',
-      left: 0,
-      top: 0,
-      bottom: 0,
-      width: TASK_ACCENT_BAR_WIDTH,
-      backgroundColor: estadoColor,
-      borderRadius: '0 2px 2px 0',
-    },
     ...(isLongPressing && {
       '&::after': {
         content: '""',

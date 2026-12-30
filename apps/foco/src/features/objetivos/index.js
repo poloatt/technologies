@@ -1,4 +1,4 @@
-export { default as ObjetivosPage } from './ObjetivosPage';
+export { default as ObjetivosDialogHost } from './ObjetivosDialogHost';
 export { default as ObjetivoForm } from './ObjetivoForm';
 export { TareaActions } from '../tasks';
 export { default as ObjetivosStats } from './ObjetivosStats';

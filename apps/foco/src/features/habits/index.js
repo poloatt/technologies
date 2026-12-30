@@ -6,15 +6,12 @@ export { default as HabitCarouselEmptyState } from './carousel/HabitCarouselEmpt
 export {
   HabitsManager,
   HabitsManagerHost,
-  useHabitFormState,
   dispatchOpenHabitsManager,
   listenOpenHabitsManager,
 } from './manager';
-export { useHabitsAgendaView } from './hooks/useHabitsAgendaView';
 
 // Re-exports de compatibilidad — preferir `@foco/features/rutinas`
 export {
-  RutinasPage,
   useRutinaItemToggle,
   useRutinaBucketLocalData,
 } from '../rutinas';

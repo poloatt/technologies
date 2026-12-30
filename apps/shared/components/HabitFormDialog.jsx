@@ -16,12 +16,9 @@ import {
 
 import { useHabits, useRutinas } from '@shared/context';
 
-import clienteAxios from '@shared/config/axios';
-
 import { DEFAULT_HABIT_ICON } from '@shared/utils/habitIcons';
 
-import { useResponsive, useHabitSectionCreateOption, useRoutineAssignment } from '@shared/hooks';
-import HabitGroupFormDialog from '@shared/components/habits/HabitGroupFormDialog';
+import { useResponsive, useRoutineAssignment } from '@shared/hooks';
 
 import {
 
@@ -40,10 +37,10 @@ import {
 import HabitFormFields from '@shared/components/habits/HabitFormFields.jsx';
 
 import { DEFAULT_HABIT_CONFIG, normalizeHabitConfig, saveHabitFromForm } from '@shared/habits/form';
-import { isCustomHabitSection, resolveSectionLabel, removeHabitFromChains } from '@shared/habits';
+import { DEFAULT_HABIT_SECTION, removeHabitFromChains } from '@shared/habits';
 import { updateHabitChainsOnApi } from '@shared/hooks/useHabitsPreferences';
 import useHabitsPreferences from '@shared/hooks/useHabitsPreferences';
-import HabitFormMetaRows from '@shared/components/habits/HabitFormMetaRows.jsx';
+import { RoutineAssignmentFields } from '@shared/components/habits/routines';
 import HabitChainAfterPicker from '@shared/components/habits/HabitChainAfterPicker.jsx';
 
 import { normalizeTimeOfDay } from '@shared/utils/timeOfDayUtils';
@@ -58,11 +55,7 @@ const HabitFormDialog = ({ open, onClose, editingHabit = null, editingSection = 
 
   const { isMobile } = useResponsive();
 
-  const { habits, customSections, addHabit, updateHabit, deleteHabit, deleteHabitSection, fetchHabits } = useHabits();
-  const { sectionOptions, sectionSelectProps, groupDialogProps } = useHabitSectionCreateOption({
-    onSectionCreated: (sectionId) => setFormData((prev) => ({ ...prev, section: sectionId })),
-  });
-
+  const { habits, addHabit, updateHabit, deleteHabit, fetchHabits } = useHabits();
   const { updateUserHabitPreference, rutina } = useRutinas();
   const { habitChains, prefsReady } = useHabitsPreferences();
 
@@ -72,7 +65,7 @@ const HabitFormDialog = ({ open, onClose, editingHabit = null, editingSection = 
 
     label: '',
 
-    section: 'bodyCare',
+    section: DEFAULT_HABIT_SECTION,
 
     icon: DEFAULT_ICON,
 
@@ -132,7 +125,7 @@ const HabitFormDialog = ({ open, onClose, editingHabit = null, editingSection = 
 
         label: initialDraft?.label || '',
 
-        section: initialDraft?.section || 'bodyCare',
+        section: initialDraft?.section || DEFAULT_HABIT_SECTION,
 
         icon: DEFAULT_ICON,
 
@@ -155,12 +148,6 @@ const HabitFormDialog = ({ open, onClose, editingHabit = null, editingSection = 
     if (!formData.label?.trim()) {
 
       newErrors.label = 'El nombre es requerido';
-
-    }
-
-    if (!formData.section) {
-
-      newErrors.section = 'Debe seleccionar un grupo';
 
     }
 
@@ -213,85 +200,9 @@ const HabitFormDialog = ({ open, onClose, editingHabit = null, editingSection = 
 
 
 
-        if (formData.section !== editingSection) {
+        await updateHabit(habitId, editingSection, habitPayload);
 
-          const isLastInSource = (habits[editingSection] || []).length <= 1;
-
-          const isCustomSource = isCustomHabitSection(editingSection);
-
-          let deleteSourceGroup = false;
-
-
-
-          if (isLastInSource && isCustomSource) {
-
-            const sourceLabel = resolveSectionLabel(editingSection, customSections);
-
-            deleteSourceGroup = window.confirm(
-
-              `Este es el último hábito del grupo «${sourceLabel}».\n\n¿Eliminar el grupo también?\n\n• Aceptar: elimina el grupo\n• Cancelar: deja el grupo vacío`,
-
-            );
-
-          }
-
-
-
-          const orden = habits[formData.section]?.length || 0;
-
-          await clienteAxios.post('/api/users/habits', {
-
-            section: formData.section,
-
-            habit: {
-
-              id: habitId,
-
-              ...habitPayload,
-
-              orden,
-
-            },
-
-          });
-
-
-
-          await clienteAxios.delete(`/api/users/habits/${encodeURIComponent(habitId)}`, {
-
-            data: { section: editingSection },
-
-          });
-
-
-
-          if (deleteSourceGroup) {
-
-            await deleteHabitSection(editingSection);
-
-          }
-
-
-
-          if (updateUserHabitPreference) {
-
-            await updateUserHabitPreference(formData.section, habitId, normalizedConfig, true);
-
-          }
-
-        } else {
-
-          await updateHabit(habitId, editingSection, habitPayload);
-
-
-
-          if (updateUserHabitPreference) {
-
-            await updateUserHabitPreference(formData.section, habitId, normalizedConfig, true);
-
-          }
-
-        }
+        await updateUserHabitPreference?.(editingSection, habitId, normalizedConfig, true);
 
       } else {
 
@@ -373,10 +284,6 @@ const HabitFormDialog = ({ open, onClose, editingHabit = null, editingSection = 
 
   }, []);
 
-  const sectionHabitCount = (habits[editingSection] || []).length;
-  const isCustomSourceSection = isCustomHabitSection(editingSection);
-  const canDelete = isEditing && (sectionHabitCount > 1 || isCustomSourceSection);
-
   const handleDelete = async () => {
     if (!isEditing) return;
 
@@ -387,23 +294,11 @@ const HabitFormDialog = ({ open, onClose, editingHabit = null, editingSection = 
 
     setIsSaving(true);
     try {
-      let deleteSourceGroup = false;
-      if (sectionHabitCount <= 1 && isCustomSourceSection) {
-        const sourceLabel = resolveSectionLabel(editingSection, customSections);
-        deleteSourceGroup = window.confirm(
-          `Este es el último hábito del grupo «${sourceLabel}».\n\n¿Eliminar el grupo también?\n\n• Aceptar: elimina el grupo\n• Cancelar: deja el grupo vacío`,
-        );
-      }
-
       await deleteHabit(habitId, editingSection);
 
       if (prefsReady) {
         const nextChains = removeHabitFromChains(habitChains, editingSection, habitId);
         await updateHabitChainsOnApi(nextChains);
-      }
-
-      if (deleteSourceGroup) {
-        await deleteHabitSection(editingSection);
       }
 
       await fetchHabits();
@@ -480,62 +375,31 @@ const HabitFormDialog = ({ open, onClose, editingHabit = null, editingSection = 
 
             />
 
-            <HabitFormMetaRows
-              section={formData.section}
-              onSectionChange={(section) => setFormData((prev) => ({ ...prev, section }))}
-              sectionOptions={sectionOptions}
-              sectionError={errors.section}
-              onCreateSection={sectionSelectProps.onCreate}
-              createSectionLabel={sectionSelectProps.createLabel}
-              chainConfig={routineAssignment.config}
-              onChainConfigChange={routineAssignment.setConfig}
-              habitChains={habitChains}
-              habits={habits}
-              currentSection={formData.section}
-              currentHabitId={editingHabit?.id || editingHabit?._id || null}
-              customSections={customSections}
-              chainError={errors.chain}
-              showRoutine={false}
-            />
-
           </Box>
 
           <Box sx={{ px: TASK_FORM_HORIZONTAL_PX, pb: 1 }}>
             <HabitFormFields
               section={formData.section}
-              onSectionChange={(section) => setFormData((prev) => ({ ...prev, section }))}
               icon={formData.icon}
               onIconChange={(icon) => setFormData((prev) => ({ ...prev, icon }))}
               config={config}
               onConfigChange={handleConfigChange}
               errors={errors}
-              showSection={false}
               showIconPicker={false}
               showCadence
-              sectionOptions={sectionOptions}
-              onCreateSection={sectionSelectProps.onCreate}
-              createSectionLabel={sectionSelectProps.createLabel}
             />
           </Box>
 
           <Box sx={{ px: TASK_FORM_HORIZONTAL_PX, pb: 0.5 }}>
-            <HabitFormMetaRows
-              section={formData.section}
-              onSectionChange={(section) => setFormData((prev) => ({ ...prev, section }))}
-              sectionOptions={sectionOptions}
-              sectionError={errors.section}
-              onCreateSection={sectionSelectProps.onCreate}
-              createSectionLabel={sectionSelectProps.createLabel}
-              chainConfig={routineAssignment.config}
-              onChainConfigChange={routineAssignment.setConfig}
+            <RoutineAssignmentFields
+              config={routineAssignment.config}
+              onChange={routineAssignment.setConfig}
               habitChains={habitChains}
               habits={habits}
               currentSection={formData.section}
-              currentHabitId={editingHabit?.id || editingHabit?._id || null}
-              customSections={customSections}
-              chainError={errors.chain}
-              showGroup={false}
-              routinePickerInline={false}
+              currentHabitId={editingHabitId}
+              error={errors.chain}
+              showPicker={false}
             />
           </Box>
 
@@ -543,7 +407,7 @@ const HabitFormDialog = ({ open, onClose, editingHabit = null, editingSection = 
             <Box sx={{ px: TASK_FORM_HORIZONTAL_PX, pb: 1 }}>
               <HabitChainAfterPicker
                 habits={habits}
-                customSections={customSections}
+                habitChains={habitChains}
                 linkedSteps={routineAssignment.config.linkedSteps || []}
                 excludeSection={formData.section}
                 excludeHabitId={editingHabit?.id || editingHabit?._id || null}
@@ -588,7 +452,7 @@ const HabitFormDialog = ({ open, onClose, editingHabit = null, editingSection = 
             color="error"
             size="small"
             onClick={handleDelete}
-            disabled={!canDelete || isSaving}
+            disabled={isSaving}
             sx={{ textTransform: 'none' }}
           >
             Eliminar hábito
@@ -597,8 +461,6 @@ const HabitFormDialog = ({ open, onClose, editingHabit = null, editingSection = 
       />
 
     </Dialog>
-
-    <HabitGroupFormDialog {...groupDialogProps} />
 
     </>
 

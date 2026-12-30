@@ -1,4 +1,4 @@
-import { computeCarouselToggleValue } from './habitToggleUtils.js';
+import { computeCarouselToggleValue, computeFranjaCycleValue } from './habitToggleUtils.js';
 import { resolveRutinaItemConfig } from './resolveRutinaItemConfig.js';
 
 /**
@@ -15,6 +15,10 @@ export function computeRutinaToggleValue({
   const itemConfig = resolveRutinaItemConfig(section, itemId, rutina, habitsPreferences);
   const itemValue = rutina?.[section]?.[itemId];
   const horariosConfig = Array.isArray(itemConfig.horarios) ? itemConfig.horarios : [];
+
+  if (Array.isArray(horario)) {
+    return computeFranjaCycleValue({ itemValue, horariosConfig, franjas: horario });
+  }
 
   let normalizedHorario = horario ? String(horario).toUpperCase() : null;
   if (!normalizedHorario && horariosConfig.length === 1) {

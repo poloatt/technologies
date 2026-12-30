@@ -76,41 +76,37 @@ function capitalizeFirst(value) {
   return value.charAt(0).toUpperCase() + value.slice(1);
 }
 
-function formatCardDate(date, isMobile) {
+/** Fecha corta de tareas: «28 Dic». */
+export function formatTaskDay(date) {
   if (!date) return '';
-  if (isMobile) return format(date, 'dd/MM', { locale: es });
-  return capitalizeFirst(format(date, 'EEEE, d MMM', { locale: es }));
+  return `${format(date, 'dd')} ${capitalizeFirst(format(date, 'MMM', { locale: es }))}`;
 }
 
 function formatCardTime(date) {
   return format(date, 'HH:mm', { locale: es });
 }
 
-function formatSingleMoment(date, raw, isMobile, { showDate = true } = {}) {
+function formatSingleMoment(date, raw, { showDate = true } = {}) {
   const hasTime = taskShowsTime(raw, date);
   if (!showDate && hasTime) return formatCardTime(date);
-  const datePart = showDate ? formatCardDate(date, isMobile) : '';
+  const datePart = showDate ? formatTaskDay(date) : '';
   if (hasTime) {
     return datePart ? `${datePart} · ${formatCardTime(date)}` : formatCardTime(date);
   }
-  return datePart || formatCardDate(date, isMobile);
-}
-
-function applyCase(value, uppercase) {
-  return uppercase ? value.toUpperCase() : value;
+  return datePart || formatTaskDay(date);
 }
 
 /**
  * Etiqueta de fecha/hora para filas colapsadas de tareas (TareasTable, ObjetivosGrid, etc.).
  *
  * - Mismo instante inicio/fin → una sola vez
- * - Mismo día, horas distintas → "Domingo, 21 jun · 14:30 – 15:36"
+ * - Mismo día, horas distintas → "21 Jun · 14:30 – 15:36"
  * - Días distintos → inicio – fin
  * - Respeta shouldShowEndDateOnCard (oculta fecha fin si es hoy)
  */
 export function formatTaskCardSchedule(
   task,
-  { isMobile = false, uppercase = true, now = getNormalizedToday() } = {},
+  { now = getNormalizedToday() } = {},
 ) {
   const start = getTaskStart(task);
   const end = getTaskCardScheduleEnd(task);
@@ -123,7 +119,7 @@ export function formatTaskCardSchedule(
 
   if (!start && end) {
     if (!endVisible) return '';
-    return applyCase(formatSingleMoment(end, endRaw, isMobile), uppercase);
+    return formatSingleMoment(end, endRaw);
   }
 
   if (start && (!end || !endVisible)) {
@@ -131,40 +127,40 @@ export function formatTaskCardSchedule(
       const startHasTime = taskShowsTime(startRaw, start);
       const endHasTime = taskShowsTime(endRaw, end);
       if (startHasTime && endHasTime && !areSameTaskInstant(start, end)) {
-        return applyCase(`${formatCardTime(start)} – ${formatCardTime(end)}`, uppercase);
+        return `${formatCardTime(start)} – ${formatCardTime(end)}`;
       }
       if (areSameTaskInstant(start, end)) {
-        if (startHasTime) return applyCase(formatCardTime(start), uppercase);
+        if (startHasTime) return formatCardTime(start);
         return '';
       }
     }
     if (!endVisible && isSameDayAsToday(start, now)) {
       if (taskShowsTime(startRaw, start)) {
-        return applyCase(formatCardTime(start), uppercase);
+        return formatCardTime(start);
       }
       return '';
     }
-    return applyCase(formatSingleMoment(start, startRaw, isMobile), uppercase);
+    return formatSingleMoment(start, startRaw);
   }
 
   if (areSameTaskInstant(start, end)) {
-    return applyCase(formatSingleMoment(start, startRaw, isMobile), uppercase);
+    return formatSingleMoment(start, startRaw);
   }
 
   if (areSameTaskCalendarDay(start, end)) {
     const startHasTime = taskShowsTime(startRaw, start);
     const endHasTime = taskShowsTime(endRaw, end);
-    const datePart = formatCardDate(start, isMobile);
+    const datePart = formatTaskDay(start);
     if (startHasTime || endHasTime) {
       const times = startHasTime && endHasTime
         ? `${formatCardTime(start)} – ${formatCardTime(end)}`
         : (startHasTime ? formatCardTime(start) : formatCardTime(end));
-      return applyCase(`${datePart} · ${times}`, uppercase);
+      return `${datePart} · ${times}`;
     }
-    return applyCase(datePart, uppercase);
+    return datePart;
   }
 
-  const startLabel = formatSingleMoment(start, startRaw, isMobile);
-  const endLabel = formatSingleMoment(end, endRaw, isMobile);
-  return applyCase(`${startLabel} – ${endLabel}`, uppercase);
+  const startLabel = formatSingleMoment(start, startRaw);
+  const endLabel = formatSingleMoment(end, endRaw);
+  return `${startLabel} – ${endLabel}`;
 }

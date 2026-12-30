@@ -1,6 +1,7 @@
 import { addMinutes, endOfDay, isSameDay, startOfDay, format } from 'date-fns';
 import {
   getAnchorDate,
+  getEventSpan,
   getTaskDue,
   getTaskStart,
   isDateOnlyDueInstant,
@@ -131,8 +132,14 @@ export const taskToCalendarEvent = (task, objetivos = []) => {
     ? (getTaskStart(task) || null)
     : null;
 
+  // Un evento con inicio y fin usa sus horas tal cual, sin la heurística «sin hora» de las tareas
+  const eventSpan = tipo === 'EVENTO' && !allDay ? getEventSpan(task) : null;
+  const exactSpan = eventSpan?.exact ? eventSpan : null;
+
   let start = null;
-  if (localTimedStart) {
+  if (exactSpan) {
+    start = exactSpan.start;
+  } else if (localTimedStart) {
     start = localTimedStart;
   } else if (scheduleFromNotes?.fechaInicio) {
     start = scheduleFromNotes.fechaInicio;
@@ -145,7 +152,7 @@ export const taskToCalendarEvent = (task, objetivos = []) => {
   }
   if (!start) return null;
 
-  const endFromFin = parseTaskDate(task?.fechaFin);
+  const endFromFin = exactSpan ? exactSpan.end : parseTaskDate(task?.fechaFin);
   const endFromDue = parseTaskDate(task?.fechaVencimiento);
 
   if (allDay) {
@@ -187,7 +194,7 @@ export const taskToCalendarEvent = (task, objetivos = []) => {
     start,
     endFromFin: localTimedStart ? endFromFin : (endFromFin || null),
     endFromDue: localTimedStart ? endFromDue : (endFromDue || null),
-    scheduleEnd: localTimedStart ? null : (scheduleFromNotes?.fechaFin || null),
+    scheduleEnd: exactSpan || localTimedStart ? null : (scheduleFromNotes?.fechaFin || null),
   });
 
   return {

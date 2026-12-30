@@ -1,23 +1,14 @@
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
-import { Dialog, DialogContent, Box, Divider, IconButton } from '@mui/material';
-import { Close as CloseIcon } from '@mui/icons-material';
-import { useResponsive, useHabitSectionCreateOption, useHabitRoutineCreateOption, useRoutineAssignment } from '@shared/hooks';
-import HabitGroupFormDialog from '@shared/components/habits/HabitGroupFormDialog';
+import { Box } from '@mui/material';
+import { useResponsive, useHabitRoutineCreateOption, useRoutineAssignment } from '@shared/hooks';
 import HabitRoutineFormDialog from '@shared/components/habits/HabitRoutineFormDialog';
 import { useHabits, useRutinas } from '@shared/context';
 import clienteAxios from '@shared/config/axios';
-import {
-  tareaFormDialogPaperSx,
-  getTareaFormDialogSx,
-  TareaFormHeader,
-  TASK_FORM_HORIZONTAL_PX,
-  TASK_FORM_HEADER_ACTION_COLUMN_WIDTH,
-} from '@shared/components/forms/tareaFormUi';
-import { useSidebar } from '@shared/context/SidebarContext';
+import EmergentWindow from '@shared/components/common/EmergentWindow';
 import { generateHabitId } from '@shared/habits/form';
 import { invalidateHabitsPreferencesCache, updateHabitChainsOnApi } from '@shared/hooks/useHabitsPreferences';
 import useHabitsPreferences from '@shared/hooks/useHabitsPreferences';
-import { normalizeHabitStep, removeHabitFromChains, resolveSectionIconKey, updateHabitChainLabel, generateChainId, isGroupedRoutineChain, getChainDisplayLabel } from '@shared/habits';
+import { DEFAULT_HABIT_SECTION, groupHabitsByRoutine, normalizeHabitStep, removeHabitFromChains, updateHabitChainLabel, generateChainId, isGroupedRoutineChain, getChainDisplayLabel } from '@shared/habits';
 import { NEW_HABIT_CHAIN_VALUE, createNewRoutineAssignment, applyChainFormSave } from '@shared/habits/routines';
 import { Z_INDEX } from '@shared/config/uiConstants';
 import { DEFAULT_HABIT_CONFIG } from '@shared/habits/form';
@@ -41,13 +32,17 @@ const DEFAULT_MANAGER_MODE = 'routines';
 const EMPTY_FORM = {
   label: '',
   icon: DEFAULT_HABIT_ICON,
-  section: 'bodyCare',
   config: { ...DEFAULT_HABIT_CONFIG },
 };
 
-export const HabitsManager = ({ open, onClose }) => {
-  const { isMobile, isDesktop } = useResponsive();
-  const { isOpen: sidebarOpen, sidebarWidth, collapsedWidth } = useSidebar();
+/**
+ * `creating` muestra solo el diálogo de creación, con el gestor cerrado; al crear, `onCreated`
+ * lo abre en el hábito o la rutina nuevos para completar el detalle.
+ */
+export const HabitsManager = ({
+  open, onClose, creating = false, onCreatingClose, onCreated,
+}) => {
+  const { isMobile } = useResponsive();
   const {
     habits,
     loading,
@@ -55,13 +50,11 @@ export const HabitsManager = ({ open, onClose }) => {
     addHabit,
     updateHabit,
     deleteHabit,
-    customSections,
-    updateHabitSection,
   } = useHabits();
   const { habitChains, prefsReady } = useHabitsPreferences();
   const { updateUserHabitPreference } = useRutinas();
 
-  const [currentSection, setCurrentSection] = useState('bodyCare');
+  const [currentSection, setCurrentSection] = useState(DEFAULT_HABIT_SECTION);
   const [showAddForm, setShowAddForm] = useState(false);
   const [formData, setFormData] = useState(EMPTY_FORM);
   const [errors, setErrors] = useState({});
@@ -71,7 +64,6 @@ export const HabitsManager = ({ open, onClose }) => {
   const [isSavingEdit, setIsSavingEdit] = useState(false);
   const [mobileRoutineListExpanded, setMobileRoutineListExpanded] = useState(false);
   const [managerMode, setManagerMode] = useState(DEFAULT_MANAGER_MODE);
-  const [expandedSection, setExpandedSection] = useState('bodyCare');
   const habitsRef = useRef(habits);
   const editDraftHabitIdRef = useRef(null);
   const [editSessionKey, setEditSessionKey] = useState(0);
@@ -109,41 +101,10 @@ export const HabitsManager = ({ open, onClose }) => {
     habitsRef.current = habits;
   }, [habits]);
 
-  const handleSectionCreated = useCallback((sectionId) => {
-    setCurrentSection(sectionId);
-    setExpandedSection(sectionId);
-    setFormData((prev) => ({ ...prev, section: sectionId }));
-    setEditDraft((prev) => (prev ? { ...prev, section: sectionId } : prev));
-  }, []);
-
-  const { sectionOptions: sections, sectionSelectProps, groupDialogProps, openEditGroupDialog } = useHabitSectionCreateOption({
-    onSectionCreated: handleSectionCreated,
-  });
-
-  const sectionLabel = sections.find((s) => s.value === currentSection)?.label || currentSection;
-
-  const selectedHabit = useMemo(() => {
-    if (!selectedHabitId) return null;
-    for (const section of sections) {
-      const habit = (habits[section.value] || []).find((entry) => entry.id === selectedHabitId);
-      if (habit) return habit;
-    }
-    return null;
-  }, [habits, sections, selectedHabitId]);
-
-  const selectedHabitSection = useMemo(() => {
-    if (!selectedHabitId) return currentSection;
-    for (const section of sections) {
-      if ((habits[section.value] || []).some((entry) => entry.id === selectedHabitId)) {
-        return section.value;
-      }
-    }
-    return currentSection;
-  }, [habits, sections, selectedHabitId, currentSection]);
-
-  const sortedHabits = useMemo(
-    () => [...(habits[selectedHabitSection] || [])].sort((a, b) => (a.orden || 0) - (b.orden || 0)),
-    [habits, selectedHabitSection],
+  // `currentSection` es la clave donde está guardado el hábito elegido; no se muestra.
+  const selectedHabit = useMemo(
+    () => (habits[currentSection] || []).find((entry) => entry.id === selectedHabitId) || null,
+    [habits, currentSection, selectedHabitId],
   );
 
   const routineChains = useMemo(
@@ -156,14 +117,10 @@ export const HabitsManager = ({ open, onClose }) => {
     [routineChains, selectedChainId],
   );
 
-  const activeRoutineSection = showAddForm
-    ? (formData.section || currentSection)
-    : selectedHabitSection;
-
   const routineAssignment = useRoutineAssignment({
     habitChains,
     prefsReady,
-    section: activeRoutineSection,
+    section: currentSection,
     habitId: showAddForm ? null : selectedHabit?.id,
     active: open,
     mode: showAddForm ? 'create' : 'edit',
@@ -224,7 +181,6 @@ export const HabitsManager = ({ open, onClose }) => {
       await fetchHabits();
       await fetchHabitsConfig();
       if (cancelled) return;
-      setExpandedSection(currentSection);
       bumpEditSession();
     })();
 
@@ -242,14 +198,13 @@ export const HabitsManager = ({ open, onClose }) => {
       return;
     }
 
-    const habit = (habits[selectedHabitSection] || []).find((h) => h.id === selectedHabitId);
+    const habit = (habits[currentSection] || []).find((h) => h.id === selectedHabitId);
     if (!habit) return;
 
-    const config = getHabitConfig(habitsConfig, selectedHabitSection, habit.id, habit);
+    const config = getHabitConfig(habitsConfig, currentSection, habit.id, habit);
     setEditDraft({
       label: habit.label,
       icon: habit.icon,
-      section: selectedHabitSection,
       config: normalizeManagerConfig(config),
     });
     editDraftHabitIdRef.current = selectedHabitId;
@@ -257,7 +212,7 @@ export const HabitsManager = ({ open, onClose }) => {
     open,
     showAddForm,
     selectedHabitId,
-    selectedHabitSection,
+    currentSection,
     habits,
     habitsConfig,
     editSessionKey,
@@ -271,40 +226,33 @@ export const HabitsManager = ({ open, onClose }) => {
   }, [editSessionKey, open, showAddForm, selectedHabitId, resetRoutineAssignment]);
 
   const handleDraftChange = useCallback((patch) => {
-    if (patch.section) {
-      setCurrentSection(patch.section);
-      setExpandedSection(patch.section);
-    }
     setEditDraft((prev) => {
       if (prev) return { ...prev, ...patch };
-      const habit = sortedHabits.find((h) => h.id === selectedHabitId);
-      if (!habit) return prev;
+      if (!selectedHabit) return prev;
       const config = normalizeManagerConfig(
-        getHabitConfig(habitsConfig, selectedHabitSection, habit.id, habit),
+        getHabitConfig(habitsConfig, currentSection, selectedHabit.id, selectedHabit),
       );
       return {
-        label: habit.label,
-        icon: habit.icon,
-        section: selectedHabitSection,
+        label: selectedHabit.label,
+        icon: selectedHabit.icon,
         config,
         ...patch,
       };
     });
-  }, [sortedHabits, selectedHabitId, habitsConfig, selectedHabitSection]);
+  }, [selectedHabit, habitsConfig, currentSection]);
 
   const isEditDirty = useMemo(() => {
     if (!editDraft || !selectedHabit) return false;
     const savedConfig = normalizeManagerConfig(
-      getHabitConfig(habitsConfig, selectedHabitSection, selectedHabit.id, selectedHabit),
+      getHabitConfig(habitsConfig, currentSection, selectedHabit.id, selectedHabit),
     );
     return (
       editDraft.label !== selectedHabit.label
       || editDraft.icon !== selectedHabit.icon
-      || editDraft.section !== selectedHabitSection
       || JSON.stringify(editDraft.config) !== JSON.stringify(savedConfig)
       || routineAssignment.isDirty
     );
-  }, [editDraft, selectedHabit, habitsConfig, selectedHabitSection, routineAssignment.isDirty]);
+  }, [editDraft, selectedHabit, habitsConfig, currentSection, routineAssignment.isDirty]);
 
   const isRoutineDirty = useMemo(() => {
     if (!routineDraft || !selectedChain) return false;
@@ -336,37 +284,12 @@ export const HabitsManager = ({ open, onClose }) => {
   useEffect(() => {
     if (!open || showAddForm || managerMode !== 'habits') return;
 
-    if (selectedHabitId) {
-      const stillExists = sections.some(
-        (section) => (habits[section.value] || []).some((habit) => habit.id === selectedHabitId),
-      );
-      if (stillExists) {
-        if (currentSection !== selectedHabitSection) {
-          setCurrentSection(selectedHabitSection);
-        }
-        return;
-      }
-      setSelectedHabitId(null);
-    }
+    if (selectedHabit) return;
 
-    const sectionToTry = expandedSection || currentSection;
-    const sectionHabits = [...(habits[sectionToTry] || [])].sort((a, b) => (a.orden || 0) - (b.orden || 0));
-    if (sectionHabits.length > 0) {
-      setSelectedHabitId(sectionHabits[0].id);
-      setCurrentSection(sectionToTry);
-      return;
-    }
-
-    for (const section of sections) {
-      const list = [...(habits[section.value] || [])].sort((a, b) => (a.orden || 0) - (b.orden || 0));
-      if (list.length > 0) {
-        setSelectedHabitId(list[0].id);
-        setCurrentSection(section.value);
-        setExpandedSection(section.value);
-        return;
-      }
-    }
-  }, [open, sortedHabits, selectedHabitId, showAddForm, managerMode, habits, sections, expandedSection, currentSection, selectedHabitSection]);
+    const first = groupHabitsByRoutine(habits, habitChains)[0]?.items[0];
+    setSelectedHabitId(first?.habitId ?? null);
+    if (first) setCurrentSection(first.section);
+  }, [open, showAddForm, managerMode, selectedHabit, habits, habitChains]);
 
   const resetEditDraft = useCallback(() => {
     bumpEditSession();
@@ -400,7 +323,7 @@ export const HabitsManager = ({ open, onClose }) => {
   }, [currentSection, updateUserHabitPreference]);
 
   const handleUpdateHabit = useCallback(async (habitId, label, extra = {}) => {
-    const habit = sortedHabits.find((h) => h.id === habitId);
+    const habit = (habits[currentSection] || []).find((h) => h.id === habitId);
     if (!habit) return;
     try {
       await updateHabit(habitId, currentSection, {
@@ -413,7 +336,7 @@ export const HabitsManager = ({ open, onClose }) => {
       console.error('[HabitsManager] Error al actualizar h?bito:', error);
       throw error;
     }
-  }, [sortedHabits, updateHabit, currentSection, fetchHabits]);
+  }, [habits, updateHabit, currentSection, fetchHabits]);
 
   const handleCancelEdit = useCallback(() => {
     resetEditDraft();
@@ -436,40 +359,16 @@ export const HabitsManager = ({ open, onClose }) => {
 
     const habitId = selectedHabit.id;
     const normalizedConfig = normalizeManagerConfig(editDraft.config);
-    const targetSection = editDraft.section || currentSection;
 
     try {
       setIsSavingEdit(true);
 
-      if (targetSection !== currentSection) {
-        await deleteHabit(habitId, currentSection);
-        const orden = habits[targetSection]?.length || 0;
-        await addHabit(targetSection, {
-          id: habitId,
-          label: trimmedLabel,
-          icon: editDraft.icon,
-          activo: selectedHabit.activo !== undefined ? selectedHabit.activo : true,
-          orden,
-        });
-        await handleConfigChange(habitId, normalizedConfig, targetSection);
-        setHabitsConfig((prev) => {
-          const updated = { ...prev };
-          if (updated[currentSection]?.[habitId]) {
-            delete updated[currentSection][habitId];
-          }
-          return updated;
-        });
-        setCurrentSection(targetSection);
-        setSelectedHabitId(habitId);
-      } else {
-        const metadataChanged = trimmedLabel !== selectedHabit.label || editDraft.icon !== selectedHabit.icon;
-        if (metadataChanged) {
-          await handleUpdateHabit(habitId, trimmedLabel, { icon: editDraft.icon });
-        }
-        await handleConfigChange(habitId, normalizedConfig);
+      if (trimmedLabel !== selectedHabit.label || editDraft.icon !== selectedHabit.icon) {
+        await handleUpdateHabit(habitId, trimmedLabel, { icon: editDraft.icon });
       }
+      await handleConfigChange(habitId, normalizedConfig);
 
-      await routineAssignment.persist(targetSection, habitId);
+      await routineAssignment.persist(currentSection, habitId);
 
       await fetchHabits();
       await fetchHabitsConfig();
@@ -484,9 +383,6 @@ export const HabitsManager = ({ open, onClose }) => {
     selectedHabit,
     editDraft,
     currentSection,
-    habits,
-    deleteHabit,
-    addHabit,
     handleConfigChange,
     handleUpdateHabit,
     fetchHabits,
@@ -590,7 +486,12 @@ export const HabitsManager = ({ open, onClose }) => {
     return () => window.removeEventListener('headerAddButtonClicked', handleHeaderAddButtonClick);
   }, [handleOpenCreateDialog]);
 
-  const handleCreateDialogSave = useCallback(async ({ type, label, icon, section }) => {
+  const closeCreateDialog = useCallback(() => {
+    setCreateDialogOpen(false);
+    onCreatingClose?.();
+  }, [onCreatingClose]);
+
+  const handleCreateDialogSave = useCallback(async ({ type, label, icon }) => {
     setIsSavingCreate(true);
     try {
       if (type === 'routines') {
@@ -605,7 +506,7 @@ export const HabitsManager = ({ open, onClose }) => {
         setSelectedChainId(newId);
         bumpRoutineSession();
       } else {
-        const targetSection = section || expandedSection || currentSection;
+        const targetSection = DEFAULT_HABIT_SECTION;
         let habitId = generateHabitId(label);
         let counter = 1;
         const baseId = habitId;
@@ -637,12 +538,12 @@ export const HabitsManager = ({ open, onClose }) => {
 
         setManagerMode('habits');
         setCurrentSection(targetSection);
-        setExpandedSection(targetSection);
         setSelectedHabitId(habitId);
         bumpEditSession();
       }
 
-      setCreateDialogOpen(false);
+      closeCreateDialog();
+      onCreated?.();
       await fetchHabits();
       await fetchHabitsConfig();
     } catch {
@@ -651,12 +552,12 @@ export const HabitsManager = ({ open, onClose }) => {
       setIsSavingCreate(false);
     }
   }, [
+    closeCreateDialog,
+    onCreated,
     prefsReady,
     habitChains,
     bumpRoutineSession,
     habits,
-    expandedSection,
-    currentSection,
     addHabit,
     updateUserHabitPreference,
     bumpEditSession,
@@ -684,7 +585,7 @@ export const HabitsManager = ({ open, onClose }) => {
   const handleSaveCreate = async () => {
     if (!validateCreateForm()) return;
 
-    const targetSection = formData.section || currentSection;
+    const targetSection = DEFAULT_HABIT_SECTION;
     let habitId = generateHabitId(formData.label);
     let counter = 1;
     const baseId = habitId;
@@ -718,10 +619,8 @@ export const HabitsManager = ({ open, onClose }) => {
       await routineAssignment.persist(targetSection, habitId);
 
       setShowAddForm(false);
-      setFormData({ ...EMPTY_FORM, section: targetSection });
-      if (targetSection !== currentSection) {
-        setCurrentSection(targetSection);
-      }
+      setFormData(EMPTY_FORM);
+      setCurrentSection(targetSection);
       await fetchHabits();
       await fetchHabitsConfig();
       setSelectedHabitId(habitId);
@@ -767,11 +666,6 @@ export const HabitsManager = ({ open, onClose }) => {
     }
   }, [habitChains, prefsReady, bumpRoutineSession]);
 
-  const handleSectionRenameSave = useCallback(async (sectionId, label) => {
-    const icon = resolveSectionIconKey(sectionId, customSections);
-    await updateHabitSection(sectionId, { label, icon });
-  }, [customSections, updateHabitSection]);
-
   const handleRoutineRenameSave = useCallback(async (label, currentConfig) => {
     const chainId = currentConfig?.chainId;
     if (chainId && chainId !== NEW_HABIT_CHAIN_VALUE && prefsReady) {
@@ -795,7 +689,7 @@ export const HabitsManager = ({ open, onClose }) => {
       };
       routineAssignment.setConfig(nextConfig);
 
-      const section = activeRoutineSection;
+      const section = currentSection;
       const habitId = showAddForm ? null : selectedHabit?.id;
       if (!habitId || !section) return;
 
@@ -832,11 +726,6 @@ export const HabitsManager = ({ open, onClose }) => {
     ? (selectedChain ? 'edit' : 'empty')
     : (showAddForm ? 'create' : (selectedHabit ? 'edit' : 'empty'));
 
-  const dialogContentOffset = useMemo(() => {
-    if (!isDesktop) return 0;
-    return sidebarOpen ? sidebarWidth : collapsedWidth;
-  }, [collapsedWidth, isDesktop, sidebarOpen, sidebarWidth]);
-
   const footerSaveActive = useMemo(() => {
     if (detailMode === 'empty') return false;
     if (managerMode === 'habits') {
@@ -862,7 +751,7 @@ export const HabitsManager = ({ open, onClose }) => {
       detailMode={detailMode}
       saving={managerMode === 'habits' ? isSavingEdit : isSavingRoutine}
       saveActive={footerSaveActive}
-      canDelete={managerMode === 'habits' ? sortedHabits.length > 1 : routineChains.length > 1}
+      canDelete={managerMode === 'habits' || routineChains.length > 1}
       onSave={managerMode === 'habits'
         ? (detailMode === 'create' ? handleSaveCreate : handleSaveEdit)
         : handleSaveRoutine}
@@ -899,7 +788,7 @@ export const HabitsManager = ({ open, onClose }) => {
   }));
 
   const handleSelectHabit = (id, sectionId) => {
-    if (id === selectedHabitId && !showAddForm) return;
+    if (id === selectedHabitId && sectionId === currentSection && !showAddForm) return;
     if (isEditDirty && !window.confirm('Tienes cambios sin guardar. ?Descartarlos?')) {
       return;
     }
@@ -907,7 +796,6 @@ export const HabitsManager = ({ open, onClose }) => {
     setShowAddForm(false);
     setErrors({});
     setCurrentSection(sectionId);
-    setExpandedSection(sectionId);
     setSelectedHabitId(id);
     const habit = (habits[sectionId] || []).find((h) => h.id === id);
     if (habit && !habitsConfig[sectionId]?.[id]) {
@@ -922,25 +810,14 @@ export const HabitsManager = ({ open, onClose }) => {
     }
   };
 
-  const browseSection = expandedSection || currentSection;
-
-  const handleAddHabitToGroup = (sectionId) => {
-    setExpandedSection(sectionId);
-    handleOpenCreateDialog();
-  };
-
   const renderHabitPicker = () => (
     <HabitsManagerHabitPicker
-      sections={sections}
       habits={habits}
-      activeSection={browseSection}
-      onSectionChange={setExpandedSection}
+      habitChains={habitChains}
+      selectedSection={currentSection}
       selectedHabitId={showAddForm ? null : selectedHabitId}
       onSelectHabit={handleSelectHabit}
-      onAddHabit={handleAddHabitToGroup}
-      onCreateSection={sectionSelectProps.onCreate}
-      createSectionLabel={sectionSelectProps.createLabel}
-      onEditSection={openEditGroupDialog}
+      onAddHabit={handleOpenCreateDialog}
       loading={loading}
     />
   );
@@ -972,82 +849,15 @@ export const HabitsManager = ({ open, onClose }) => {
 
   return (
     <>
-    <Dialog
+    <EmergentWindow
       open={open}
       onClose={onClose}
-      fullScreen={isMobile}
-      fullWidth
+      title="Hábitos y rutinas"
       maxWidth="md"
-      scroll="body"
-      sx={getTareaFormDialogSx(isMobile, {
-        zIndex: Z_INDEX.modalOverlay,
-        contentOffset: dialogContentOffset,
-      })}
-      PaperProps={{
-        sx: {
-          ...tareaFormDialogPaperSx(isMobile),
-          display: 'flex',
-          flexDirection: 'column',
-          maxHeight: isMobile ? '100vh' : '90vh',
-          overflow: 'hidden',
-        },
-      }}
+      zIndex={Z_INDEX.modalOverlay}
+      bodySx={{ display: 'flex', flexDirection: 'column', overflow: 'hidden' }}
+      footer={renderActionFooter()}
     >
-      <Box
-        sx={{
-          flexShrink: 0,
-          position: 'sticky',
-          top: 0,
-          zIndex: 2,
-          bgcolor: 'background.default',
-        }}
-      >
-        {isMobile ? (
-          <Box
-            sx={{
-              display: 'flex',
-              justifyContent: 'flex-end',
-              alignItems: 'center',
-              px: TASK_FORM_HORIZONTAL_PX,
-              pt: 'max(8px, env(safe-area-inset-top, 0px))',
-              pb: 0.75,
-              minHeight: (theme) => (
-                `calc(${TASK_FORM_HEADER_ACTION_COLUMN_WIDTH}px + ${theme.spacing(0.75)} + max(8px, env(safe-area-inset-top, 0px)))`
-              ),
-            }}
-          >
-            <IconButton
-              size="small"
-              onClick={onClose}
-              aria-label="Cerrar"
-              sx={{
-                width: TASK_FORM_HEADER_ACTION_COLUMN_WIDTH,
-                height: TASK_FORM_HEADER_ACTION_COLUMN_WIDTH,
-                p: 0,
-                color: 'text.secondary',
-              }}
-            >
-              <CloseIcon fontSize="small" />
-            </IconButton>
-          </Box>
-        ) : (
-          <TareaFormHeader onClose={onClose} closeLabel="Cerrar" />
-        )}
-
-        <Divider />
-      </Box>
-
-      <DialogContent
-        sx={{
-          flex: 1,
-          display: 'flex',
-          flexDirection: 'column',
-          minHeight: 0,
-          p: 0,
-          overflow: 'hidden',
-          bgcolor: 'background.default',
-        }}
-      >
         <Box
           sx={{
             flex: 1,
@@ -1123,16 +933,11 @@ export const HabitsManager = ({ open, onClose }) => {
               errors={errors}
               habitsConfig={habitsConfig}
               currentSection={currentSection}
-              sectionOptions={sections}
-              onCreateSection={sectionSelectProps.onCreate}
-              createSectionLabel={sectionSelectProps.createLabel}
               loading={loading}
               saving={isSavingEdit}
               isDirty={isEditDirty}
-              canDelete={sortedHabits.length > 1}
               onFormChange={(patch) => setFormData((prev) => ({ ...prev, ...patch }))}
               onDraftChange={handleDraftChange}
-              onSectionChange={(section) => setFormData((prev) => ({ ...prev, section }))}
               onConfigChange={(newConfig) => {
                 if (showAddForm) {
                   setFormData((prev) => ({ ...prev, config: newConfig }));
@@ -1145,12 +950,9 @@ export const HabitsManager = ({ open, onClose }) => {
               onDelete={handleDelete}
               onAddClick={handleOpenCreateDialog}
               habits={habits}
-              customSections={customSections}
               habitChains={habitChains}
               chainConfig={routineAssignment.config}
               onChainConfigChange={routineAssignment.setConfig}
-              onSectionRenameSave={handleSectionRenameSave}
-              onSectionEdit={openEditGroupDialog}
               onRoutineRenameSave={handleRoutineRenameSave}
               onCreateRoutine={openCreateRoutineDialog}
               onEditRoutine={openEditRoutineDialog}
@@ -1161,7 +963,7 @@ export const HabitsManager = ({ open, onClose }) => {
               chainId={selectedChainId}
               draft={routineDraft}
               habits={habits}
-              customSections={customSections}
+              habitChains={habitChains}
               loading={loading}
               saving={isSavingRoutine}
               isDirty={isRoutineDirty}
@@ -1178,25 +980,15 @@ export const HabitsManager = ({ open, onClose }) => {
             )}
             </Box>
           </Box>
-
-          {isMobile && renderActionFooter()}
         </Box>
-      </DialogContent>
-
-      {!isMobile && renderActionFooter()}
-    </Dialog>
-    <HabitGroupFormDialog {...groupDialogProps} zIndex={Z_INDEX.modalOverlay + 1} />
+    </EmergentWindow>
     <HabitRoutineFormDialog {...routineDialogProps} zIndex={Z_INDEX.modalOverlay + 1} />
     <HabitsManagerCreateDialog
-      open={createDialogOpen}
-      onClose={() => setCreateDialogOpen(false)}
+      open={createDialogOpen || creating}
+      onClose={closeCreateDialog}
       onSave={handleCreateDialogSave}
       saving={isSavingCreate}
-      initialType={managerMode}
-      defaultSection={expandedSection || currentSection}
-      sectionOptions={sections}
-      onCreateSection={sectionSelectProps.onCreate}
-      createSectionLabel={sectionSelectProps.createLabel}
+      initialType={creating ? 'habits' : managerMode}
       zIndex={Z_INDEX.modalOverlay + 1}
     />
     </>

@@ -44,6 +44,7 @@ export {
   habitIdsMatch,
   findHabitIndexInSection,
   HABIT_SECTIONS,
+  DEFAULT_HABIT_SECTION,
   getHabitSectionItemIds,
   getCarouselSectionItemIds,
   findUserHabit,
@@ -65,9 +66,6 @@ export { buildHistoricalFranjaMigrationPayload, withHistoricalFranjas } from './
 export { buildHabitSectionLabelsMap } from './buildHabitSectionLabelsMap.js';
 export {
   resolveHabitSections,
-  resolveSectionLabel,
-  resolveSectionIconKey,
-  isCustomHabitSection,
 } from './resolveHabitSections.js';
 export { getRutinaPeriodStart, getRutinaPeriodEnd } from './rutinaPeriodBounds.js';
 
@@ -107,7 +105,7 @@ export {
   removeHabitFromChains,
   applyChainFormSave,
   buildChainFormState,
-  listAllUserHabits,
+  groupHabitsByRoutine,
   getChainDisplayLabel,
   resolveStackRoutineLabel,
   buildChainSelectOptions,

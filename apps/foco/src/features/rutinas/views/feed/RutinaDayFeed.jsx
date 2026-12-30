@@ -7,9 +7,11 @@ import { getRutinaPageContentShellSx } from '@shared/styles/rutinaPageStyles';
 import RutinaDayView from '../../RutinaDayView';
 import RutinaDayStatus from '../../components/RutinaDayStatus';
 import useRutinaDay from '../../hooks/useRutinaDay';
-import RutinaPastDayGrid from './RutinaPastDayGrid';
+import RutinaDayGrid from './RutinaDayGrid';
 
 const PAGE_DAYS = 30;
+/** Días que quedan por delante o por detrás cuando se agregan más. */
+const EDGE_DAYS = 5;
 const SETTLE_MS = 140;
 
 const feedSx = {
@@ -34,15 +36,19 @@ const daySx = {
   '&::-webkit-scrollbar': { display: 'none' },
 };
 
+const daysAhead = (day) => formatDateForAPI(addDays(parseAPIDate(day), PAGE_DAYS));
+
 const RutinaFeedDay = memo(({ day }) => {
-  const { rutina, dayMode, isPreview, readOnly, loading, failed, retry } = useRutinaDay(day);
+  const { rutina, dayMode, readOnly, loading, failed, retry } = useRutinaDay(day);
 
   return (
-    <Box sx={{ ...getRutinaPageContentShellSx(true), pt: 1, pb: 2 }}>
+    <Box sx={{ ...getRutinaPageContentShellSx(true), minHeight: '100%', display: 'flex', flexDirection: 'column', pt: 1 }}>
       {loading && <RutinaDayStatus failed={failed} onRetry={retry} />}
-      {!loading && dayMode === 'historical' && <RutinaPastDayGrid rutina={rutina} />}
-      {!loading && dayMode !== 'historical' && (
-        <RutinaDayView rutina={rutina} readOnly={readOnly} isPreview={isPreview} />
+      {!loading && (dayMode === 'historical' || dayMode === 'future') && (
+        <RutinaDayGrid rutina={rutina} readOnly={readOnly} />
+      )}
+      {!loading && dayMode !== 'historical' && dayMode !== 'future' && (
+        <RutinaDayView rutina={rutina} readOnly={readOnly} />
       )}
     </Box>
   );
@@ -50,7 +56,8 @@ const RutinaFeedDay = memo(({ day }) => {
 RutinaFeedDay.displayName = 'RutinaFeedDay';
 
 /**
- * Días en vertical, uno por pantalla: hacia abajo se retrocede en el tiempo.
+ * Días en vertical, uno por pantalla: hacia abajo se retrocede en el tiempo y hacia arriba se
+ * avanza, sin tope en ningún sentido.
  * El desplazamiento es nativo (scroll-snap); solo se montan el día visible y sus vecinos.
  */
 export default function RutinaDayFeed() {
@@ -64,16 +71,15 @@ export default function RutinaDayFeed() {
   // Días informados por el propio scroll: al volver como viewDate no deben mover nada
   const reportedRef = useRef(new Set());
 
-  // El primer día de la lista solo avanza (medianoche o un día futuro elegido)
-  const [newest, setNewest] = useState(viewDay > today ? viewDay : today);
-  const [count, setCount] = useState(PAGE_DAYS);
-  const wantedNewest = [newest, today, viewDay].sort()[2];
-  if (wantedNewest !== newest) setNewest(wantedNewest);
+  // El primer día de la lista es futuro y solo avanza: siempre queda por dónde seguir deslizando
+  const [newest, setNewest] = useState(() => daysAhead(viewDay > today ? viewDay : today));
+  const [count, setCount] = useState(PAGE_DAYS * 2);
 
   const newestDate = parseAPIDate(newest);
   const indexOf = (day) => differenceInCalendarDays(newestDate, parseAPIDate(day));
   const viewIndex = indexOf(viewDay);
-  if (viewIndex >= count - 5) setCount(viewIndex + PAGE_DAYS);
+  if (viewIndex < EDGE_DAYS) setNewest(daysAhead(viewDay));
+  if (viewIndex >= count - EDGE_DAYS) setCount(viewIndex + PAGE_DAYS);
 
   const [activeIndex, setActiveIndex] = useState(viewIndex);
   const activeRef = useRef(viewIndex);
@@ -123,15 +129,12 @@ export default function RutinaDayFeed() {
     const added = differenceInCalendarDays(parseAPIDate(newest), parseAPIDate(newestRef.current));
     newestRef.current = newest;
     if (added > 0) {
-      activeRef.current += added;
+      activate(activeRef.current + added);
       el.scrollTo({ top: activeRef.current * el.clientHeight, behavior: 'instant' });
     }
 
     if (reportedRef.current.has(viewDay)) return;
-    if (viewIndex === activeRef.current && targetRef.current === null) {
-      if (added > 0) setActiveIndex(viewIndex);
-      return;
-    }
+    if (viewIndex === activeRef.current && targetRef.current === null) return;
     const isNeighbour = Math.abs(viewIndex - activeRef.current) === 1;
     targetRef.current = viewDay;
     // Montar el destino antes de moverse, para no pasar por una pantalla vacía
@@ -140,7 +143,7 @@ export default function RutinaDayFeed() {
       top: viewIndex * el.clientHeight,
       behavior: isNeighbour ? 'smooth' : 'instant',
     });
-  }, [newest, viewDay, viewIndex]);
+  }, [activate, newest, viewDay, viewIndex]);
 
   // Al rotar o cambiar el alto de la pantalla, seguir en el mismo día
   useLayoutEffect(() => {

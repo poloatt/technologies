@@ -9,18 +9,20 @@ import {
 import { useResponsive } from '../../hooks';
 import { useValuesVisibility } from '../../context/ValuesVisibilityContext';
 import {
-  formatTaskCardSchedule,
+  formatTaskCompletion,
+  formatTaskDelay,
+  formatTaskRowSchedule,
+  isGoogleCalendarEvent,
   isTaskCompleted,
-  parseTaskDate,
 } from '../../utils/agendaRules';
 import {
   getTaskSurfaceTokens,
-  getTaskEstadoTokens,
   getTaskRowSx,
   getTaskRowTitleSx,
   getTaskRowScheduleSx,
   getTaskRowCellPadding,
 } from '../../styles/taskListStyles';
+import TaskStatusIcon from './TaskStatusIcon';
 import { ensureTaskListAnimations } from './taskListAnimations';
 import { FONT_SIZE } from '../../tipografia';
 
@@ -29,6 +31,9 @@ ensureTaskListAnimations();
 /**
  * Fila de tarea reutilizable (lista, objetivos, archivo).
  * Mobile y desktop comparten el mismo componente; el padding/tipografía responde a `isMobile`.
+ * `showDelay`: días de atraso en lugar de la fecha.
+ * `onToggleComplete`: el icono de estado pasa a ser el botón que la completa o la reabre.
+ * Los eventos de Google Calendar solo se abren: ni acciones ni selección.
  * Click: abrir detalle. Click derecho (desktop) / long-press (móvil-tablet): listón de acciones.
  */
 export function TaskRow({
@@ -40,10 +45,11 @@ export function TaskRow({
   onSelectTarea,
   onToggleOpen,
   onOpenActions,
-  agendaView = 'ahora',
+  onToggleComplete,
   isMobile: isMobileProp,
+  floating = false,
+  showDelay = false,
 }) {
-  const [estadoLocal, setEstadoLocal] = useState(tarea.estado);
   const [prioridadLocal, setPrioridadLocal] = useState(tarea.prioridad);
   const [longPressTimer, setLongPressTimer] = useState(null);
   const [isLongPressing, setIsLongPressing] = useState(false);
@@ -57,9 +63,9 @@ export function TaskRow({
   const isSelected = selectedTareas.includes(taskId);
   const hasSelections = selectedTareas.length > 0;
   const completed = isTaskCompleted(tarea);
+  const readOnly = isGoogleCalendarEvent(tarea);
 
   useEffect(() => {
-    setEstadoLocal(tarea.estado);
     setPrioridadLocal(tarea.prioridad);
   }, [tarea]);
 
@@ -94,7 +100,7 @@ export function TaskRow({
   };
 
   const handleTouchStart = (event) => {
-    if (!isMobileOrTablet || hasSelections) return;
+    if (readOnly || !isMobileOrTablet || hasSelections) return;
     setIsLongPressing(true);
     setLongPressActivated(false);
     const target = event.currentTarget;
@@ -110,7 +116,7 @@ export function TaskRow({
   };
 
   const handleContextMenu = (event) => {
-    if (typeof onOpenActions !== 'function') return;
+    if (readOnly || typeof onOpenActions !== 'function') return;
     event.preventDefault();
     event.stopPropagation();
     clearLongPress();
@@ -122,7 +128,7 @@ export function TaskRow({
 
     if (isMultiSelectMode || hasSelections) {
       e.stopPropagation();
-      onSelectTarea?.(taskId);
+      if (!readOnly) onSelectTarea?.(taskId);
       return;
     }
     if (longPressActivated || isLongPressing || longPressTimer) {
@@ -132,21 +138,6 @@ export function TaskRow({
     onToggleOpen?.(taskId);
   };
 
-  const isRetrasada = (() => {
-    if (completed) return false;
-    const fechaVencimiento = parseTaskDate(
-      tarea?.fechaVencimiento || tarea?.fechaFin || tarea?.vencimiento || tarea?.dueDate,
-    );
-    if (!fechaVencimiento) return false;
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const vencimiento = new Date(fechaVencimiento);
-    vencimiento.setHours(0, 0, 0, 0);
-    return vencimiento < today;
-  })();
-
-  const estadoParaColor = isRetrasada ? 'RETRASADA' : estadoLocal;
-  const estadoTokens = getTaskEstadoTokens(theme, estadoParaColor);
   const selectionAccent = theme.palette.info.main;
   const { hoverBg, layoutDividerColor, surfaceBg } = getTaskSurfaceTokens(theme);
   const cellPad = getTaskRowCellPadding(isMobile);
@@ -156,7 +147,6 @@ export function TaskRow({
       sx={getTaskRowSx({
         theme,
         isMobile,
-        estadoColor: estadoTokens.main,
         selectionAccent,
         isLongPressing,
         isSelected,
@@ -165,6 +155,7 @@ export function TaskRow({
         surfaceBg,
         hoverBg,
         layoutDividerColor,
+        floating,
       })}
       onClick={handleRowClick}
       onContextMenu={handleContextMenu}
@@ -172,9 +163,10 @@ export function TaskRow({
       onTouchEnd={clearLongPress}
       onTouchCancel={clearLongPress}
     >
-      <TableCell sx={cellPad}>
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: isMobile ? 0.5 : 0.75, minHeight: 0 }}>
-          {hasSelections && (
+      {/* maxWidth 0: un título largo se recorta en vez de empujar la fecha fuera de la pantalla */}
+      <TableCell sx={{ ...cellPad, width: '100%', maxWidth: 0 }}>
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, minHeight: 0 }}>
+          {hasSelections && !readOnly && (
             <Checkbox
               checked={isSelected}
               onChange={(e) => {
@@ -194,6 +186,7 @@ export function TaskRow({
               }}
             />
           )}
+          <TaskStatusIcon tarea={tarea} onToggle={isMultiSelectMode || hasSelections ? undefined : onToggleComplete} />
           {prioridadLocal === 'ALTA' && (
             <Typography
               color="error"
@@ -209,18 +202,15 @@ export function TaskRow({
           <Box sx={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center' }}>
             <Typography sx={getTaskRowTitleSx(isMobile, completed)}>
               {showValues ? tarea.titulo : maskText(tarea.titulo)}
-              {(tarea.serieId || tarea.esRecurrente || tarea.virtual) && (
-                <Typography component="span" variant="caption" sx={{ ml: 0.5, opacity: 0.7 }}>
-                  ↻
-                </Typography>
-              )}
             </Typography>
           </Box>
         </Box>
       </TableCell>
       <TableCell align="right" sx={{ ...cellPad, width: isMobile ? 84 : 120 }}>
         <Typography sx={getTaskRowScheduleSx(isMobile)}>
-          {formatTaskCardSchedule(tarea, { isMobile })}
+          {completed
+            ? formatTaskCompletion(tarea)
+            : (showDelay && formatTaskDelay(tarea)) || formatTaskRowSchedule(tarea)}
         </Typography>
       </TableCell>
     </TableRow>

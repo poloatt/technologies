@@ -16,8 +16,12 @@ import {
   fetchCompletedTasks,
 } from '../api/tasksApi';
 
+/** Lo último que se vio: al volver al archivo se muestra enseguida, mientras se actualiza. */
+let archiveCache = null;
+
 export default function ArchivePage() {
-  const [tareas, setTareas] = useState([]);
+  const [tareas, setTareas] = useState(() => archiveCache || []);
+  const [isFetching, setIsFetching] = useState(!archiveCache);
   const { objetivos, refetch: refetchObjetivos } = useObjetivosLight();
   const [selectedTareas, setSelectedTareas] = useState([]);
   const { enqueueSnackbar } = useSnackbar();
@@ -28,11 +32,13 @@ export default function ArchivePage() {
   const fetchTareas = useCallback(async () => {
     try {
       const data = await fetchCompletedTasks({ limit: 500 });
-      setTareas(data.docs || []);
+      archiveCache = data.docs || [];
+      setTareas(archiveCache);
     } catch (error) {
       console.error('Error:', error);
       enqueueSnackbar('Error al cargar tareas', { variant: 'error' });
-      setTareas([]);
+    } finally {
+      setIsFetching(false);
     }
   }, [enqueueSnackbar]);
 
@@ -80,16 +86,13 @@ export default function ArchivePage() {
   }, [fetchTareas]);
 
   useEffect(() => {
-    const handleaddObjetivo = () => navigate('/objetivos');
     const handleAddTask = () => navigate('/tareas');
     const handleDeleteSelectedTasks = () => handleDeleteSelected();
 
-    window.addEventListener('addObjetivo', handleaddObjetivo);
     window.addEventListener('addTask', handleAddTask);
     window.addEventListener('deleteSelectedTasks', handleDeleteSelectedTasks);
 
     return () => {
-      window.removeEventListener('addObjetivo', handleaddObjetivo);
       window.removeEventListener('addTask', handleAddTask);
       window.removeEventListener('deleteSelectedTasks', handleDeleteSelectedTasks);
     };
@@ -178,12 +181,12 @@ export default function ArchivePage() {
             onDelete={handleDelete}
             onUpdateEstado={handleUpdateEstado}
             isArchive
+            isFetching={isFetching}
             showValues={showValues}
             updateWithHistory={updateWithHistory}
             isMultiSelectMode={selectedTareas.length > 0}
             selectedTareas={selectedTareas}
             onSelectTarea={handleSelectTarea}
-            onActivateMultiSelect={() => {}}
             objetivos={objetivos}
           />
         </Box>

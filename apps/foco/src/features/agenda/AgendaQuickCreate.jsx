@@ -15,7 +15,7 @@ import { useTaskSchedule } from '@shared/hooks/useTaskSchedule';
 import {
   TareaFormRow,
   TareaFormTipoSelector,
-  TAREA_FORM_TIPO_ALL,
+  TAREA_FORM_TIPO_EVENTO_TAREA,
   TareaFormHeader,
   TareaFormFooter,
   TareaFormPillSelect,
@@ -23,7 +23,6 @@ import {
   tareaFormTitleFieldSx,
   tareaFormPillTextSx,
   TareaFormHeaderTitleRow,
-  HabitFormTitleField,
   tareaFormObjetivoSubtareasContentSx,
   TAREA_FORM_HEADER_ACTION_GUTTER,
   TASK_FORM_HORIZONTAL_PX,
@@ -35,10 +34,6 @@ import TareaFormDescriptionField from '@shared/components/forms/TareaFormDescrip
 import TareaFormScheduleSummary from '../tasks/form/fields/TareaFormScheduleSummary';
 import TareaFormAdvancedFields from '../tasks/form/TareaFormAdvancedFields';
 import TareaActions from '../tasks/components/TareaActions';
-import HabitFormFields from '@shared/components/habits/HabitFormFields.jsx';
-import HabitGroupFormDialog from '@shared/components/habits/HabitGroupFormDialog';
-import { useHabitSectionCreateOption } from '@shared/hooks';
-import { useHabitFormState } from '../habits/manager';
 import { useQuickCreateAdvancedAdapter } from './useQuickCreateFormState';
 
 const INITIAL_ADVANCED = {
@@ -171,25 +166,7 @@ export default function AgendaQuickCreate({
   const [advanced, setAdvanced] = useState(INITIAL_ADVANCED);
   const { handleFileChange, removeFile } = useTareaFormAttachments(setAdvanced);
   const [errors, setErrors] = useState({});
-  const [tipo, setTipo] = useState(() => {
-    if (defaultTipo === 'TAREA') return 'TAREA';
-    if (defaultTipo === 'HABITO') return 'HABITO';
-    return 'EVENTO';
-  });
-  const {
-    habitSection,
-    setHabitSection,
-    habitIcon,
-    setHabitIcon,
-    habitConfig,
-    setHabitConfig,
-    handleConfigChange: handleHabitConfigChange,
-    handleIconChange: handleHabitIconChange,
-    resetHabitForm,
-  } = useHabitFormState();
-  const { sectionOptions, sectionSelectProps, groupDialogProps } = useHabitSectionCreateOption({
-    onSectionCreated: setHabitSection,
-  });
+  const [tipo, setTipo] = useState(defaultTipo === 'TAREA' ? 'TAREA' : 'EVENTO');
 
   const resetForm = useCallback(() => {
     const start = initialStart ? new Date(initialStart) : defaultStartAt(selectedDate);
@@ -204,11 +181,8 @@ export default function AgendaQuickCreate({
     setScheduleExpanded(false);
     setAdvanced(INITIAL_ADVANCED);
     setErrors({});
-    resetHabitForm();
-    if (defaultTipo === 'TAREA') setTipo('TAREA');
-    else if (defaultTipo === 'HABITO') setTipo('HABITO');
-    else setTipo('EVENTO');
-  }, [initialStart, selectedDate, defaultTipo, resetHabitForm]);
+    setTipo(defaultTipo === 'TAREA' ? 'TAREA' : 'EVENTO');
+  }, [initialStart, selectedDate, defaultTipo]);
 
   useEffect(() => {
     if (!open) return;
@@ -282,10 +256,6 @@ export default function AgendaQuickCreate({
       setErrors({ objetivo: 'El objetivo es requerido' });
       return false;
     }
-    if (tipo === 'HABITO' && expanded && !habitIcon) {
-      setErrors({ icon: 'Selecciona un icono' });
-      return false;
-    }
     setErrors({});
     return true;
   };
@@ -296,33 +266,23 @@ export default function AgendaQuickCreate({
     const trimmed = titulo.trim();
     setSaving(true);
     try {
-      if (tipo === 'HABITO') {
-        await onSave({
-          titulo: trimmed,
-          tipo: 'HABITO',
-          section: habitSection,
-          icon: expanded ? habitIcon : 'Add',
-          config: expanded ? habitConfig : DEFAULT_HABIT_CONFIG,
-        });
-      } else {
-        await onSave({
-          titulo: trimmed,
-          tipo,
-          fechaInicio: fechaInicio.toISOString(),
-          fechaFin: fechaFin.toISOString(),
-          fechaVencimiento: (fechaVencimiento instanceof Date
-            ? fechaVencimiento.toISOString()
-            : fechaVencimiento) || null,
-          objetivo: advancedFormData.objetivo || null,
-          descripcion: advancedFormData.descripcion,
-          estado: advancedFormData.estado,
-          prioridad: advancedFormData.prioridad,
-          rrule: advancedFormData.rrule || null,
-          subtareas: advancedFormData.subtareas,
-          archivos: advanced.archivos || [],
-          allDay: scheduleAllDay,
-        });
-      }
+      await onSave({
+        titulo: trimmed,
+        tipo,
+        fechaInicio: fechaInicio.toISOString(),
+        fechaFin: fechaFin.toISOString(),
+        fechaVencimiento: (fechaVencimiento instanceof Date
+          ? fechaVencimiento.toISOString()
+          : fechaVencimiento) || null,
+        objetivo: advancedFormData.objetivo || null,
+        descripcion: advancedFormData.descripcion,
+        estado: advancedFormData.estado,
+        prioridad: advancedFormData.prioridad,
+        rrule: advancedFormData.rrule || null,
+        subtareas: advancedFormData.subtareas,
+        archivos: advanced.archivos || [],
+        allDay: scheduleAllDay,
+      });
       onClose();
     } finally {
       setSaving(false);
@@ -355,9 +315,6 @@ export default function AgendaQuickCreate({
     }
   };
 
-  const titlePlaceholder =
-    tipo === 'HABITO' ? 'Nombre del hábito' : 'Agregar título';
-
   const objetivoOptions = useMemo(
     () => objetivos.map((p) => ({
       value: p._id,
@@ -373,30 +330,28 @@ export default function AgendaQuickCreate({
   const formBody = (
     <Box sx={{ pb: 0.5 }}>
       <TareaFormHeader onClose={onClose}>
-        {tipo !== 'HABITO' && (
-          <Box sx={{ mb: 0.5 }}>
-            <TareaActions
-              variant="form"
-              hideEdit
-              tarea={{
-                tipo,
-                prioridad: advanced.prioridad,
-                completada: false,
-              }}
-              onTogglePriority={() => {
-                setAdvanced((prev) => ({
-                  ...prev,
-                  prioridad: prev.prioridad === 'ALTA' ? 'BAJA' : 'ALTA',
-                }));
-              }}
-              onAttach={handleFileChange}
-            />
-          </Box>
-        )}
+        <Box sx={{ mb: 0.5 }}>
+          <TareaActions
+            variant="form"
+            hideEdit
+            tarea={{
+              tipo,
+              prioridad: advanced.prioridad,
+              completada: false,
+            }}
+            onTogglePriority={() => {
+              setAdvanced((prev) => ({
+                ...prev,
+                prioridad: prev.prioridad === 'ALTA' ? 'BAJA' : 'ALTA',
+              }));
+            }}
+            onAttach={handleFileChange}
+          />
+        </Box>
         <Box sx={{ mb: 1.5, pr: TAREA_FORM_HEADER_ACTION_GUTTER }}>
           <TareaFormTipoSelector
             value={tipo}
-            options={TAREA_FORM_TIPO_ALL}
+            options={TAREA_FORM_TIPO_EVENTO_TAREA}
             onChange={(v) => {
               setTipo(v);
               if (v !== 'TAREA') setExpanded(false);
@@ -404,103 +359,49 @@ export default function AgendaQuickCreate({
           />
         </Box>
 
-        {tipo === 'HABITO' ? (
-          <HabitFormTitleField
-            inputRef={titleRef}
-            value={titulo}
-            onChange={(e) => setTitulo(e.target.value)}
-            onKeyDown={handleKeyDown}
-            icon={habitIcon}
-            onIconChange={(name) => handleHabitIconChange(name, (field) => {
-              if (errors[field]) setErrors((e) => ({ ...e, [field]: undefined }));
-            })}
-            placeholder={titlePlaceholder}
-            iconError={!!errors.icon}
-          />
-        ) : (
         <TareaFormHeaderTitleRow>
           <TextField
             inputRef={titleRef}
             fullWidth
             variant="standard"
-            placeholder={titlePlaceholder}
+            placeholder="Agregar título"
             value={titulo}
             onChange={(e) => setTitulo(e.target.value)}
             onKeyDown={handleKeyDown}
             sx={{ flex: 1, minWidth: 0, ...tareaFormTitleFieldSx }}
           />
         </TareaFormHeaderTitleRow>
-        )}
       </TareaFormHeader>
 
       <Box sx={{ px: TASK_FORM_HORIZONTAL_PX }}>
-      {expanded && tipo !== 'HABITO' && (
+      {expanded && (
         <TareaFormDescriptionField
           value={advanced.descripcion}
           onChange={(e) => setAdvanced((prev) => ({ ...prev, descripcion: e.target.value }))}
         />
       )}
 
-      {tipo === 'HABITO' ? (
-        <>
-          {!expanded && (
-            <HabitFormFields
-              section={habitSection}
-              onSectionChange={setHabitSection}
-              icon={habitIcon}
-              onIconChange={setHabitIcon}
-              config={habitConfig}
-              onConfigChange={setHabitConfig}
-              errors={errors}
-              showIconPicker={false}
-              showCadence={false}
-            />
-          )}
-          <Collapse in={expanded} timeout={200}>
-            <Box sx={{ pt: expanded ? 0.5 : 0 }}>
-              <HabitFormFields
-                section={habitSection}
-                onSectionChange={setHabitSection}
-                icon={habitIcon}
-                onIconChange={(name) => handleHabitIconChange(name, (field) => {
-                  if (errors[field]) setErrors((e) => ({ ...e, [field]: undefined }));
-                })}
-                config={habitConfig}
-                onConfigChange={handleHabitConfigChange}
-                errors={errors}
-                showSection
-                showIconPicker={false}
-                showCadence
-                sectionOptions={sectionOptions}
-                onCreateSection={sectionSelectProps.onCreate}
-                createSectionLabel={sectionSelectProps.createLabel}
-              />
-            </Box>
-          </Collapse>
-        </>
-      ) : (
-        <TareaFormScheduleSummary
-          day={scheduleDay}
-          onDayChange={(v) => applySchedule({ nextDay: startOfDay(v) })}
-          time={fechaInicio}
-          onTimeChange={(v) => applySchedule({ nextTime: v, nextAllDay: false })}
-          allDay={scheduleAllDay}
-          onAllDayChange={(checked) => applySchedule({ nextAllDay: checked })}
-          fechaInicio={fechaInicio}
-          fechaFin={fechaFin}
-          expanded={scheduleFieldsExpanded}
-          onExpandedChange={setScheduleExpanded}
-          durationMin={scheduleDuration}
-          onDurationChange={(mins) => applySchedule({ nextDuration: mins, nextAllDay: false })}
-          showDeadline={scheduleFieldsExpanded}
-          deadline={fechaVencimiento}
-          onDeadlineChange={(v) => setAdvanced((prev) => ({ ...prev, fechaVencimiento: v }))}
-          recurrenceRrule={advanced.rrule}
-          onRecurrenceChange={(rr) => setAdvanced((prev) => ({ ...prev, rrule: rr }))}
-          showRecurrence={scheduleFieldsExpanded}
-          errors={errors}
-        />
-      )}
+      <TareaFormScheduleSummary
+        day={scheduleDay}
+        onDayChange={(v) => applySchedule({ nextDay: startOfDay(v) })}
+        time={fechaInicio}
+        onTimeChange={(v) => applySchedule({ nextTime: v, nextAllDay: false })}
+        allDay={scheduleAllDay}
+        onAllDayChange={(checked) => applySchedule({ nextAllDay: checked })}
+        fechaInicio={fechaInicio}
+        fechaFin={fechaFin}
+        expanded={scheduleFieldsExpanded}
+        onExpandedChange={setScheduleExpanded}
+        durationMin={scheduleDuration}
+        onDurationChange={(mins) => applySchedule({ nextDuration: mins, nextAllDay: false })}
+        showDeadline={scheduleFieldsExpanded}
+        deadline={fechaVencimiento}
+        onDeadlineChange={(v) => setAdvanced((prev) => ({ ...prev, fechaVencimiento: v }))}
+        recurrenceRrule={advanced.rrule}
+        onRecurrenceChange={(rr) => setAdvanced((prev) => ({ ...prev, rrule: rr }))}
+        showRecurrence={scheduleFieldsExpanded}
+        errors={errors}
+      />
 
       {tipo === 'TAREA' && !expanded && (
         <TareaFormRow icon={TareaFormIcons.objetivo} showDivider={false} align="center">
@@ -521,30 +422,26 @@ export default function AgendaQuickCreate({
         </TareaFormRow>
       )}
 
-      {tipo !== 'HABITO' && (
-        <TareaFormAttachmentsSection
-          archivos={advanced.archivos}
-          onRemove={removeFile}
-        />
-      )}
+      <TareaFormAttachmentsSection
+        archivos={advanced.archivos}
+        onRemove={removeFile}
+      />
 
-      {tipo !== 'HABITO' && (
-        <Collapse in={expanded} timeout={200}>
-          <Box sx={{ pt: 0.5 }}>
-            <TareaFormAdvancedFields
-              variant="compact"
-              formData={advancedFormData}
-              setFormData={setAdvancedFormData}
-              errors={errors}
-              objetivos={objetivos}
-              showSettings={tipo === 'TAREA' ? expanded : true}
-              showRecurrenceInSettings={false}
-              showObjetivo={tipo === 'TAREA'}
-              showSubtareas={tipo === 'TAREA'}
-            />
-          </Box>
-        </Collapse>
-      )}
+      <Collapse in={expanded} timeout={200}>
+        <Box sx={{ pt: 0.5 }}>
+          <TareaFormAdvancedFields
+            variant="compact"
+            formData={advancedFormData}
+            setFormData={setAdvancedFormData}
+            errors={errors}
+            objetivos={objetivos}
+            showSettings={tipo === 'TAREA' ? expanded : true}
+            showRecurrenceInSettings={false}
+            showObjetivo={tipo === 'TAREA'}
+            showSubtareas={tipo === 'TAREA'}
+          />
+        </Box>
+      </Collapse>
 
       <TareaFormFooter
         onSave={handleSave}
@@ -584,7 +481,6 @@ export default function AgendaQuickCreate({
     >
       {formBody}
     </QuickCreateShell>
-    <HabitGroupFormDialog {...groupDialogProps} />
     </>
   );
 }

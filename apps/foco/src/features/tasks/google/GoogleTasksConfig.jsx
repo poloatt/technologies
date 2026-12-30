@@ -1,7 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import {
-  Dialog,
-  DialogContent,
   Button,
   Typography,
   Box,
@@ -39,7 +37,7 @@ import { useSnackbar } from 'notistack';
 import clienteAxios from '@shared/config/axios';
 import { getApiBaseUrl } from '@shared/config/apiBaseUrl';
 import { useAuth } from '@shared/context/AuthContext';
-import { useResponsive } from '@shared/hooks';
+import EmergentWindow from '@shared/components/common/EmergentWindow';
 
 function isTrustedOAuthMessageOrigin(origin) {
   if (!origin) return false;
@@ -57,10 +55,7 @@ function isTrustedOAuthMessageOrigin(origin) {
   return allowed.has(origin);
 }
 import {
-  TareaFormHeader,
-  TareaFormFooter,
   TareaFormSectionLabel,
-  tareaFormDialogPaperSx,
   tareaFormSaveButtonSx,
   tareaFormBodyTextSx,
   tareaFormCaptionTextSx,
@@ -68,7 +63,6 @@ import {
   TASK_FORM_HORIZONTAL_PX,
   TASK_FORM_BODY_FONT_SIZE,
 } from '@shared/components/forms/tareaFormUi';
-import { FONT_SIZE } from '@shared/tipografia';
 
 const SYNC_DIRECTION_LABELS = {
   bidirectional: 'Bidireccional',
@@ -155,6 +149,15 @@ function parseSyncResults(results) {
   };
 }
 
+/** Resultado de importar eventos; un calendario que falla no detiene a los demás. */
+function describeCalendarSync(results = {}) {
+  const parts = [`${results.created || 0} nuevos`, `${results.updated || 0} actualizados`];
+  if (results.deleted) parts.push(`${results.deleted} eliminados`);
+  const errors = results.errors?.length || 0;
+  if (errors) parts.push(`${errors} con error`);
+  return { message: `Eventos: ${parts.join(', ')}`, variant: errors ? 'warning' : 'success' };
+}
+
 function SyncResultPanel({ summary, onDismiss }) {
   const b = summary.breakdown;
   const hasChanges =
@@ -186,7 +189,6 @@ function SyncResultPanel({ summary, onDismiss }) {
 const GoogleTasksConfig = ({ open, onClose }) => {
   const { user } = useAuth();
   const isAdmin = String(user?.role || '').toUpperCase() === 'ADMIN';
-  const { isMobile } = useResponsive();
   const [config, setConfig] = useState({
     enabled: false,
     lastSync: null,
@@ -391,9 +393,10 @@ const GoogleTasksConfig = ({ open, onClose }) => {
       setCalendarConfig((prev) => ({ ...prev, selectedCalendarIds: next }));
       // Sync inmediato para crear/limpiar EVENTOs según la nueva selección
       try {
-        await clienteAxios.post('/api/google-calendar/sync');
+        const { data } = await clienteAxios.post('/api/google-calendar/sync');
         window.dispatchEvent(new CustomEvent('googleCalendarSyncCompleted'));
-        enqueueSnackbar('Calendarios actualizados y sincronizados', { variant: 'success' });
+        const { message, variant } = describeCalendarSync(data.results);
+        enqueueSnackbar(`Calendarios guardados. ${message}`, { variant });
       } catch {
         enqueueSnackbar('Calendarios guardados; sync pendiente', { variant: 'warning' });
       }
@@ -408,11 +411,8 @@ const GoogleTasksConfig = ({ open, onClose }) => {
     try {
       setCalendarSyncing(true);
       const response = await clienteAxios.post('/api/google-calendar/sync');
-      const r = response.data.results || {};
-      enqueueSnackbar(
-        `Calendar: ${r.created || 0} nuevos, ${r.updated || 0} actualizados`,
-        { variant: 'success' },
-      );
+      const { message, variant } = describeCalendarSync(response.data.results);
+      enqueueSnackbar(message, { variant });
       await loadCalendarConfig();
       window.dispatchEvent(new CustomEvent('googleCalendarSyncCompleted'));
     } catch (err) {
@@ -696,58 +696,17 @@ const GoogleTasksConfig = ({ open, onClose }) => {
   };
 
   return (
-    <Dialog
+    <EmergentWindow
       open={open}
       onClose={onClose}
-      maxWidth="sm"
-      fullWidth
-      fullScreen={isMobile}
-      disableRestoreFocus
-      PaperProps={{
-        sx: {
-          ...tareaFormDialogPaperSx(isMobile),
-          display: 'flex',
-          flexDirection: 'column',
-        },
-      }}
-      sx={{
-        '& .MuiBackdrop-root': {
-          bottom: isMobile ? '56px' : 0,
-        },
-      }}
+      title="Google Sync"
+      subtitle="Tareas y eventos"
     >
-      <TareaFormHeader onClose={onClose}>
-        <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.25, pr: 0.5 }}>
-          <GoogleIcon sx={{ color: '#fff', fontSize: 22, mt: 0.35, flexShrink: 0 }} />
-          <Box sx={{ minWidth: 0, flex: 1 }}>
-            <Typography
-              variant="subtitle1"
-              component="div"
-              sx={{ ...tareaFormBodyTextSx, fontWeight: 700, fontSize: FONT_SIZE.lg, lineHeight: 1.3 }}
-            >
-              Google Sync
-            </Typography>
-            <Typography
-              variant="caption"
-              color="text.secondary"
-              sx={{ display: 'block', mt: 0.25, ...tareaFormCaptionTextSx }}
-            >
-              Tasks y Calendar
-            </Typography>
-          </Box>
-        </Box>
-      </TareaFormHeader>
-
-      {(loading || syncing || calendarSyncing) && (
-        <LinearProgress sx={{ flexShrink: 0 }} />
-      )}
-
-      <DialogContent
+      {(loading || syncing || calendarSyncing) && <LinearProgress />}
+      <Box
         sx={{
           px: TASK_FORM_HORIZONTAL_PX,
           py: 1.5,
-          flex: 1,
-          overflow: 'auto',
           display: 'flex',
           flexDirection: 'column',
           gap: 1.5,
@@ -770,8 +729,8 @@ const GoogleTasksConfig = ({ open, onClose }) => {
             },
           }}
         >
-          <Tab label="Tasks" />
-          <Tab label="Calendar" />
+          <Tab label="Tareas" />
+          <Tab label="Eventos" />
         </Tabs>
 
         {error && (
@@ -1041,7 +1000,7 @@ const GoogleTasksConfig = ({ open, onClose }) => {
               )}
 
               <Typography variant="caption" color="text.secondary" sx={{ pt: 0.5, ...tareaFormCaptionTextSx }}>
-                Solo importación (read-only) · últimos 14 días + próximos 120 días
+                Se ven en Tareas y en la agenda, solo lectura · últimos 14 días + próximos 120 días
               </Typography>
 
               <Box sx={{ pt: 1 }}>
@@ -1058,7 +1017,7 @@ const GoogleTasksConfig = ({ open, onClose }) => {
           ) : (
             <Stack spacing={1.5} sx={{ py: 1 }}>
               <Typography variant="body2" color="text.secondary" sx={tareaFormBodyTextSx}>
-                Conectá Google Calendar para importar eventos a la agenda.
+                Conectá Google Calendar para ver tus eventos en Tareas y en la agenda.
               </Typography>
               <SharedPrimaryButton
                 onClick={handleEnableGoogleCalendar}
@@ -1071,14 +1030,8 @@ const GoogleTasksConfig = ({ open, onClose }) => {
             </Stack>
           )}
         </TabPanel>
-      </DialogContent>
-
-      <TareaFormFooter>
-        <Button onClick={onClose} sx={{ textTransform: 'none' }}>
-          Cerrar
-        </Button>
-      </TareaFormFooter>
-    </Dialog>
+      </Box>
+    </EmergentWindow>
   );
 };
 

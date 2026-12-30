@@ -16,7 +16,7 @@ import {
 } from '../../styles/emergentWindowStyles';
 
 /**
- * Ventana emergente compartida (Caja, y luego Foco y Puylso).
+ * Ventana emergente compartida (Caja y Foco).
  * Header: volver, título y acciones. El fondo es el color oscuro del tema, casi opaco.
  */
 export default function EmergentWindow({
@@ -26,6 +26,12 @@ export default function EmergentWindow({
   subtitle,
   headerActions = null,
   halfScreen = false,
+  /** Ancho máximo en desktop. */
+  maxWidth = 'sm',
+  /** Solo si debe quedar sobre otra ventana. */
+  zIndex,
+  /** Pie fijo bajo el contenido. */
+  footer = null,
   bodySx,
   children,
 }) {
@@ -37,19 +43,22 @@ export default function EmergentWindow({
       open={open}
       onClose={onClose}
       fullScreen={isMobile}
-      maxWidth={useHalf ? false : 'sm'}
+      maxWidth={useHalf ? false : maxWidth}
       fullWidth={!useHalf}
       PaperProps={{
         sx: useHalf
           ? { ...emergentWindowPaperSx, ...emergentWindowHalfPaperSx }
           : emergentWindowPaperSx,
       }}
-      sx={useHalf ? {
-        '& .MuiDialog-container': {
-          alignItems: 'center',
-          justifyContent: 'center',
-        },
-      } : undefined}
+      sx={{
+        ...(zIndex ? { zIndex } : null),
+        ...(useHalf ? {
+          '& .MuiDialog-container': {
+            alignItems: 'center',
+            justifyContent: 'center',
+          },
+        } : null),
+      }}
     >
       <Box sx={emergentWindowHeaderSx}>
         <IconButton
@@ -79,6 +88,7 @@ export default function EmergentWindow({
       <Box sx={{ ...emergentWindowBodySx, ...bodySx }}>
         {open ? children : null}
       </Box>
+      {footer}
     </Dialog>
   );
 }

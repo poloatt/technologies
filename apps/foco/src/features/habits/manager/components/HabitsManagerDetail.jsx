@@ -8,8 +8,9 @@ import {
 import { TareaFormHeaderTitleRow } from '@shared/components/forms/tareaFormLayout';
 import { DEFAULT_HABIT_ICON } from '@shared/utils/habitIcons';
 import HabitFormFields from '@shared/components/habits/HabitFormFields.jsx';
-import HabitFormMetaRows from '@shared/components/habits/HabitFormMetaRows.jsx';
-import { DEFAULT_HABIT_CONFIG, HABIT_SECTION_OPTIONS } from '@shared/habits/form';
+import HabitFormSectionLabel from '@shared/components/habits/HabitFormSectionLabel.jsx';
+import { RoutineAssignmentFields } from '@shared/components/habits/routines';
+import { DEFAULT_HABIT_CONFIG } from '@shared/habits/form';
 import HabitsManagerMobileChangeButton from './HabitsManagerMobileChangeButton';
 
 function EmptyDetail({ onAddClick, showMobileChange, mobilePickerExpanded, onMobilePickerToggle }) {
@@ -82,28 +83,21 @@ export default function HabitsManagerDetail({
   formData,
   errors = {},
   currentSection,
-  sectionOptions = HABIT_SECTION_OPTIONS,
-  onCreateSection,
-  createSectionLabel = 'Nuevo grupo',
   loading,
   saving = false,
   isDirty = false,
   canDelete = true,
   onFormChange,
   onDraftChange,
-  onSectionChange,
   onConfigChange,
   onSaveCreate,
   onSaveEdit,
   onDelete,
   onAddClick,
   habits = {},
-  customSections = [],
   habitChains = [],
   chainConfig = { enabled: false, linkedSteps: [], chainId: null },
   onChainConfigChange,
-  onSectionRenameSave,
-  onSectionEdit,
   onRoutineRenameSave,
   onCreateRoutine,
   onEditRoutine,
@@ -138,35 +132,8 @@ export default function HabitsManagerDetail({
   const config = isCreate
     ? (formData?.config || DEFAULT_HABIT_CONFIG)
     : (editDraft?.config || DEFAULT_HABIT_CONFIG);
-  const activeSection = isCreate ? (formData?.section || currentSection) : (editDraft?.section || currentSection);
   const currentHabitId = isCreate ? null : (habit?.id || null);
   const saveActive = isCreate ? Boolean((draft?.label || '').trim()) : isDirty;
-
-  const handleSectionChange = (newSection) => {
-    if (isCreate) {
-      onSectionChange?.(newSection);
-    } else {
-      onDraftChange?.({ section: newSection });
-    }
-  };
-
-  const metaProps = {
-    section: activeSection,
-    onSectionChange: handleSectionChange,
-    sectionOptions,
-    sectionError: errors.section,
-    onCreateSection,
-    createSectionLabel,
-    chainConfig,
-    onChainConfigChange,
-    habitChains,
-    habits,
-    currentSection: activeSection,
-    currentHabitId,
-    customSections,
-    chainError: errors.chain,
-    showRowIcons: false,
-  };
 
   return (
     <Fade in key={isCreate ? 'create' : habit?.id}>
@@ -216,12 +183,10 @@ export default function HabitsManagerDetail({
 
         <Box sx={{ px: 2, pb: 1 }}>
           <HabitFormFields
-            section={activeSection}
-            onSectionChange={handleSectionChange}
+            section={currentSection}
             config={config}
             onConfigChange={onConfigChange}
             errors={errors}
-            showSection={false}
             showIconPicker={false}
             showCadence
             showCadenceLabel
@@ -230,20 +195,22 @@ export default function HabitsManagerDetail({
         </Box>
 
         <Box sx={{ px: 2, pb: 0.5 }}>
-          <HabitFormMetaRows
-            {...metaProps}
-            showGroupDivider={false}
-            groupSelector={isCreate ? 'tabs' : 'select'}
-            groupLabel={isCreate ? 'Grupo' : 'Mover a grupo'}
-            showRoutine
-            showFieldLabels
+          <HabitFormSectionLabel inset="pill">Rutina</HabitFormSectionLabel>
+          <RoutineAssignmentFields
+            config={chainConfig}
+            onChange={onChainConfigChange}
+            habitChains={habitChains}
+            habits={habits}
+            currentSection={currentSection}
+            currentHabitId={currentHabitId}
+            error={errors.chain}
+            showPicker={false}
+            showRowIcon={false}
+            compact
             enablePillRename
-            onSectionRenameSave={onSectionRenameSave}
-            onSectionEdit={onSectionEdit}
             onRoutineRenameSave={onRoutineRenameSave}
             onCreateRoutine={onCreateRoutine}
             onEditRoutine={onEditRoutine}
-            routinePickerInline={false}
           />
         </Box>
 

@@ -296,97 +296,6 @@ export const HabitsProvider = ({ children }) => {
     }
   }, [enqueueSnackbar]);
 
-  /**
-   * Crear nuevo grupo de hábitos personalizado
-   */
-  const addHabitSection = useCallback(async ({ label, icon }) => {
-    try {
-      setLoading(true);
-      setError(null);
-
-      const response = await clienteAxios.post('/api/users/habit-sections', {
-        label,
-        icon,
-      });
-
-      const section = response.data?.section;
-      const nextCustomSections = response.data?.customSections || [];
-
-      if (section?.id) {
-        setHabits((prev) => ({
-          ...prev,
-          [section.id]: prev[section.id] || [],
-        }));
-      }
-      setCustomSections(nextCustomSections);
-
-      enqueueSnackbar('Grupo creado correctamente', { variant: 'success' });
-      return section;
-    } catch (error) {
-      console.error('[HabitsContext] Error al crear grupo:', error);
-      const errorMsg = error.response?.data?.error || 'Error al crear grupo';
-      setError(errorMsg);
-      enqueueSnackbar(errorMsg, { variant: 'error' });
-      throw error;
-    } finally {
-      setLoading(false);
-    }
-  }, [enqueueSnackbar]);
-
-  const updateHabitSection = useCallback(async (sectionId, { label, icon }) => {
-    try {
-      setLoading(true);
-      setError(null);
-
-      const response = await clienteAxios.put(`/api/users/habit-sections/${encodeURIComponent(sectionId)}`, {
-        label,
-        icon,
-      });
-
-      const nextCustomSections = response.data?.customSections || [];
-      setCustomSections(nextCustomSections);
-
-      enqueueSnackbar('Grupo actualizado correctamente', { variant: 'success' });
-      return response.data?.section;
-    } catch (error) {
-      console.error('[HabitsContext] Error al actualizar grupo:', error);
-      const errorMsg = error.response?.data?.error || 'Error al actualizar grupo';
-      setError(errorMsg);
-      enqueueSnackbar(errorMsg, { variant: 'error' });
-      throw error;
-    } finally {
-      setLoading(false);
-    }
-  }, [enqueueSnackbar]);
-
-  const deleteHabitSection = useCallback(async (sectionId) => {
-    try {
-      setLoading(true);
-      setError(null);
-
-      const response = await clienteAxios.delete(`/api/users/habit-sections/${encodeURIComponent(sectionId)}`);
-      const nextCustomSections = response.data?.customSections || [];
-      setCustomSections(nextCustomSections);
-      setHabits((prev) => {
-        if (!prev?.[sectionId]) return prev;
-        const next = { ...prev };
-        delete next[sectionId];
-        return next;
-      });
-
-      enqueueSnackbar('Grupo eliminado correctamente', { variant: 'success' });
-      return true;
-    } catch (error) {
-      console.error('[HabitsContext] Error al eliminar grupo:', error);
-      const errorMsg = error.response?.data?.error || 'Error al eliminar grupo';
-      setError(errorMsg);
-      enqueueSnackbar(errorMsg, { variant: 'error' });
-      throw error;
-    } finally {
-      setLoading(false);
-    }
-  }, [enqueueSnackbar]);
-
   const value = useMemo(() => ({
     habits,
     customSections,
@@ -395,13 +304,10 @@ export const HabitsProvider = ({ children }) => {
     error,
     fetchHabits,
     addHabit,
-    addHabitSection,
-    updateHabitSection,
-    deleteHabitSection,
     updateHabit,
     deleteHabit,
     reorderHabits,
-  }), [habits, customSections, loading, habitsReady, error, fetchHabits, addHabit, addHabitSection, updateHabitSection, deleteHabitSection, updateHabit, deleteHabit, reorderHabits]);
+  }), [habits, customSections, loading, habitsReady, error, fetchHabits, addHabit, updateHabit, deleteHabit, reorderHabits]);
 
   return (
     <HabitsContext.Provider value={value}>

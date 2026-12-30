@@ -1,5 +1,4 @@
 import { useCallback, useMemo, useState } from 'react';
-import { addDays, subDays } from 'date-fns';
 import { useRutinas } from '@shared/context';
 import { formatDateForAPI, getNormalizedToday } from '@shared/utils/dateUtils';
 import { RUTINA_FUTURE_PREVIEW_COPY, RUTINA_HISTORICAL_COPY } from '@shared/copy/agendaTerminology';
@@ -7,7 +6,7 @@ import { getRutinaCompletionStats } from '@shared/habits';
 import useRutinaDay from './useRutinaDay';
 
 /**
- * Navegación diaria del date hero de rutinas (fecha, Hoy, ‹ ›, picker).
+ * Navegación diaria del date hero de rutinas (fecha, volver a hoy, calendario).
  */
 export function useRutinaDateNav() {
   const { viewDate, today, setViewDate } = useRutinas();
@@ -19,8 +18,6 @@ export function useRutinaDateNav() {
   const [datePickerAnchor, setDatePickerAnchor] = useState(null);
   const datePickerOpen = Boolean(datePickerAnchor);
 
-  const onPrevious = useCallback(() => setViewDate(subDays(viewDate, 1)), [setViewDate, viewDate]);
-  const onNext = useCallback(() => setViewDate(addDays(viewDate, 1)), [setViewDate, viewDate]);
   const goToToday = useCallback(() => setViewDate(getNormalizedToday()), [setViewDate]);
 
   const handleDateClick = useCallback((event) => {
@@ -64,13 +61,6 @@ export function useRutinaDateNav() {
         ? 'Todos los hábitos de hoy fueron pospuestos o ignorados'
         : 'Sin ítems activos'));
 
-  const navHandlers = useMemo(() => ({
-    onPrevious,
-    onNext,
-    prevTooltip: 'Día anterior',
-    nextTooltip: 'Día siguiente',
-  }), [onNext, onPrevious]);
-
   return {
     currentDate: viewDate,
     viewingToday: day === today,
@@ -81,7 +71,6 @@ export function useRutinaDateNav() {
     completedCount: totalCompleted,
     totalCount: totalVisible,
     deferredCount,
-    navHandlers,
     goToToday,
     handleDateClick,
     datePickerOpen,

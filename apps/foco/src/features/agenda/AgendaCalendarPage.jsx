@@ -3,7 +3,6 @@ import { Box } from '@mui/material';
 import { useSnackbar } from 'notistack';
 import { startOfDay } from 'date-fns';
 import { useResponsive } from '@shared/hooks';
-import { useHabits, useRutinas } from '@shared/context';
 import { usePageWithHistory } from '@shared/hooks';
 import {
   applyAllDayMoveToTask,
@@ -14,22 +13,17 @@ import { getNormalizedToday } from '@shared/utils/dateUtils';
 import { TareaForm, buildTareaPayload, syncTareaToGoogleInBackground, syncTareaStatusToGoogleInBackground } from '../tasks/form';
 import GoogleTasksConfig from '../tasks/google/GoogleTasksConfig';
 import { useCalendarTaskFilter } from './hooks/useCalendarTaskFilter';
-import { useHabitsAgendaView } from '../habits/hooks/useHabitsAgendaView';
 import { useObjetivosLight } from '../tasks/hooks/useObjetivosLight';
 import { useTasksForCalendar } from '../tasks/hooks/useTasksForCalendar';
 import { HabitsManagerHost } from '../habits';
-import HabitFormDialog from '@shared/components/HabitFormDialog';
 import AgendaDayView from './AgendaDayView';
 import AgendaWeekView from './AgendaWeekView';
 import { useAgendaCalendar } from './useAgendaCalendar';
 import AgendaQuickCreate from './AgendaQuickCreate';
-import { saveHabitFromForm } from '@shared/habits/form';
 
 export default function AgendaCalendarPage() {
   const { isMobile } = useResponsive();
   const { enqueueSnackbar } = useSnackbar();
-  const { updateUserHabitPreference } = useRutinas();
-  const { habits, addHabit, fetchHabits } = useHabits();
 
   const [selectedDate, setSelectedDate] = useState(() => startOfDay(getNormalizedToday()));
   const [viewMode, setViewMode] = useState(() => (isMobile ? 'day' : 'week'));
@@ -49,11 +43,8 @@ export default function AgendaCalendarPage() {
   const [quickCreateInitialStart, setQuickCreateInitialStart] = useState(null);
   const quickCreateFallbackRef = useRef(null);
   const [quickCreateTipo, setQuickCreateTipo] = useState('EVENTO');
-  const [habitFormOpen, setHabitFormOpen] = useState(false);
-  const [habitFormDraft, setHabitFormDraft] = useState(null);
 
   const { filteredTasks: calendarTasks } = useCalendarTaskFilter(tareas);
-  const agendaView = useHabitsAgendaView('ahora');
 
   useEffect(() => {
     setViewMode(isMobile ? 'day' : 'week');
@@ -80,7 +71,6 @@ export default function AgendaCalendarPage() {
     selectedDate,
     viewMode,
     objetivos,
-    agendaView,
   );
 
   const fetchDataStable = useCallback(async () => {
@@ -129,6 +119,7 @@ export default function AgendaCalendarPage() {
       openQuickCreate(anchorEl, initialStart, tipo || 'TAREA');
     };
     const handleOpenGoogleTasksConfig = () => setIsGoogleTasksConfigOpen(true);
+    const handleTareasChanged = () => fetchDataStable();
     const handleGoogleTasksSyncCompleted = () => fetchDataStable();
     const handleGoogleCalendarSyncCompleted = () => fetchDataStable();
     const handleDeleteSelectedTasks = async () => {
@@ -145,6 +136,7 @@ export default function AgendaCalendarPage() {
     };
 
     window.addEventListener('addTask', handleAddTask);
+    window.addEventListener('tareasChanged', handleTareasChanged);
     window.addEventListener('openGoogleTasksConfig', handleOpenGoogleTasksConfig);
     window.addEventListener('googleTasksSyncCompleted', handleGoogleTasksSyncCompleted);
     window.addEventListener('googleCalendarSyncCompleted', handleGoogleCalendarSyncCompleted);
@@ -152,6 +144,7 @@ export default function AgendaCalendarPage() {
 
     return () => {
       window.removeEventListener('addTask', handleAddTask);
+      window.removeEventListener('tareasChanged', handleTareasChanged);
       window.removeEventListener('openGoogleTasksConfig', handleOpenGoogleTasksConfig);
       window.removeEventListener('googleTasksSyncCompleted', handleGoogleTasksSyncCompleted);
       window.removeEventListener('googleCalendarSyncCompleted', handleGoogleCalendarSyncCompleted);
@@ -291,21 +284,6 @@ export default function AgendaCalendarPage() {
 
   const handleQuickSave = useCallback(async (data) => {
     try {
-      if (data.tipo === 'HABITO') {
-        await saveHabitFromForm({
-          label: data.titulo,
-          section: data.section || 'bodyCare',
-          icon: data.icon,
-          config: data.config,
-          habits,
-          addHabit,
-          updateUserHabitPreference,
-          fetchHabits,
-        });
-        enqueueSnackbar('Hábito creado', { variant: 'success' });
-        return;
-      }
-
       const payload = buildTareaPayload({
         titulo: data.titulo,
         descripcion: data.descripcion,
@@ -329,13 +307,9 @@ export default function AgendaCalendarPage() {
       throw error;
     }
   }, [
-    addHabit,
     createWithHistory,
     enqueueSnackbar,
     fetchDataStable,
-    fetchHabits,
-    habits,
-    updateUserHabitPreference,
   ]);
 
   const handleFormSubmit = async (formData) => {
@@ -403,7 +377,6 @@ export default function AgendaCalendarPage() {
           <AgendaDayView
             date={selectedDate}
             events={events}
-            agendaView={agendaView}
             viewMode={viewMode}
             showRutinaStrip
             onEventClick={handleEdit}
@@ -416,7 +389,6 @@ export default function AgendaCalendarPage() {
             weekDays={weekDays}
             events={events}
             selectedDate={selectedDate}
-            agendaView={agendaView}
             onEventClick={handleEdit}
             onToggleComplete={handleToggleComplete}
             onSlotClick={handleSlotClick}
@@ -441,15 +413,6 @@ export default function AgendaCalendarPage() {
       />
 
       <HabitsManagerHost />
-      <HabitFormDialog
-        open={habitFormOpen}
-        onClose={() => {
-          setHabitFormOpen(false);
-          setHabitFormDraft(null);
-        }}
-        initialDraft={habitFormDraft}
-      />
-
       {isFormOpen && (
         <TareaForm
           open={isFormOpen}

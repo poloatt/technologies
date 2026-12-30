@@ -17,6 +17,7 @@ export default function HabitIconScrollRow({
   enableDragScroll = true,
   fadeColor = null,
   centerWhenFits = false,
+  showEdgeCaps = true,
   sx = {},
   children,
 }) {
@@ -62,6 +63,7 @@ export default function HabitIconScrollRow({
         scrollTrackSx={scrollTrackSx}
         enableDragScroll={enableDragScroll}
         centerWhenFits={centerWhenFits}
+        showEdgeCaps={showEdgeCaps}
         bind={bind}
         mergeScrollRef={(node) => {
           scrollRef.current = node;

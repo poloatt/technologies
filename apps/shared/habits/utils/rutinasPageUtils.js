@@ -2,7 +2,7 @@ import { format } from 'date-fns';
 import { es } from '../../utils/localeEs.js';
 import { formatDateForAPI, getNormalizedToday, parseAPIDate } from '../../utils/dateUtils.js';
 import { normalizeTimeOfDay, VALID_TIME_OF_DAY } from '../../utils/timeOfDayUtils.js';
-import { groupRutinaHabitsByCadence } from '../desktop/rutinaCadenceUtils.js';
+import { buildRutinaGlobalDoneItems, groupRutinaHabitsByCadence } from '../desktop/rutinaCadenceUtils.js';
 import {
   isHabitHorarioCompleted,
   isHabitMarkedCompleteForConfig,
@@ -35,35 +35,45 @@ function resolveEffectiveDailyHorarios(config = {}, itemValue) {
   return [];
 }
 
-const ANY_TIME_GROUP = 'GENERAL';
-
 /**
- * Hábitos de un día pasado agrupados por franja, hechos y pendientes juntos y siempre en el
- * mismo orden: al marcar rápido, ningún icono cambia de lugar bajo el dedo.
- * @returns {{ key: string, entries: object[] }[]}
+ * Hábitos de un día (pasado o futuro), siempre en el mismo orden. Cada hábito aparece una vez,
+ * con las franjas de ese día en `franjas` (vacío si no tiene) y `done` si las tiene todas hechas.
  */
-export function groupHistoricalDayEntriesByFranja({ rutina, cadenceBuckets = [], allRutinas = [] }) {
+export function listDayHabitEntries({ rutina, cadenceBuckets = [], allRutinas = [] }) {
   const { visibleItems } = calculateDayLinkedVisibleItems(rutina, null, {}, {
     cadenceBuckets, allRutinas, includeOptional: true,
   });
-  const visible = new Set(visibleItems.map((v) => `${v.section}:${v.itemId}:${v.franjaKey ?? ''}`));
-  const groups = new Map([...VALID_TIME_OF_DAY, ANY_TIME_GROUP].map((key) => [key, []]));
-
-  cadenceBuckets.flatMap((bucket) => bucket.items || []).forEach((entry) => {
-    const base = `${entry.section}:${entry.itemId}:`;
-    VALID_TIME_OF_DAY.forEach((franja) => {
-      if (visible.has(base + franja)) groups.get(franja).push({ ...entry, franjaKey: franja });
-    });
-    if (visible.has(base)) {
-      const horarios = normalizeTimeOfDay(entry.config?.horarios);
-      const key = horarios.length === 1 ? horarios[0] : ANY_TIME_GROUP;
-      groups.get(key).push(entry);
-    }
+  const keyOf = ({ section, itemId }) => `${section}:${itemId}`;
+  const visibleByHabit = new Map();
+  visibleItems.forEach((item) => {
+    visibleByHabit.set(keyOf(item), [...(visibleByHabit.get(keyOf(item)) || []), item]);
   });
 
-  return [...groups]
-    .filter(([, entries]) => entries.length > 0)
-    .map(([key, entries]) => ({ key, entries }));
+  return cadenceBuckets.flatMap((bucket) => bucket.items || []).flatMap((entry) => {
+    const visible = visibleByHabit.get(keyOf(entry));
+    if (!visible) return [];
+    return [{
+      ...entry,
+      franjas: visible.map((item) => item.franjaKey).filter(Boolean),
+      done: visible.every((item) => item.isCompleted),
+    }];
+  });
+}
+
+/**
+ * Separa los hábitos de un día en pendientes (van con su rutina) y hechos (sección Hecho).
+ * En el futuro, hechos son los que ya cumplieron la cuota del período al que pertenece ese día.
+ */
+export function splitDayHabitEntries(params) {
+  const entries = listDayHabitEntries(params);
+  const pending = entries.filter((entry) => !entry.done);
+  const done = entries.filter((entry) => entry.done);
+  if (getRutinaDayMode(params.rutina?.fecha) !== 'future') return { pending, done };
+
+  const listed = new Set(entries.map(({ section, itemId }) => `${section}:${itemId}`));
+  const byQuota = buildRutinaGlobalDoneItems(params.cadenceBuckets, params.rutina)
+    .filter(({ section, itemId }) => !listed.has(`${section}:${itemId}`));
+  return { pending, done: [...done, ...byQuota] };
 }
 
 /**

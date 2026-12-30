@@ -137,6 +137,8 @@ function resolveFranjaBadgePlan({
 }
 
 function FranjaBadgeOverlay({
+  /** Franjas hechas cuando conviven con pendientes; null = todas con el mismo tono. */
+  doneHorarios = null,
   mode,
   horariosInSlots,
   outline,
@@ -180,9 +182,9 @@ function FranjaBadgeOverlay({
       aria-hidden
       sx={{
         position: 'absolute',
-        bottom: '6%',
-        left: '0%',
-        right: '0%',
+        bottom: doneHorarios ? '12%' : '6%',
+        left: doneHorarios ? '10%' : '0%',
+        right: doneHorarios ? '10%' : '0%',
         display: 'grid',
         gridTemplateColumns: '1fr 1fr 1fr',
         alignItems: 'center',
@@ -194,8 +196,9 @@ function FranjaBadgeOverlay({
       }}
     >
       {VALID_TIME_OF_DAY.map((horario, idx) => {
+        const done = doneHorarios?.includes(horario);
         const IconComp = horariosInSlots.includes(horario)
-          ? resolveFranjaIcon(horario, { outline })
+          ? resolveFranjaIcon(horario, { outline: doneHorarios ? !done : outline })
           : null;
 
         return (
@@ -205,6 +208,9 @@ function FranjaBadgeOverlay({
             sx={{
               display: 'flex',
               justifyContent: idx === 0 ? 'flex-start' : idx === 1 ? 'center' : 'flex-end',
+              ...(doneHorarios && (done
+                ? { color: 'primary.main' }
+                : { color: 'text.secondary', opacity: 0.78 })),
             }}
           >
             {IconComp ? <IconComp sx={{ fontSize: franjaIconFont }} /> : null}
@@ -238,6 +244,8 @@ export const HabitCounterBadge = ({
   iconPresentation = null,
   /** Franjas ya completadas — insignias en sus slots (Hecho histórico multi-franja). */
   completedHorarios = null,
+  /** Todas las franjas del día en un solo icono: hechas y pendientes a la vez. */
+  franjas = null,
   children,
 }) => {
   const tipo = (config?.tipo || 'DIARIO').toUpperCase();
@@ -329,10 +337,17 @@ export const HabitCounterBadge = ({
   let horariosInSlots = [];
   let isNumber = false;
   let quotaBadgeContent = null;
+  let doneHorarios = null;
 
   if (isPeriodicMulti) {
     quotaBadgeContent = resolvePeriodicQuotaBadge();
     isNumber = true;
+  } else if (franjas?.length > 1) {
+    doneHorarios = franjas.filter((franja) => isHabitHorarioCompleted(itemValue, franja));
+    // Todas hechas: icono lleno y limpio, como en Hecho
+    showFranjaOverlay = doneHorarios.length < franjas.length;
+    franjaLayoutMode = 'multi';
+    horariosInSlots = franjas;
   } else {
     const plan = resolveFranjaBadgePlan({
       tipo,
@@ -429,6 +444,7 @@ export const HabitCounterBadge = ({
       {(overlayVisible || reserveBadgeSpace) && (
         <FranjaBadgeOverlay
           mode={franjaLayoutMode}
+          doneHorarios={doneHorarios}
           horariosInSlots={horariosInSlots}
           outline={overlayOutline}
           size={size}

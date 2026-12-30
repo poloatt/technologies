@@ -1,16 +1,11 @@
 import {
   registerToolbarModules,
   registerAgendaBarSlots,
-  registerRutinaDateHeroBar,
 } from '@shared/navigation/toolbarRegistry';
 
 import { matchTiempoSection } from '@shared/navigation/tiempoToolbarPaths';
 
 import {
-
-  AgendaToolbarCenter,
-
-  ObjetivosToolbarCenter,
 
   TareasToolbarCenter,
 
@@ -18,29 +13,12 @@ import {
 
   TiempoToolbarActions,
 
-  RutinasToolbarCenter,
-
 } from './features/toolbar';
 
-import { RutinaDateHeroBar } from './features/rutinas';
 
 
 
 registerToolbarModules([
-
-  {
-
-    id: 'objetivos',
-
-    match: (path) => matchTiempoSection(path) === 'objetivos',
-
-    center: ObjetivosToolbarCenter,
-
-    centerDesktop: true,
-
-    right: TiempoToolbarRight,
-
-  },
 
   {
 
@@ -49,21 +27,6 @@ registerToolbarModules([
     match: (path) => matchTiempoSection(path) === 'tareas',
 
     center: TareasToolbarCenter,
-
-    centerDesktop: true,
-
-    right: TiempoToolbarRight,
-
-  },
-
-  {
-
-    id: 'rutinas',
-
-    match: (path) => path === '/rutinas' || path.startsWith('/rutinas/'),
-
-    // Navegación diaria (date hero) vive en RutinaPageNavigationBar vía registerRutinaDateHeroBar.
-    center: RutinasToolbarCenter,
 
     centerDesktop: true,
 
@@ -91,10 +54,8 @@ registerToolbarModules([
 
 registerAgendaBarSlots({
   focoCenterActions: TiempoToolbarActions,
-  agendaViewToggle: AgendaToolbarCenter,
 });
 
 
 
-registerRutinaDateHeroBar(RutinaDateHeroBar);
 

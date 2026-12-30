@@ -6,13 +6,10 @@ import { calendarContextBarSx } from '@shared/utils/calendar/calendarLayout';
 /**
  * Franja de acciones de rutina debajo del encabezado de fecha en vistas de calendario.
  */
-export default function AgendaCalendarContextBar({
-  targetDate,
-  agendaView = 'ahora',
-}) {
+export default function AgendaCalendarContextBar({ targetDate }) {
   return (
     <Box sx={calendarContextBarSx}>
-      <HabitCarouselStrip targetDate={targetDate} agendaView={agendaView} />
+      <HabitCarouselStrip targetDate={targetDate} />
     </Box>
   );
 }

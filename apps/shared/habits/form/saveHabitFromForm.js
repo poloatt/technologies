@@ -1,4 +1,5 @@
 import { normalizeHabitConfig } from './habitFormDefaults.js';
+import { DEFAULT_HABIT_SECTION } from '../domain/habitSectionIds.js';
 
 export function generateHabitId(label) {
   return label
@@ -15,7 +16,7 @@ export function generateHabitId(label) {
  */
 export async function saveHabitFromForm({
   label,
-  section,
+  section = DEFAULT_HABIT_SECTION,
   icon = 'Add',
   config,
   habits,

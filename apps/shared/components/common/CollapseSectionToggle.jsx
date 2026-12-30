@@ -35,25 +35,17 @@ export default function CollapseSectionToggle({
         ...shellSx,
       }}
     >
-      <Box
-        sx={{
-          borderBottom: showDivider && expanded ? 1 : 0,
-          borderColor: 'divider',
-          flexShrink: 0,
-        }}
-      >
-        <CollapseSectionHeader
-          expanded={expanded}
-          onToggle={onToggle}
-          title={title}
-          count={count}
-          headerLeading={headerLeading}
-          headerTrailing={headerTrailing}
-          headerSx={headerSx}
-          isMobile={isMobile}
-          aria-label={ariaLabel}
-        />
-      </Box>
+      <CollapseSectionHeader
+        expanded={expanded}
+        onToggle={onToggle}
+        showDivider={showDivider && expanded}
+        title={title}
+        count={count}
+        headerLeading={headerLeading}
+        headerTrailing={headerTrailing}
+        headerSx={headerSx}
+        aria-label={ariaLabel}
+      />
       {children ? (
         <Box sx={bodySx}>{children}</Box>
       ) : null}

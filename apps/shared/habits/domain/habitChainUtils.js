@@ -4,6 +4,7 @@ import { getHabitDisplayLabel } from './habitDisplayLabels.js';
 export const NEW_HABIT_CHAIN_VALUE = '__new__';
 
 export const ROUTINE_CHIP_LABEL = 'Rutina';
+const NO_ROUTINE_LABEL = 'Sin rutina';
 
 /** @typedef {{ section: string, habitId: string }} HabitChainStep */
 /** @typedef {{ id: string, label?: string, type?: string, steps: HabitChainStep[] }} HabitChain */
@@ -341,21 +342,33 @@ export function buildChainFormState(chains = [], section, habitId) {
   };
 }
 
-export function listAllUserHabits(habits = {}) {
-  const items = [];
+/**
+ * Todos los hábitos agrupados por rutina, en el orden de cada rutina; al final, los sueltos.
+ * @returns {{ id: string|null, label: string, items: { section, habitId, habit }[] }[]}
+ */
+export function groupHabitsByRoutine(habits = {}, habitChains = []) {
+  const loose = new Map();
   getHabitSectionKeys(habits).forEach((section) => {
-    (habits[section] || []).forEach((habit) => {
-      const habitId = getHabitId(habit);
-      if (!habitId || habit.activo === false) return;
-      items.push({
-        section,
-        habitId,
-        label: getHabitDisplayLabel(section, habitId, habits),
-        habit,
+    [...(habits[section] || [])]
+      .sort((a, b) => (a?.orden || 0) - (b?.orden || 0))
+      .forEach((habit) => {
+        const habitId = getHabitId(habit);
+        if (habitId) loose.set(`${section}:${habitId}`, { section, habitId, habit });
       });
-    });
   });
-  return items;
+
+  const groups = (habitChains || []).filter(isGroupedRoutineChain).map((chain) => {
+    const items = chain.steps.map(normalizeHabitStep).filter(Boolean).flatMap((step) => {
+      const key = `${step.section}:${step.habitId}`;
+      const item = loose.get(key);
+      loose.delete(key);
+      return item ? [item] : [];
+    });
+    return { id: chain.id, label: getChainDisplayLabel(chain, habits), items };
+  });
+  groups.push({ id: null, label: NO_ROUTINE_LABEL, items: [...loose.values()] });
+
+  return groups.filter((group) => group.items.length > 0);
 }
 
 export function getChainDisplayLabel(chain, habits = {}) {

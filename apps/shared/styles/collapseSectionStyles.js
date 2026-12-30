@@ -1,4 +1,3 @@
-import { alpha } from '@mui/material/styles';
 import {
   HUB_SECTION,
   hubHeaderIconSx,
@@ -119,35 +118,6 @@ export const collapseSubsectionHeadingLgSx = {
 /** Espaciado vertical uniforme entre secciones colapsables (cadencia, tareas, rutinas). */
 export const COLLAPSE_SECTION_STACK_GAP = 1;
 
-/** Altura fija de cabecera de sección colapsable (px). */
-export const COLLAPSE_SECTION_HEADER_HEIGHT = {
-  mobile: 36,
-  desktop: 32,
-};
-
-export function getCollapseSectionHeaderHeight(isMobile = false) {
-  return isMobile
-    ? COLLAPSE_SECTION_HEADER_HEIGHT.mobile
-    : COLLAPSE_SECTION_HEADER_HEIGHT.desktop;
-}
-
-/** Chevron compacto alineado a la altura de cabecera. */
-export function getCollapseSectionChevronButtonSx(expanded, isMobile = false) {
-  const buttonSize = isMobile ? 24 : 22;
-  return {
-    ...collapseChevronButtonSx(expanded),
-    width: buttonSize,
-    height: buttonSize,
-    minWidth: buttonSize,
-    minHeight: buttonSize,
-    p: 0,
-    flexShrink: 0,
-    '& .MuiSvgIcon-root': {
-      fontSize: isMobile ? '1.125rem' : '1rem',
-    },
-  };
-}
-
 /** Tipografía compacta del título en cabecera colapsable. */
 export function getCollapseSectionTitleSx(isMobile = false) {
   return {
@@ -199,23 +169,6 @@ export function getCollapseSectionShellSx(isMobile = false, { withShadow = true 
   };
 }
 
-/** Cabecera de tarjeta colapsable. */
-export function getCollapseSectionHeaderSx(isMobile = false) {
-  const height = getCollapseSectionHeaderHeight(isMobile);
-  const { borderBottom, px, py, ...headerTint } = hubSectionHeaderSx;
-
-  return {
-    ...headerTint,
-    ...collapseHeaderLayoutSx,
-    px: isMobile ? 1 : 1.25,
-    py: 0,
-    height,
-    minHeight: height,
-    maxHeight: height,
-    boxSizing: 'border-box',
-  };
-}
-
 /** Cabecera hub con preview colapsado (rutinas: carrusel en header). */
 export function collapseHubHeaderSx(expanded) {
   return {
@@ -230,16 +183,16 @@ export function collapseHubHeaderSx(expanded) {
   };
 }
 
-export function getCollapseHubHeaderTopRowSx(isMobile = false) {
+export function getCollapseHubHeaderTopRowSx() {
   return {
-    ...getCollapseSectionHeaderSx(isMobile),
+    ...hubSectionHeaderSx,
     ...collapseHeaderRowSx,
     borderBottom: 0,
   };
 }
 
 /** @deprecated Usar getCollapseHubHeaderTopRowSx(isMobile) */
-export const collapseHubHeaderTopRowSx = getCollapseHubHeaderTopRowSx(false);
+export const collapseHubHeaderTopRowSx = getCollapseHubHeaderTopRowSx();
 
 export const collapseHubTitleRowSx = {
   display: 'flex',

@@ -1,12 +1,10 @@
 import { useMemo } from 'react';
 import {
   getCarouselItemsForMode,
-  getRutinaMarkedDoneTodayEntries,
-  mapRutinaDoneEntriesToCarouselItems,
 } from '@shared/habits';
 
 /**
- * Filtra items del carrusel según modo Ahora/Luego (misma lógica que /rutinas).
+ * Filtra items del carrusel según modo Ahora/Luego (misma lógica que el panel de rutinas).
  * @param {'ahora'|'luego'} mode
  */
 export default function useHabitCarouselItems(mode, {
@@ -18,7 +16,6 @@ export default function useHabitCarouselItems(mode, {
   habitChains = [],
   customSections = [],
   allRutinas = [],
-  includeCompletedToday = false,
 }) {
   const pendingItems = useMemo(() => {
     if (habitsPreferences === null) return [];
@@ -44,22 +41,9 @@ export default function useHabitCarouselItems(mode, {
     allRutinas,
   ]);
 
-  const completedTodayItems = useMemo(() => {
-    if (!includeCompletedToday || habitsPreferences === null || !rutinaHoy) return [];
-    return mapRutinaDoneEntriesToCarouselItems(
-      getRutinaMarkedDoneTodayEntries({
-        rutina: rutinaHoy,
-        habits,
-        habitsPreferences,
-        iconsMap: sectionIconsMap?.iconsMap,
-      }),
-    );
-  }, [includeCompletedToday, rutinaHoy, sectionIconsMap, habits, habitsPreferences]);
-
   return {
     pendingItems,
     carouselItems: pendingItems,
     shouldUseInfiniteCarousel: false,
-    completedTodayItems,
   };
 }

@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { Box, Typography } from '@mui/material';
+import { Box, ButtonBase, Typography } from '@mui/material';
 import { alpha, useTheme } from '@mui/material/styles';
 import { getDay, getDate, isSameDay } from 'date-fns';
 import {
@@ -106,7 +106,8 @@ function periodCounterLabel({ isDaily, horariosLen, completados, frecuencia }) {
 }
 
 /**
- * Grid compacto de cadencia/frecuencia + contadores (solo lectura).
+ * Grid compacto de cadencia/frecuencia + contadores. Solo lectura, salvo las franjas
+ * cuando se pasa `onToggleFranja`.
  */
 export default function HabitCadenceMiniGrid({
   config = {},
@@ -114,6 +115,7 @@ export default function HabitCadenceMiniGrid({
   section = null,
   itemId = null,
   itemValue = null,
+  onToggleFranja = null,
 }) {
   const theme = useTheme();
   const tipo = (config?.tipo || 'DIARIO').toUpperCase();
@@ -265,6 +267,19 @@ export default function HabitCadenceMiniGrid({
       <Box sx={{ display: 'flex', gap: 0.5, justifyContent: 'center', flexWrap: 'wrap' }}>
         {slots.map((horario) => {
           const done = isHabitHorarioCompleted(itemValue, horario);
+          if (onToggleFranja) {
+            return (
+              <ButtonBase
+                key={horario}
+                aria-label={horario.toLowerCase()}
+                aria-pressed={done}
+                onClick={() => onToggleFranja(horario)}
+                sx={{ ...pillSx(theme, { active: true, done }), minHeight: 36, minWidth: 52 }}
+              >
+                {FRANJA_SHORT[horario] || horario}
+              </ButtonBase>
+            );
+          }
           return (
             <Box
               key={horario}

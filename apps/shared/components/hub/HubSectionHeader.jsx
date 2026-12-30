@@ -2,15 +2,21 @@ import React from 'react';
 import { Box, CardActionArea, Typography } from '@mui/material';
 import { ChevronRightOutlined } from '@mui/icons-material';
 import { DynamicIcon } from '../common/DynamicIcon';
+import CollapseChevron from '../common/CollapseChevron';
 import {
   HUB_SECTION,
   hubSectionHeaderSx,
   hubSectionTitleSx,
+  hubSectionCountSx,
+  hubSectionCollapsibleHeaderSx,
   hubHeaderIconSx,
   hubHeaderSlotButtonSx,
 } from '../../styles/hubSectionStyles';
 
-/** Cabecera tintada de sección hub. Opcionalmente navegable vía onTitleClick o path externo. */
+/**
+ * Cabecera tintada de sección hub (Caja, Foco, Pulso).
+ * Navegable con onTitleClick, o plegable con onToggle + expanded (chevron a la derecha).
+ */
 export default function HubSectionHeader({
   title,
   onTitleClick,
@@ -19,12 +25,19 @@ export default function HubSectionHeader({
   headerSx,
   titleSx,
   action = null,
+  count = null,
+  leading = null,
+  trailing = null,
+  expanded,
+  onToggle,
+  'aria-label': ariaLabel,
 }) {
   const titleRow = (
     <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, minWidth: 0 }}>
       {iconKey ? (
         <DynamicIcon iconKey={iconKey} size="small" sx={hubHeaderIconSx} />
       ) : null}
+      {leading}
       <Typography
         variant="body2"
         noWrap
@@ -32,6 +45,9 @@ export default function HubSectionHeader({
         sx={{ ...hubSectionTitleSx, flex: '0 1 auto', ...titleSx }}
       >
         {title}
+        {count != null ? (
+          <Box component="span" sx={hubSectionCountSx}>{count}</Box>
+        ) : null}
       </Typography>
       {onTitleClick ? (
         <ChevronRightOutlined
@@ -42,6 +58,31 @@ export default function HubSectionHeader({
   );
 
   const mergedHeaderSx = { ...hubSectionHeaderSx, ...headerSx };
+
+  if (onToggle) {
+    return (
+      <Box
+        role="button"
+        tabIndex={0}
+        aria-expanded={Boolean(expanded)}
+        aria-label={ariaLabel}
+        onClick={onToggle}
+        onKeyDown={(event) => {
+          if (event.target !== event.currentTarget) return;
+          if (event.key !== 'Enter' && event.key !== ' ') return;
+          event.preventDefault();
+          onToggle(event);
+        }}
+        sx={{ ...hubSectionHeaderSx, ...hubSectionCollapsibleHeaderSx, ...headerSx }}
+      >
+        {titleRow}
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, flexShrink: 0 }}>
+          {trailing}
+          <CollapseChevron expanded={expanded} />
+        </Box>
+      </Box>
+    );
+  }
 
   if (action) {
     return (
@@ -101,5 +142,10 @@ export default function HubSectionHeader({
     );
   }
 
-  return <Box sx={mergedHeaderSx}>{titleRow}</Box>;
+  return (
+    <Box sx={trailing ? { ...mergedHeaderSx, justifyContent: 'space-between' } : mergedHeaderSx}>
+      {titleRow}
+      {trailing}
+    </Box>
+  );
 }

@@ -87,6 +87,7 @@ import WashOutlinedIcon from '@mui/icons-material/WashOutlined';
 import CleanHandsOutlinedIcon from '@mui/icons-material/CleanHandsOutlined';
 
 import { iconMap, HABIT_ICON_LEGACY_ALIASES } from './habitIcons.js';
+import { thinOutline } from './thinOutlineIcon.js';
 
 const outlineIconMap = {
   Bathtub: BathtubOutlinedIcon,
@@ -214,7 +215,7 @@ export function resolveHabitDisplayIcon(Icon, { iconName = null, outline = false
   const baseName = resolveIconBaseName(Icon, iconName);
   if (baseName) {
     const Outline = outlineIconMap[baseName] || getOutlineIconByName(baseName);
-    if (Outline) return Outline;
+    if (Outline) return thinOutline(Outline);
   }
   return Icon || null;
 }

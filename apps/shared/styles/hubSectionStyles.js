@@ -142,6 +142,21 @@ export const hubSectionTitleSx = {
   flex: 1,
 };
 
+/** Contador junto al título (ej. «Mañana 1»). */
+export const hubSectionCountSx = {
+  ml: 0.75,
+  color: 'text.secondary',
+  fontWeight: 700,
+};
+
+/** Agregado a hubSectionHeaderSx cuando la cabecera pliega la sección. */
+export const hubSectionCollapsibleHeaderSx = {
+  justifyContent: 'space-between',
+  cursor: 'pointer',
+  userSelect: 'none',
+  '&:hover': { bgcolor: 'action.hover' },
+};
+
 export const hubSectionBodySx = {
   px: HUB_SECTION.bodyPx,
   py: HUB_SECTION.bodyPy,

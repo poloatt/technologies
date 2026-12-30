@@ -1,6 +1,11 @@
 /** ID helpers and section metadata — safe for Node/backend (no React/MUI imports). */
 
+/**
+ * Claves con las que se guardan hábitos y marcas. No son una clasificación: en la app los
+ * hábitos solo se agrupan por rutina. Los nuevos se guardan en `DEFAULT_HABIT_SECTION`.
+ */
 export const HABIT_SECTIONS = ['bodyCare', 'nutricion', 'ejercicio', 'cleaning'];
+export const DEFAULT_HABIT_SECTION = 'bodyCare';
 
 /** Legacy item IDs per section (keys from iconConfig, without MUI components). */
 export const LEGACY_HABIT_SECTION_ITEM_IDS = {

@@ -26,21 +26,13 @@ const chevronButtonCompactSx = {
   '&:hover': { bgcolor: 'action.hover', color: 'text.primary' },
 };
 
-/** ‹ › para calendario Foco o navegación entre registros de rutinas. */
+/** ‹ › para el calendario de Foco. */
 export default function AgendaCalendarNavChevrons({
   viewMode,
   compact = false,
   buttonSx,
-  navHandlers = null,
-  middleContent = null,
 }) {
-  const calendarNav = useAgendaCalendarNavChevrons(navHandlers ? 'day' : viewMode);
-  const onPrevious = navHandlers?.onPrevious ?? calendarNav.onPrevious;
-  const onNext = navHandlers?.onNext ?? calendarNav.onNext;
-  const prevTooltip = navHandlers?.prevTooltip ?? calendarNav.prevTooltip;
-  const nextTooltip = navHandlers?.nextTooltip ?? calendarNav.nextTooltip;
-  const prevDisabled = navHandlers?.prevDisabled ?? false;
-  const nextDisabled = navHandlers?.nextDisabled ?? false;
+  const { onPrevious, onNext, prevTooltip, nextTooltip } = useAgendaCalendarNavChevrons(viewMode);
   const resolvedButtonSx = buttonSx ?? (compact ? chevronButtonCompactSx : chevronButtonSx);
 
   return (
@@ -49,23 +41,20 @@ export default function AgendaCalendarNavChevrons({
         <IconButton
           size="small"
           onClick={onPrevious}
-          disabled={prevDisabled}
           sx={resolvedButtonSx}
           aria-label="Anterior"
-          data-testid={navHandlers ? 'prev-button' : 'foco-calendar-prev'}
+          data-testid="foco-calendar-prev"
         >
           <NavigateBefore fontSize="small" />
         </IconButton>
       </TooltipSpan>
-      {middleContent}
       <TooltipSpan title={nextTooltip}>
         <IconButton
           size="small"
           onClick={onNext}
-          disabled={nextDisabled}
           sx={resolvedButtonSx}
           aria-label="Siguiente"
-          data-testid={navHandlers ? 'next-button' : 'foco-calendar-next'}
+          data-testid="foco-calendar-next"
         >
           <NavigateNext fontSize="small" />
         </IconButton>
