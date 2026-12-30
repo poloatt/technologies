@@ -4,17 +4,16 @@ import {
   IconButton,
   Stack,
   TextField,
-  FormControlLabel,
-  Switch,
-  Typography,
 } from '@mui/material';
 import { startOfDay } from 'date-fns';
 import { useTaskSchedule } from '@shared/hooks/useTaskSchedule';
 import {
   TareaFormRow,
   TareaFormHeaderContentRow,
-  TareaFormObjetivoSummary,
+  TareaFormObjetivoRow,
   TareaFormOwnersRow,
+  TareaFormSwitch,
+  taskFormOptionRowSx,
   tareaFormStandardFieldSx,
   tareaFormFieldInputSx,
   tareaFormActionIconSx,
@@ -62,6 +61,7 @@ export default function TareaFormAdvancedFields({
   showOwners = true,
   showGoogleSyncToggle = false,
   onToggleGoogleSync,
+  readOnly = false,
 }) {
   const objetivos = objetivosProp ?? ObjetivosProp ?? [];
   const [newSubtarea, setNewSubtarea] = useState('');
@@ -153,7 +153,6 @@ export default function TareaFormAdvancedFields({
 
   const {
     scheduleStart,
-    scheduleEnd,
     scheduleDay,
     scheduleDuration,
     scheduleAllDay,
@@ -180,8 +179,6 @@ export default function TareaFormAdvancedFields({
       onTimeChange={(v) => applySchedule({ nextTime: v, nextAllDay: false })}
       allDay={scheduleAllDay}
       onAllDayChange={(checked) => applySchedule({ nextAllDay: checked })}
-      fechaInicio={scheduleStart}
-      fechaFin={scheduleEnd}
       durationMin={scheduleDuration}
       onDurationChange={(mins) => applySchedule({ nextDuration: mins, nextAllDay: false })}
       showDeadline={showVencimiento}
@@ -190,6 +187,7 @@ export default function TareaFormAdvancedFields({
       recurrenceRrule={formData.rrule}
       onRecurrenceChange={(rr) => setFormData((prev) => ({ ...prev, rrule: rr }))}
       showRecurrence={showRecurrenceInSettings}
+      readOnly={readOnly}
       errors={errors}
     />
   );
@@ -233,32 +231,26 @@ export default function TareaFormAdvancedFields({
     </TareaFormRow>
   );
 
-  const showObjetivoSummary = canEditObjetivo || Boolean(lockedObjetivoLabel) || tipo === 'EVENTO' || showSubtareasUi;
-  const objetivoMetaBlock = (showSettings || showObjetivoSummary) && (
-    <TareaFormObjetivoSummary
+  const showObjetivoField = canEditObjetivo || Boolean(lockedObjetivoLabel);
+  // Un evento de Google se edita allá: su estado aquí no se guardaría
+  const objetivoMetaBlock = !readOnly && (showSettings || showObjetivoField) && (
+    <TareaFormObjetivoRow
       estado={formData.estado}
       onEstadoChange={handleChange('estado')}
       showEstado={showSettings}
-      showObjetivo={canEditObjetivo || Boolean(lockedObjetivoLabel)}
+      showObjetivo={showObjetivoField}
       objetivoValue={objetivoValue}
       onObjetivoChange={canEditObjetivo ? handleObjetivoChange : undefined}
       objetivoOptions={objetivoOptions}
       objetivoLabel={lockedObjetivoLabel || undefined}
-      emptyObjetivoLabel="Sin objetivo"
       onCreateObjetivo={canEditObjetivo ? onCreateObjetivo : undefined}
-      createObjetivoLabel="Nuevo objetivo"
-      showSubtareas={showSubtareasUi}
-      subtareasCount={subtareas.length}
-      emptySubtareasLabel="Sin subtareas"
-      subtareaComposer={!hasSubtareas ? subtareaInput : null}
       errors={errors}
-      defaultExpanded={Boolean(errors.objetivo)}
     />
   );
 
-  const subtareasListBlock = showSubtareasUi && hasSubtareas && (
+  const subtareasListBlock = showSubtareasUi && (
     <>
-      <Stack spacing={0.5} sx={tareaFormSubtaskListSx}>
+      {hasSubtareas && <Stack spacing={0.5} sx={tareaFormSubtaskListSx}>
         {subtareas.map((subtarea, index) => (
           <Box
             key={subtarea._id || `sub-${index}`}
@@ -310,7 +302,7 @@ export default function TareaFormAdvancedFields({
             </IconButton>
           </Box>
         ))}
-      </Stack>
+      </Stack>}
       {subtareaComposerRow}
     </>
   );
@@ -328,38 +320,14 @@ export default function TareaFormAdvancedFields({
   const googleSyncToggle = showGoogleSyncToggle
     && tipo !== 'EVENTO'
     && String(formData.tipo || '').toUpperCase() !== 'HABITO' ? (
-    <FormControlLabel
-      sx={{ mx: 0, mt: 0.5, alignItems: 'center' }}
-      control={(
-        <Switch
-          size="small"
-          checked={Boolean(formData.googleTasksSync?.enabled)}
-          onChange={() => {
-            if (typeof onToggleGoogleSync === 'function') {
-              onToggleGoogleSync();
-              return;
-            }
-            setFormData((prev) => {
-              const nextEnabled = !prev.googleTasksSync?.enabled;
-              return {
-                ...prev,
-                googleTasksSync: {
-                  ...(prev.googleTasksSync || {}),
-                  enabled: nextEnabled,
-                  needsSync: nextEnabled ? true : Boolean(prev.googleTasksSync?.needsSync),
-                  syncStatus: nextEnabled ? 'pending' : (prev.googleTasksSync?.syncStatus || 'synced'),
-                },
-              };
-            });
-          }}
-        />
-      )}
-      label={(
-        <Typography variant="body2" color="text.secondary">
-          Sincronizar con Google Tasks
-        </Typography>
-      )}
-    />
+    <TareaFormRow icon={TareaFormIcons.sync} align="center">
+      <TareaFormSwitch
+        label="Sincronizar con Google Tasks"
+        checked={Boolean(formData.googleTasksSync?.enabled)}
+        onChange={onToggleGoogleSync}
+        sx={taskFormOptionRowSx}
+      />
+    </TareaFormRow>
   ) : null;
 
   const metaSubtareasSection = (objetivoMetaBlock || subtareasListBlock || ownersBlock || googleSyncToggle) && (

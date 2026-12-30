@@ -3,7 +3,7 @@ import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useEffect } from 'react';
 import { AppLoadingScreen } from '../components/common';
-import { toast } from 'react-hot-toast';
+import { snackbar } from '../components/common/snackbarUtils';
 
 export function PrivateRoute() {
   const { user, loading, error } = useAuth();
@@ -11,7 +11,7 @@ export function PrivateRoute() {
 
   useEffect(() => {
     if (error && error.response?.status !== 401) {
-      toast.error('Error de conexión');
+      snackbar.error('Error de conexión');
     }
   }, [error]);
 

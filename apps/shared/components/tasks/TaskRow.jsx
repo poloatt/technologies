@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   TableRow,
   TableCell,
@@ -28,13 +28,17 @@ import { FONT_SIZE } from '../../tipografia';
 
 ensureTaskListAnimations();
 
+const LONG_PRESS_MS = 350;
+/** Más movimiento que esto es desplazar la lista, no mantener presionado. */
+const PRESS_TOLERANCE_PX = 10;
+
 /**
  * Fila de tarea reutilizable (lista, objetivos, archivo).
  * Mobile y desktop comparten el mismo componente; el padding/tipografía responde a `isMobile`.
  * `showDelay`: días de atraso en lugar de la fecha.
  * `onToggleComplete`: el icono de estado pasa a ser el botón que la completa o la reabre.
  * Los eventos de Google Calendar solo se abren: ni acciones ni selección.
- * Click: abrir detalle. Click derecho (desktop) / long-press (móvil-tablet): listón de acciones.
+ * Click: abrir detalle. Click derecho (desktop) / long-press (móvil-tablet): menú de acciones.
  */
 export function TaskRow({
   tarea,
@@ -51,9 +55,8 @@ export function TaskRow({
   showDelay = false,
 }) {
   const [prioridadLocal, setPrioridadLocal] = useState(tarea.prioridad);
-  const [longPressTimer, setLongPressTimer] = useState(null);
+  const pressRef = useRef({ timer: null, x: 0, y: 0, fired: false });
   const [isLongPressing, setIsLongPressing] = useState(false);
-  const [longPressActivated, setLongPressActivated] = useState(false);
   const [showMultiSelectHint, setShowMultiSelectHint] = useState(false);
   const { isMobile: isMobileResponsive, isMobileOrTablet, theme } = useResponsive();
   const isMobile = isMobileProp ?? isMobileResponsive;
@@ -69,9 +72,7 @@ export function TaskRow({
     setPrioridadLocal(tarea.prioridad);
   }, [tarea]);
 
-  useEffect(() => () => {
-    if (longPressTimer) clearTimeout(longPressTimer);
-  }, [longPressTimer]);
+  useEffect(() => () => clearTimeout(pressRef.current.timer), []);
 
   useEffect(() => {
     const handleShowMultiSelectHint = (event) => {
@@ -85,42 +86,52 @@ export function TaskRow({
     return () => window.removeEventListener('showMultiSelectHint', handleShowMultiSelectHint);
   }, []);
 
-  const openActionsFromEvent = (event) => {
-    if (typeof onOpenActions !== 'function') return;
-    onOpenActions(tarea, event.currentTarget);
-  };
-
-  const clearLongPress = () => {
-    if (longPressTimer) {
-      clearTimeout(longPressTimer);
-      setLongPressTimer(null);
-    }
+  const cancelPress = () => {
+    clearTimeout(pressRef.current.timer);
     setIsLongPressing(false);
-    setLongPressActivated(false);
   };
 
   const handleTouchStart = (event) => {
+    pressRef.current.fired = false;
     if (readOnly || !isMobileOrTablet || hasSelections) return;
+    const { clientX: x, clientY: y } = event.touches[0];
+    const row = event.currentTarget;
+    clearTimeout(pressRef.current.timer);
     setIsLongPressing(true);
-    setLongPressActivated(false);
-    const target = event.currentTarget;
-    const timer = setTimeout(() => {
-      setLongPressActivated(true);
-      if (typeof onOpenActions === 'function') {
-        onOpenActions(tarea, target);
-      } else {
-        onSelectTarea?.(taskId);
-      }
-    }, 350);
-    setLongPressTimer(timer);
+    pressRef.current = {
+      x,
+      y,
+      fired: false,
+      timer: setTimeout(() => {
+        pressRef.current.fired = true;
+        setIsLongPressing(false);
+        navigator.vibrate?.(10);
+        if (typeof onOpenActions === 'function') onOpenActions(tarea, row);
+        else onSelectTarea?.(taskId);
+      }, LONG_PRESS_MS),
+    };
+  };
+
+  const handleTouchMove = (event) => {
+    const { x, y } = pressRef.current;
+    const { clientX, clientY } = event.touches[0];
+    if (Math.hypot(clientX - x, clientY - y) > PRESS_TOLERANCE_PX) cancelPress();
+  };
+
+  const handleTouchEnd = (event) => {
+    cancelPress();
+    // Sin esto, al levantar el dedo el clic abriría la tarea o cerraría el menú recién abierto
+    if (pressRef.current.fired && event.cancelable) event.preventDefault();
   };
 
   const handleContextMenu = (event) => {
     if (readOnly || typeof onOpenActions !== 'function') return;
     event.preventDefault();
     event.stopPropagation();
-    clearLongPress();
-    openActionsFromEvent(event);
+    cancelPress();
+    // En Android mantener presionado también dispara este evento
+    if (pressRef.current.fired) return;
+    onOpenActions(tarea, event.currentTarget, { top: event.clientY, left: event.clientX });
   };
 
   const handleRowClick = (e) => {
@@ -129,10 +140,6 @@ export function TaskRow({
     if (isMultiSelectMode || hasSelections) {
       e.stopPropagation();
       if (!readOnly) onSelectTarea?.(taskId);
-      return;
-    }
-    if (longPressActivated || isLongPressing || longPressTimer) {
-      e.stopPropagation();
       return;
     }
     onToggleOpen?.(taskId);
@@ -144,7 +151,7 @@ export function TaskRow({
 
   return (
     <TableRow
-      sx={getTaskRowSx({
+      sx={{ ...(isMobileOrTablet ? { userSelect: 'none', WebkitTouchCallout: 'none' } : null), ...getTaskRowSx({
         theme,
         isMobile,
         selectionAccent,
@@ -156,12 +163,13 @@ export function TaskRow({
         hoverBg,
         layoutDividerColor,
         floating,
-      })}
+      }) }}
       onClick={handleRowClick}
       onContextMenu={handleContextMenu}
       onTouchStart={handleTouchStart}
-      onTouchEnd={clearLongPress}
-      onTouchCancel={clearLongPress}
+      onTouchMove={handleTouchMove}
+      onTouchEnd={handleTouchEnd}
+      onTouchCancel={cancelPress}
     >
       {/* maxWidth 0: un título largo se recorta en vez de empujar la fecha fuera de la pantalla */}
       <TableCell sx={{ ...cellPad, width: '100%', maxWidth: 0 }}>

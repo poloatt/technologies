@@ -55,8 +55,7 @@
     "axios": "^1.6.7",
     "date-fns": "^4.1.0",
     "framer-motion": "^12.4.6",
-    "notistack": "^3.0.1",
-    "react-hot-toast": "^2.4.1"
+    "notistack": "^3.0.1"
   },
   "devDependencies": {
     "@types/react": "^18.2.55",

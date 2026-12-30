@@ -2,14 +2,18 @@ import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Box, Popover, TextField, useMediaQuery } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
+import { es } from 'date-fns/locale';
+import { AdapterDateFns } from '@mui/x-date-pickers/AdapterDateFns';
+import { CalendarPicker } from '@mui/x-date-pickers/CalendarPicker';
+import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
 import { DatePicker } from '@mui/x-date-pickers/DatePicker';
 import { TimePicker } from '@mui/x-date-pickers/TimePicker';
 import { taskFormPickerPopoverPaperSx } from './tareaFormTokens';
 import { FONT_SIZE } from '../../tipografia';
 
-const MOBILE_CLOCK_SIZE = 180;
-const MOBILE_NUMBER_SIZE = 24;
-const MOBILE_INNER_NUMBER_SIZE = 20;
+const MOBILE_CLOCK_SIZE = 220;
+const MOBILE_NUMBER_SIZE = 30;
+const MOBILE_INNER_NUMBER_SIZE = 26;
 const MOBILE_INNER_RADIUS_RATIO = 0.58;
 
 function clockRadii(size) {
@@ -145,6 +149,39 @@ export function PopoverInlineDatePicker({ value, onChange }) {
   );
 }
 
+const CALENDAR_CELL = 40;
+/** Letras, días y huecos del mismo tamaño: el mínimo táctil global solo agranda los botones y corre las columnas. */
+const inlineCalendarSx = {
+  '& .MuiCalendarPicker-root': { width: '100%', maxWidth: 320, maxHeight: 'none', mx: 'auto' },
+  '& .MuiPickersDay-root, & .MuiDayPicker-weekDayLabel': {
+    width: CALENDAR_CELL,
+    minWidth: CALENDAR_CELL,
+    height: CALENDAR_CELL,
+    minHeight: CALENDAR_CELL,
+    boxSizing: 'border-box',
+    p: 0,
+  },
+  // Seis semanas, las que puede ocupar un mes
+  '& .MuiDayPicker-slideTransition': { minHeight: 6 * (CALENDAR_CELL + 4) },
+};
+
+/** Calendario en el lugar, del ancho disponible. */
+export function InlineDatePicker({ value, onChange, minDate }) {
+  return (
+    <LocalizationProvider dateAdapter={AdapterDateFns} adapterLocale={es}>
+      <Box sx={inlineCalendarSx}>
+        <CalendarPicker
+          date={value || null}
+          onChange={(next) => onChange?.(next)}
+          minDate={minDate}
+          views={['year', 'month', 'day']}
+          openTo="day"
+        />
+      </Box>
+    </LocalizationProvider>
+  );
+}
+
 function pad2(n) {
   return String(n).padStart(2, '0');
 }
@@ -178,7 +215,8 @@ function readClockValue(clientX, clientY, rect, view, minutesStep) {
   return hourOnRing === 0 ? 12 : hourOnRing;
 }
 
-function CompactTimePicker({ value, onChange, minutesStep = 5 }) {
+/** Reloj en el lugar: hora y después minutos. `onDone` avisa al soltar los minutos. */
+export function InlineTimePicker({ value, onChange, onDone, minutesStep = 5 }) {
   const faceRef = useRef(null);
   const draggingRef = useRef(false);
   const [view, setView] = useState('hours');
@@ -302,6 +340,7 @@ function CompactTimePicker({ value, onChange, minutesStep = 5 }) {
           if (!draggingRef.current) return;
           draggingRef.current = false;
           applyPointer(event, true);
+          if (view === 'minutes') onDone?.();
         }}
         onPointerCancel={() => {
           draggingRef.current = false;
@@ -397,7 +436,7 @@ export function PopoverInlineTimePicker({ value, onChange }) {
 
   if (isMobile) {
     return (
-      <CompactTimePicker
+      <InlineTimePicker
         value={value}
         onChange={onChange}
         minutesStep={5}

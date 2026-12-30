@@ -32,9 +32,10 @@ export function mergeGoogleTasksSyncForSave(formData, { editingTarea = null, obj
 
   const prevSync = editingTarea?.googleTasksSync || {};
   const formSync = formData.googleTasksSync || {};
-  const enabled = formSync.enabled ?? prevSync.enabled ?? false;
+  const enabled = formSync.enabled ?? prevSync.enabled ?? (!editingTarea && formData.tipo !== 'EVENTO');
 
-  if (!enabled && !prevSync.enabled) {
+  // Con vínculo a Google se conserva: perderlo crearía un duplicado al volver a encenderla
+  if (!enabled && !prevSync.enabled && !prevSync.googleTaskId) {
     return { enabled: false };
   }
 
@@ -125,21 +126,20 @@ export function buildTareaPayload(formData, { editingTarea = null, objetivos = [
     && endDate
     && isTimedScheduleInstant(startDate, endDate);
 
+  const pendingSync = payload.googleTasksSync.enabled ? { needsSync: true, syncStatus: 'pending' } : null;
   if (clearTimed) {
     payload.descripcion = stripScheduleFromNotes(payload.descripcion);
     payload.googleTasksSync = {
       ...payload.googleTasksSync,
       hasTimedSchedule: false,
-      needsSync: true,
-      syncStatus: 'pending',
+      ...pendingSync,
     };
   } else if (timed) {
     payload.descripcion = appendScheduleToNotes(payload.descripcion, startDate, endDate);
     payload.googleTasksSync = {
       ...payload.googleTasksSync,
       hasTimedSchedule: true,
-      needsSync: true,
-      syncStatus: 'pending',
+      ...pendingSync,
     };
   }
   if (editingTarea) {

@@ -118,8 +118,7 @@ const EntityForm = ({
     
     if (!validateForm()) {
       enqueueSnackbar('Por favor, complete todos los campos requeridos', { 
-        variant: 'error',
-        anchorOrigin: { vertical: 'top', horizontal: 'center' }
+        variant: 'error'
       });
       return;
     }
@@ -130,16 +129,14 @@ const EntityForm = ({
       enqueueSnackbar(
         isEditing ? 'Datos actualizados exitosamente' : 'Datos guardados exitosamente', 
         { 
-          variant: 'success',
-          anchorOrigin: { vertical: 'top', horizontal: 'center' }
+          variant: 'success'
         }
       );
       onClose();
     } catch (error) {
       console.error('Error al guardar:', error);
       enqueueSnackbar(error.message || 'Error al guardar los datos', { 
-        variant: 'error',
-        anchorOrigin: { vertical: 'top', horizontal: 'center' }
+        variant: 'error'
       });
     } finally {
       setIsSaving(false);

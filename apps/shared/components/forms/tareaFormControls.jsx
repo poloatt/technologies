@@ -36,6 +36,7 @@ import {
   taskFormPillIconSx,
   taskFormPillChevronSx,
   taskFormPillSolidSx,
+  taskFormPillActiveSx,
   taskFormFixedPillSx,
   taskFormSchedulePillButtonSx,
   taskFormSettingsPillButtonSx,
@@ -346,6 +347,7 @@ export const TareaFormPillButton = React.forwardRef(function TareaFormPillButton
     onClick,
     disabled = false,
     variant = 'schedule',
+    active = false,
     component = 'button',
     sx,
     'aria-label': ariaLabel,
@@ -367,7 +369,7 @@ export const TareaFormPillButton = React.forwardRef(function TareaFormPillButton
       disabled={component === 'button' ? disabled : undefined}
       aria-label={ariaLabel}
       aria-disabled={component !== 'button' && disabled ? true : undefined}
-      sx={{ ...variantSx, ...sx }}
+      sx={{ ...variantSx, '&:disabled': { opacity: 1 }, ...(active ? taskFormPillActiveSx : null), ...sx }}
     >
       {children}
     </Box>
@@ -393,7 +395,7 @@ export function TareaFormPillSelect({
   pillWidth = 'fixed',
   showEmptyOption = true,
   disabled = false,
-  variant = 'settings',
+  variant = 'solid',
 }) {
   const [anchor, setAnchor] = useState(null);
   const open = Boolean(anchor);
@@ -411,7 +413,7 @@ export function TareaFormPillSelect({
 
   const close = () => setAnchor(null);
 
-  const widthSx = pillWidth === 'grow' || pillWidth === 'full'
+  const widthSx = pillWidth === 'auto' ? null : pillWidth === 'grow' || pillWidth === 'full'
     ? {
       width: '100%',
       maxWidth: pillWidth === 'full' ? '100%' : TASK_FORM_OBJETIVO_PILL_MAX_WIDTH,
@@ -534,7 +536,7 @@ export function TareaFormPillSelect({
   );
 }
 
-export function TareaFormAllDaySwitch({
+export function TareaFormSwitch({
   checked,
   onChange,
   label = 'Todo el día',
@@ -565,7 +567,7 @@ export function TareaFormAllDaySwitch({
           onChange={isInteractive ? (e) => onChange(e.target.checked) : undefined}
           disabled={disabled || readOnly}
           inputProps={{
-            'aria-label': checked ? 'Quitar todo el día' : label,
+            'aria-label': label,
           }}
           sx={taskFormAllDaySwitchControlSx}
         />

@@ -1,6 +1,8 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useSnackbar } from 'notistack';
-import { getNextPushDate } from '../utils/taskPushSchedule';
+import { format } from 'date-fns';
+import { es } from 'date-fns/locale';
+import { moveTaskToDay } from '@shared/utils/taskScheduleMove';
 import { syncTareaStatusToGoogleInBackground } from '../form/tareaGoogleSync';
 import { useToggleTareaCompletion } from './useToggleTareaCompletion';
 
@@ -69,24 +71,21 @@ export function useTareaDetailActions({ tarea, updateWithHistory, onUpdateEstado
     }
   };
 
-  const handlePush = async (t) => {
-    const nuevaFecha = getNextPushDate(t);
-
+  /** Se ve al instante y vuelve atrás si no se pudo guardar. */
+  const handleReschedule = async (t, day) => {
+    const changes = moveTaskToDay(t, day);
+    onUpdateEstado?.({ ...t, ...changes });
     try {
-      const tareaOriginal = { ...t };
-      const updated = await updateWithHistory(
-        t._id,
-        { fechaInicio: nuevaFecha.toISOString(), pushCount: (t.pushCount || 0) + 1 },
-        tareaOriginal,
-      );
-      if (onUpdateEstado) onUpdateEstado(updated);
-      enqueueSnackbar('Fecha actualizada exitosamente', { variant: 'success' });
+      const updated = await updateWithHistory(t._id, changes, { ...t });
+      onUpdateEstado?.(updated);
+      syncTareaStatusToGoogleInBackground(updated, t);
+      enqueueSnackbar(`Movida al ${format(day, "EEEE d 'de' MMMM", { locale: es })}`, { variant: 'success' });
     } catch (error) {
-      console.error('Error al actualizar fecha:', error);
-      enqueueSnackbar('Error al actualizar fecha', { variant: 'error' });
+      onUpdateEstado?.(t);
+      console.error('Error al mover la tarea:', error);
+      enqueueSnackbar(error.response?.data?.error || 'No se pudo mover la tarea', { variant: 'error' });
     }
   };
-
   const handleDelegate = useCallback(() => {
     setDelegateOpen(true);
   }, []);
@@ -139,9 +138,12 @@ export function useTareaDetailActions({ tarea, updateWithHistory, onUpdateEstado
   const toggleCompletion = useToggleTareaCompletion({ updateWithHistory, onUpdateEstado, onRefreshData });
 
   const setCompletion = async (t, completar) => {
-    if (!await toggleCompletion(t, completar)) return;
+    const antes = { estado: estadoLocal, subtareas: subtareasLocal };
     setEstadoLocal(completar ? 'COMPLETADA' : 'PENDIENTE');
     setSubtareasLocal((t.subtareas || []).map((st) => ({ ...st, completada: completar })));
+    if (await toggleCompletion(t, completar)) return;
+    setEstadoLocal(antes.estado);
+    setSubtareasLocal(antes.subtareas);
   };
   const handleComplete = (t) => setCompletion(t, true);
   const handleReactivate = (t) => setCompletion(t, false);
@@ -153,7 +155,7 @@ export function useTareaDetailActions({ tarea, updateWithHistory, onUpdateEstado
       setEstadoLocal('CANCELADA');
       if (onUpdateEstado) onUpdateEstado(updated);
       syncTareaStatusToGoogleInBackground(updated, t);
-      if (onRefreshData) await onRefreshData();
+      onRefreshData?.();
       enqueueSnackbar('Tarea cancelada exitosamente', { variant: 'success' });
     } catch (error) {
       console.error('Error al cancelar tarea:', error);
@@ -170,7 +172,7 @@ export function useTareaDetailActions({ tarea, updateWithHistory, onUpdateEstado
     delegateOpen,
     setDelegateOpen,
     handleSubtareaToggle,
-    handlePush,
+    handleReschedule,
     handleDelegate,
     handleAddOwner,
     handleTogglePriority,

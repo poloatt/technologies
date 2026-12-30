@@ -1,7 +1,6 @@
 import React, { Suspense } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { ThemeProvider, CssBaseline } from '@mui/material';
-import { Toaster } from 'react-hot-toast';
 
 // Importaciones compartidas
 import { PrivateRoute } from '@shared/navigation';
@@ -10,7 +9,7 @@ import { Login } from '@shared/pages/Login';
 import { Register } from '@shared/pages/Register';
 import AuthCallback from '@shared/components/auth/AuthCallback';
 import AuthError from '@shared/components/auth/AuthError';
-import { AppLoadingScreen, ErrorBoundary } from '@shared/components/common';
+import { AppLoadingScreen, CustomSnackbarProvider, ErrorBoundary } from '@shared/components/common';
 import theme from '@shared/context/ThemeContext';
 import { ValuesVisibilityProvider } from '@shared/context/ValuesVisibilityContext';
 import { NavigationBarProvider } from '@shared/context/NavigationBarContext';
@@ -64,68 +63,69 @@ function App() {
   return (
     <ThemeProvider theme={theme}>
       <CssBaseline />
-      <Toaster position="top-right" />
-      <ValuesVisibilityProvider>
-        <NavigationBarProvider>
-          <SidebarProvider>
-            <UISettingsProvider>
-              <ErrorBoundary>
-              <Suspense fallback={<AppLoadingScreen />}>
-              <Routes>
-                {/* Rutas públicas */}
-                <Route path="/login" element={user ? <Navigate to="/finanzas" replace /> : <Login />} />
-                <Route path="/registro" element={<Register />} />
-                <Route path="/auth/callback" element={<AuthCallback />} />
-                <Route path="/auth/callback/*" element={<AuthCallback />} />
-                <Route path="/auth/error" element={<AuthError />} />
-                <Route path="/mercadopago/callback" element={<MercadoPagoCallbackPage />} />
+      <CustomSnackbarProvider>
+        <ValuesVisibilityProvider>
+          <NavigationBarProvider>
+            <SidebarProvider>
+              <UISettingsProvider>
+                <ErrorBoundary>
+                <Suspense fallback={<AppLoadingScreen />}>
+                <Routes>
+                  {/* Rutas públicas */}
+                  <Route path="/login" element={user ? <Navigate to="/finanzas" replace /> : <Login />} />
+                  <Route path="/registro" element={<Register />} />
+                  <Route path="/auth/callback" element={<AuthCallback />} />
+                  <Route path="/auth/callback/*" element={<AuthCallback />} />
+                  <Route path="/auth/error" element={<AuthError />} />
+                  <Route path="/mercadopago/callback" element={<MercadoPagoCallbackPage />} />
 
-                <Route path="/" element={<Navigate to="/finanzas" replace />} />
+                  <Route path="/" element={<Navigate to="/finanzas" replace />} />
 
-                <Route element={<PrivateRoute />}>
-                  <Route element={<CajaLayout />}>
-                    <Route path="/finanzas" element={<Finanzas />} />
-                    <Route path="/finanzas/transacciones" element={<Transacciones />} />
-                    {/* Cuentas / Monedas / Contactos son popups (?setup=...); estas rutas solo redirigen. */}
-                    <Route path="/finanzas/cuentas" element={<LegacySetupRedirect setup="cuentas" to="/finanzas" />} />
-                    <Route path="/finanzas/monedas" element={<LegacySetupRedirect setup="monedas" to="/finanzas" />} />
-                    <Route path="/finanzas/inversiones" element={<Inversiones />} />
-                    <Route path="/finanzas/dolares" element={<Dolares />} />
-                    <Route path="/finanzas/creditos" element={<Creditos />} />
-                    <Route path="/finanzas/contactos" element={<LegacySetupRedirect setup="contactos" to="/finanzas" />} />
-                    <Route path="/finanzas/deudores" element={<LegacySetupRedirect setup="contactos" to="/finanzas" />} />
-                    <Route path="/finanzas/recurrente" element={<Recurrente />} />
+                  <Route element={<PrivateRoute />}>
+                    <Route element={<CajaLayout />}>
+                      <Route path="/finanzas" element={<Finanzas />} />
+                      <Route path="/finanzas/transacciones" element={<Transacciones />} />
+                      {/* Cuentas / Monedas / Contactos son popups (?setup=...); estas rutas solo redirigen. */}
+                      <Route path="/finanzas/cuentas" element={<LegacySetupRedirect setup="cuentas" to="/finanzas" />} />
+                      <Route path="/finanzas/monedas" element={<LegacySetupRedirect setup="monedas" to="/finanzas" />} />
+                      <Route path="/finanzas/inversiones" element={<Inversiones />} />
+                      <Route path="/finanzas/dolares" element={<Dolares />} />
+                      <Route path="/finanzas/creditos" element={<Creditos />} />
+                      <Route path="/finanzas/contactos" element={<LegacySetupRedirect setup="contactos" to="/finanzas" />} />
+                      <Route path="/finanzas/deudores" element={<LegacySetupRedirect setup="contactos" to="/finanzas" />} />
+                      <Route path="/finanzas/recurrente" element={<Recurrente />} />
 
-                    <Route path="/propiedades" element={<Propiedades />} />
-                    <Route path="/propiedades/cuentas" element={<LegacySetupRedirect setup="cuentas" to="/propiedades" />} />
-                    <Route path="/propiedades/transacciones" element={<Transacciones />} />
-                    <Route path="/propiedades/inquilinos" element={<Inquilinos />} />
-                    <Route path="/propiedades/contratos" element={<Contratos />} />
-                    <Route
-                      path="/propiedades/habitaciones"
-                      element={<Navigate to="/propiedades" replace />}
-                    />
-                    <Route path="/propiedades/inventario" element={<Inventario />} />
-                    <Route path="/propiedades/inventario/cuentas" element={<LegacySetupRedirect setup="cuentas" to="/propiedades/inventario" />} />
-                    <Route path="/propiedades/inventario/transacciones" element={<Transacciones />} />
-                    <Route path="/propiedades/inventario/en-propiedades" element={<Inventario />} />
-                    <Route path="/propiedades/inventario/sin-ubicacion" element={<Inventario />} />
-                    <Route path="/propiedades/autos" element={<Autos />} />
+                      <Route path="/propiedades" element={<Propiedades />} />
+                      <Route path="/propiedades/cuentas" element={<LegacySetupRedirect setup="cuentas" to="/propiedades" />} />
+                      <Route path="/propiedades/transacciones" element={<Transacciones />} />
+                      <Route path="/propiedades/inquilinos" element={<Inquilinos />} />
+                      <Route path="/propiedades/contratos" element={<Contratos />} />
+                      <Route
+                        path="/propiedades/habitaciones"
+                        element={<Navigate to="/propiedades" replace />}
+                      />
+                      <Route path="/propiedades/inventario" element={<Inventario />} />
+                      <Route path="/propiedades/inventario/cuentas" element={<LegacySetupRedirect setup="cuentas" to="/propiedades/inventario" />} />
+                      <Route path="/propiedades/inventario/transacciones" element={<Transacciones />} />
+                      <Route path="/propiedades/inventario/en-propiedades" element={<Inventario />} />
+                      <Route path="/propiedades/inventario/sin-ubicacion" element={<Inventario />} />
+                      <Route path="/propiedades/autos" element={<Autos />} />
 
-                    <Route path="/configuracion" element={<Configuracion />} />
-                    <Route path="/configuracion/perfil" element={<Perfil />} />
-                    <Route path="/configuracion/preferencias" element={<Preferencias />} />
+                      <Route path="/configuracion" element={<Configuracion />} />
+                      <Route path="/configuracion/perfil" element={<Perfil />} />
+                      <Route path="/configuracion/preferencias" element={<Preferencias />} />
+                    </Route>
                   </Route>
-                </Route>
 
-                <Route path="*" element={<Navigate to="/finanzas" replace />} />
-              </Routes>
-              </Suspense>
-              </ErrorBoundary>
-            </UISettingsProvider>
-          </SidebarProvider>
-        </NavigationBarProvider>
-      </ValuesVisibilityProvider>
+                  <Route path="*" element={<Navigate to="/finanzas" replace />} />
+                </Routes>
+                </Suspense>
+                </ErrorBoundary>
+              </UISettingsProvider>
+            </SidebarProvider>
+          </NavigationBarProvider>
+        </ValuesVisibilityProvider>
+      </CustomSnackbarProvider>
     </ThemeProvider>
   );
 }

@@ -16,7 +16,6 @@ import {
 } from '../config/uiConstants.js';
 import { Footer } from '../navigation';
 import { Sidebar, BottomNavigation } from '../navigation';
-import { CustomSnackbarProvider } from '../components/common';
 import { PwaInstallBanner } from '../components/pwa';
 import { FormManagerProvider } from '../context/FormContext';
 import { GlobalFormEventListener } from '../context/GlobalFormEventListener';
@@ -174,7 +173,6 @@ export function Layout() {
           }}>
             <Outlet />
           </Box>
-          <CustomSnackbarProvider />
         </Box>
         {isMobileOrTablet && <BottomNavigation />}
         {/* Footer health-check: solo desktop; en móvil compite con BottomNavigation */}

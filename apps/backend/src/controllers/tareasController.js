@@ -1,5 +1,6 @@
 import { BaseController } from './BaseController.js';
-import { Tareas, Subtareas, Objetivos } from '../models/index.js';
+import { Tareas, Subtareas, Objetivos, Users } from '../models/index.js';
+import { resolveNewTaskGoogleSync } from '../utils/googleTasksDefault.js';
 import mongoose from 'mongoose';
 
 class TareasController extends BaseController {
@@ -370,6 +371,11 @@ class TareasController extends BaseController {
       const normalizedTipo = tipo === 'EVENTO' ? 'EVENTO' : 'TAREA';
 
       const { rrule, ...tareaBody } = req.body;
+      const dueno = await Users.findById(req.user.id).select('googleTasksConfig.enabled').lean();
+      tareaBody.googleTasksSync = resolveNewTaskGoogleSync(tareaBody.googleTasksSync, {
+        connected: Boolean(dueno?.googleTasksConfig?.enabled),
+        tipo: normalizedTipo,
+      });
 
       if (rrule && tareaBody.objetivo) {
         const { createSerie } = await import('./tareaSeriesController.js');

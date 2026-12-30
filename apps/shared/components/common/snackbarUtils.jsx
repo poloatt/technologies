@@ -1,155 +1,130 @@
-import React, { createRef } from 'react';
-import { SnackbarProvider, useSnackbar } from 'notistack';
-import { NEGATIVE_COLOR } from '../../config/uiConstants';
-import { FONT_SIZE } from '../../tipografia';
+import React, { forwardRef } from 'react';
+import { Box, Fade, GlobalStyles } from '@mui/material';
+import CheckCircleOutlinedIcon from '@mui/icons-material/CheckCircleOutlined';
+import ErrorOutlineOutlinedIcon from '@mui/icons-material/ErrorOutlineOutlined';
+import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
+import WarningAmberOutlinedIcon from '@mui/icons-material/WarningAmberOutlined';
+import {
+  SnackbarContent,
+  SnackbarProvider,
+  closeSnackbar,
+  enqueueSnackbar,
+} from 'notistack';
+import { FOOTER_CONFIG, SPACING } from '../../config/uiConstants';
+import { FONT_SIZE, LINE_HEIGHT } from '../../tipografia';
+import { thinOutline } from '../../utils/thinOutlineIcon';
 
-/**
- * Referencia al proveedor SnackbarProvider para usar en utilidades globales
- */
-const notistackRef = createRef();
-
-/**
- * Acciones personalizadas por defecto para las notificaciones
- * @returns Componente de acción de cierre para todas las notificaciones
- */
-const onSnackbarDismiss = key => () => {
-  notistackRef.current.closeSnackbar(key);
+/** Icono y color de cada tipo de aviso: única definición para todas las apps. */
+const VARIANTS = {
+  success: { Icon: thinOutline(CheckCircleOutlinedIcon), color: 'success.main' },
+  error: { Icon: thinOutline(ErrorOutlineOutlinedIcon), color: 'error.light' },
+  warning: { Icon: thinOutline(WarningAmberOutlinedIcon), color: 'warning.main' },
+  info: { Icon: thinOutline(InfoOutlinedIcon), color: 'text.secondary' },
+  default: { Icon: null, color: 'text.secondary' },
 };
 
-/**
- * Objeto de utilidades para mostrar notificaciones desde cualquier parte de la aplicación
- * sin necesidad de usar el hook useSnackbar
- */
-export const SnackbarUtilsConfigurator = () => {
-  const { enqueueSnackbar, closeSnackbar } = useSnackbar();
-
-  /**
-   * Función para mostrar una notificación con estilo personalizado
-   * @param {string} message Mensaje a mostrar
-   * @param {object} options Opciones adicionales
-   * @returns ID de la notificación
-   */
-  const showNotification = (message, options = {}) => {
-    const variant = options.variant || 'default';
-    const className = `snackbar-${variant}`;
-    
-    // Opciones por defecto con estilo exacto del Footer - Centrado en el contenedor de 32px
-    const defaultOptions = {
-      className,
-      style: {
-        position: 'fixed',
-        bottom: '32px',
-        left: 0,
-        right: 0,
-        width: '100%',
-        maxWidth: '100%',
-        height: '24px',
-        backgroundColor: 'rgba(255, 255, 255, 0.1)',
-        color: 'rgba(255, 255, 255, 0.9)',
-        fontWeight: 400,
-        fontSize: FONT_SIZE.sm,
-        lineHeight: 1,
-        padding: '0 8px',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'flex-start',
-        border: variant === 'success' ? '1px solid #4caf50' :
-                variant === 'error' ? `1px solid ${NEGATIVE_COLOR}` :
-                variant === 'warning' ? '1px solid #ff9800' :
-                variant === 'info' ? '1px solid #2196f3' : '1px solid rgba(255, 255, 255, 0.1)',
-        borderRadius: 0,
-        clipPath: 'none',
-        boxShadow: 'none',
-        backdropFilter: 'none',
-        pointerEvents: 'auto',
-        margin: 0,
-        zIndex: 1202,
-        transition: 'opacity 0.5s ease, transform 0.5s ease',
-        whiteSpace: 'nowrap',
-        overflow: 'hidden',
-        textOverflow: 'ellipsis',
-        boxSizing: 'border-box'
-      },
-      preventDuplicate: true,
-      autoHideDuration: 4000
-    };
-    
-    // Combinar opciones
-    const finalOptions = { ...defaultOptions, ...options };
-    
-    return enqueueSnackbar(message, finalOptions);
-  };
-  
-  // Asignar funciones a la utilidad global
-  window.snackbar = {
-    success: (msg, options) => showNotification(msg, { ...options, variant: 'success' }),
-    warning: (msg, options) => showNotification(msg, { ...options, variant: 'warning' }),
-    info: (msg, options) => showNotification(msg, { ...options, variant: 'info' }),
-    error: (msg, options) => showNotification(msg, { ...options, variant: 'error' }),
-    show: showNotification,
-    close: closeSnackbar
-  };
-  
-  return null;
-};
-
-/**
- * Componente SnackbarProvider personalizado con referencia configurada
- * Posicionado como chip en el centro del Footer (4px desde el bottom)
- * @param {object} props Propiedades del componente
- * @returns Componente SnackbarProvider personalizado
- */
-export const CustomSnackbarProvider = props => {
+/** Aviso con el aspecto de la app: plano, recto, con el color solo en el icono. Un toque lo cierra. */
+const AppNotice = forwardRef(function AppNotice({ id, message, variant, action, className, style }, ref) {
+  const { Icon, color } = VARIANTS[variant] || VARIANTS.default;
   return (
+    <SnackbarContent
+      ref={ref}
+      className={className}
+      style={style}
+      role={variant === 'error' ? 'alert' : 'status'}
+    >
+      <Box
+        onClick={() => closeSnackbar(id)}
+        sx={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: 1,
+          width: '100%',
+          minHeight: 36,
+          px: 1.5,
+          py: 0.75,
+          boxSizing: 'border-box',
+          bgcolor: 'background.default',
+          color: 'text.primary',
+          border: 1,
+          borderColor: 'rgba(255, 255, 255, 0.12)',
+          borderRadius: 0,
+          fontSize: FONT_SIZE.sm,
+          lineHeight: LINE_HEIGHT.normal,
+          overflowWrap: 'anywhere',
+          cursor: 'pointer',
+        }}
+      >
+        {Icon && <Icon sx={{ fontSize: 18, flexShrink: 0, color }} />}
+        <Box sx={{ flex: 1, minWidth: 0 }}>{message}</Box>
+        {action && (
+          <Box onClick={(event) => event.stopPropagation()} sx={{ flexShrink: 0 }}>
+            {typeof action === 'function' ? action(id) : action}
+          </Box>
+        )}
+      </Box>
+    </SnackbarContent>
+  );
+});
+
+const COMPONENTS = {
+  default: AppNotice,
+  success: AppNotice,
+  error: AppNotice,
+  warning: AppNotice,
+  info: AppNotice,
+};
+
+const CONTAINER_CLASS = 'app-notices';
+const GAP = 8;
+/** Fundido corto: el deslizamiento de notistack cruza la barra inferior y tapa los otros avisos. */
+const TRANSITION_MS = { enter: 160, exit: 120 };
+
+/** Por encima del footer o de la barra inferior, y de los diálogos. */
+const containerStyles = (theme) => ({
+  [`.notistack-SnackbarContainer.${CONTAINER_CLASS}`]: {
+    zIndex: theme.zIndex.tooltip,
+    bottom: FOOTER_CONFIG.height + GAP,
+    [theme.breakpoints.down('md')]: {
+      bottom: `calc(${SPACING.bottomNavigationHeight}px + env(safe-area-inset-bottom, 0px) + ${GAP}px)`,
+    },
+  },
+});
+
+/**
+ * Proveedor único de avisos. Va una sola vez por app, envolviendo todas las páginas: `useSnackbar`
+ * fuera de él no muestra nada ni da error.
+ */
+export const CustomSnackbarProvider = ({ children, ...props }) => (
+  <>
+    <GlobalStyles styles={containerStyles} />
     <SnackbarProvider
-      ref={notistackRef}
       maxSnack={3}
       anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
       autoHideDuration={4000}
-      style={{ 
-        marginBottom: '0px',
-        pointerEvents: 'none',
-        zIndex: 1202
-      }}
       dense
       preventDuplicate
-      classes={{
-        variantSuccess: 'snackbar-success',
-        variantError: 'snackbar-error',
-        variantWarning: 'snackbar-warning',
-        variantInfo: 'snackbar-info',
-        variantDefault: 'snackbar-default',
-        contentRoot: 'snackbar-content-root'
-      }}
+      Components={COMPONENTS}
+      TransitionComponent={Fade}
+      transitionDuration={TRANSITION_MS}
+      classes={{ containerRoot: CONTAINER_CLASS }}
       {...props}
     >
-      {props.children}
-      <SnackbarUtilsConfigurator />
+      {children}
     </SnackbarProvider>
-  );
-};
+  </>
+);
 
-// Exportar funciones de utilidad global para usar en archivos que no tienen acceso a hooks
+const show = (variant) => (message, options = {}) => enqueueSnackbar(message, { ...options, variant });
+
+/** Los mismos avisos, para código sin acceso al hook `useSnackbar`. */
 export const snackbar = {
-  success: (msg, options = {}) => {
-    if (window.snackbar) window.snackbar.success(msg, options);
-  },
-  warning: (msg, options = {}) => {
-    if (window.snackbar) window.snackbar.warning(msg, options);
-  },
-  info: (msg, options = {}) => {
-    if (window.snackbar) window.snackbar.info(msg, options);
-  },
-  error: (msg, options = {}) => {
-    if (window.snackbar) window.snackbar.error(msg, options);
-  },
-  show: (msg, options = {}) => {
-    if (window.snackbar) window.snackbar.show(msg, options);
-  },
-  close: key => {
-    if (window.snackbar) window.snackbar.close(key);
-  }
+  success: show('success'),
+  warning: show('warning'),
+  info: show('info'),
+  error: show('error'),
+  show: (message, options = {}) => enqueueSnackbar(message, options),
+  close: (key) => closeSnackbar(key),
 };
 
-// Export default para compatibilidad con imports default
-export default CustomSnackbarProvider; 
+export default CustomSnackbarProvider;

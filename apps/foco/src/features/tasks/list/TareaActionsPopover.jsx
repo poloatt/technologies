@@ -1,18 +1,20 @@
 import React, { useCallback, useRef } from 'react';
-import { Box, Popover } from '@mui/material';
 import { useSnackbar } from 'notistack';
-import TareaActions from '../components/TareaActions';
+import { useResponsive } from '@shared/hooks';
+import { useValuesVisibility } from '@shared/context/ValuesVisibilityContext';
+import TareaQuickMenu from '../components/TareaQuickMenu';
 import TareaDelegateDialog from '../components/TareaDelegateDialog';
 import { useTareaDetailActions } from './useTareaDetailActions';
 import { buildTareaActionsToolbarProps } from './buildTareaActionsToolbarProps';
 import { syncTareaToGoogleInBackground } from '../form';
 
 /**
- * Listón de acciones anclado a una fila (click derecho / long-press).
+ * Menú rápido de una fila (clic derecho / mantener presionado).
  */
 export default function TareaActionsPopover({
   open,
   anchorEl,
+  position,
   onClose,
   tarea,
   onEdit,
@@ -22,6 +24,8 @@ export default function TareaActionsPopover({
   onRefreshData,
 }) {
   const { enqueueSnackbar } = useSnackbar();
+  const { isMobile } = useResponsive();
+  const { maskText, showValues } = useValuesVisibility();
   const tareaRef = useRef(tarea);
   if (tarea) tareaRef.current = tarea;
 
@@ -32,17 +36,16 @@ export default function TareaActionsPopover({
     onRefreshData,
   });
 
-  const activeTarea = tarea || (actions.delegateOpen ? tareaRef.current : null);
+  // Al cerrarse sigue mostrando la última, mientras dura la animación
+  const activeTarea = tarea || tareaRef.current;
 
   const handleDelete = useCallback(async (id) => {
     await onDelete?.(id);
-    onClose?.();
-  }, [onDelete, onClose]);
+  }, [onDelete]);
 
   const handleEdit = useCallback(() => {
-    onClose?.();
     onEdit?.(tarea || tareaRef.current);
-  }, [onClose, onEdit, tarea]);
+  }, [onEdit, tarea]);
 
   const handleGoogleSync = useCallback(async () => {
     const t = tarea || tareaRef.current;
@@ -95,12 +98,10 @@ export default function TareaActionsPopover({
     });
   }, [tarea, updateWithHistory, onUpdateEstado, enqueueSnackbar, onRefreshData]);
 
-  const wrapAndClose = (fn) => async (...args) => {
-    try {
-      await fn?.(...args);
-    } finally {
-      onClose?.();
-    }
+  // Cierra ya y guarda después: el resultado se ve en la lista y en el aviso
+  const closeAnd = (fn) => (...args) => {
+    onClose?.();
+    return fn?.(...args);
   };
 
   if (!activeTarea) return null;
@@ -115,47 +116,27 @@ export default function TareaActionsPopover({
     actions,
     onEdit: handleEdit,
     onDelete: handleDelete,
-    onAttach: () => {
-      onClose?.();
-      onEdit?.(activeTarea);
-    },
-    onGoogleSync: handleGoogleSync,
+    onGoogleSync: closeAnd(handleGoogleSync),
     googleTasksSync: activeTarea.googleTasksSync,
-    wrap: wrapAndClose,
+    wrap: closeAnd,
   });
+  toolbarProps.onDelegate = closeAnd(actions.handleDelegate);
 
   return (
     <>
-      <Popover
+      <TareaQuickMenu
         open={open}
-        anchorEl={anchorEl}
         onClose={onClose}
-        anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
-        transformOrigin={{ vertical: 'top', horizontal: 'center' }}
-        slotProps={{
-          paper: {
-            sx: {
-              borderRadius: 2,
-              border: '1px solid',
-              borderColor: 'divider',
-              bgcolor: 'background.paper',
-              px: 0.5,
-              py: 0.75,
-              boxShadow: 6,
-            },
-          },
-        }}
-      >
-        <Box sx={{ maxWidth: '100vw' }}>
-          {toolbarProps ? <TareaActions {...toolbarProps} /> : null}
-        </Box>
-      </Popover>
+        isMobile={isMobile}
+        anchorEl={anchorEl}
+        position={position}
+        title={showValues ? activeTarea.titulo : maskText(activeTarea.titulo)}
+        actionProps={toolbarProps}
+        onReschedule={closeAnd(actions.handleReschedule)}
+      />
       <TareaDelegateDialog
         open={actions.delegateOpen}
-        onClose={() => {
-          actions.setDelegateOpen(false);
-          onClose?.();
-        }}
+        onClose={() => actions.setDelegateOpen(false)}
         onSelect={async (user) => {
           await actions.handleAddOwner(user);
         }}

@@ -15,11 +15,9 @@ export function computeScheduleView({ fechaInicio, fechaFin, allDay }) {
   const scheduleStart = toDateOrNull(fechaInicio) || new Date();
   const scheduleEnd = toDateOrNull(fechaFin);
   const scheduleDay = startOfDay(scheduleStart);
-  let scheduleDuration = scheduleEnd
+  const scheduleDuration = scheduleEnd
     ? Math.max(5, differenceInMinutes(scheduleEnd, scheduleStart))
     : 30;
-  // Default histórico Attadia = 60 min; el producto usa 30.
-  if (scheduleDuration === 60) scheduleDuration = 30;
   const scheduleAllDay = allDay ?? deriveAllDay(scheduleStart, scheduleEnd);
 
   return {

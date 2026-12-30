@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
-import { toast } from 'react-hot-toast';
+import { snackbar } from '../common/snackbarUtils';
 import clienteAxios from '../../config/axios.js';
 import { useAppConfig } from '../../hooks/useAppDetection.js';
 import AppLoadingScreen from '../common/AppLoadingScreen.jsx';
@@ -93,7 +93,7 @@ function AuthCallback() {
     if (shouldClearAuth) {
       clearAuthState();
     }
-    toast.error(typeof message === 'string' ? message : 'Error en la autenticación');
+    snackbar.error(typeof message === 'string' ? message : 'Error en la autenticación');
     navigate('/login');
   };
 

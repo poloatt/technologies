@@ -1,9 +1,10 @@
 import React from 'react';
-import { Box, Chip, IconButton, Stack, Typography } from '@mui/material';
+import { Box, IconButton, Stack, Typography } from '@mui/material';
 import { PersonAddOutlined as PersonAddIcon } from '@mui/icons-material';
 import { TareaFormRow } from './tareaFormLayout';
 import { TareaFormIcons } from './tareaFormIcons';
-import { tareaFormRowContentGutterSx } from './tareaFormTokens';
+import { TareaFormPillButton } from './tareaFormControls';
+import { taskFormActionButtonSx } from './tareaFormTokens';
 import { FONT_SIZE } from '../../tipografia';
 
 function ownerId(entry) {
@@ -56,27 +57,24 @@ export default function TareaFormOwnersRow({
         gap={0.75}
         flexWrap="wrap"
         useFlexGap
-        sx={{ ...tareaFormRowContentGutterSx, width: '100%', minWidth: 0 }}
+        sx={{ width: '100%', minWidth: 0 }}
       >
         <Typography variant="caption" color="text.secondary" sx={{ mr: 0.25 }}>
           Owners
         </Typography>
         {chips.map(({ id, entry }) => (
-          <Chip
-            key={id}
-            size="small"
-            label={ownerLabel(entry, currentUserId)}
-            sx={{ height: 24, fontSize: FONT_SIZE.sm }}
-          />
+          <TareaFormPillButton key={id} variant="solid" component="span">
+            {ownerLabel(entry, currentUserId)}
+          </TareaFormPillButton>
         ))}
         {!readOnly && typeof onAddOwner === 'function' ? (
           <IconButton
             size="small"
-            aria-label="Delegar / agregar owner"
+            aria-label="Agregar owner"
             onClick={onAddOwner}
-            sx={{ p: 0.35 }}
+            sx={{ ...taskFormActionButtonSx, ml: 'auto' }}
           >
-            <PersonAddIcon fontSize="small" />
+            <PersonAddIcon />
           </IconButton>
         ) : null}
         {chips.length === 0 ? (

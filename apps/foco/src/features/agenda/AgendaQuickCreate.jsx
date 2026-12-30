@@ -5,9 +5,9 @@ import {
   Collapse,
   Popover,
   Stack,
-  SwipeableDrawer,
   TextField,
 } from '@mui/material';
+import BottomSheet from '@shared/components/common/BottomSheet';
 import { ExpandMore as ExpandMoreIcon } from '@mui/icons-material';
 import { addMinutes, endOfDay, setHours, setMinutes, startOfDay } from 'date-fns';
 import { mergeDateAndTimeFromDay as mergeDateAndTime } from '@shared/utils/tareaFormDateUtils';
@@ -63,49 +63,18 @@ function QuickCreateShell({
 }) {
   if (isMobile) {
     return (
-      <SwipeableDrawer
-        anchor="bottom"
+      <BottomSheet
         open={open}
         onClose={onClose}
-        onOpen={() => {}}
-        disableSwipeToOpen
-        PaperProps={{
-          sx: {
-            ...tareaFormGooglePaperSx(true),
-            borderTopLeftRadius: 16,
-            borderTopRightRadius: 16,
-            borderBottomLeftRadius: 0,
-            borderBottomRightRadius: 0,
-            maxHeight: expanded ? '90vh' : '55vh',
-            height: expanded ? '90vh' : 'auto',
-            transition: 'max-height 0.25s ease',
-          },
+        paperSx={{
+          ...tareaFormGooglePaperSx(true),
+          maxHeight: expanded ? '90vh' : '55vh',
+          height: expanded ? '90vh' : 'auto',
+          transition: 'max-height 0.25s ease',
         }}
       >
-        <Box
-          sx={{
-            width: 40,
-            height: 4,
-            borderRadius: 2,
-            bgcolor: 'divider',
-            mx: 'auto',
-            mt: 1,
-            mb: 0.5,
-            flexShrink: 0,
-          }}
-        />
-        <Box
-          sx={{
-            overflowY: 'auto',
-            flex: 1,
-            display: 'flex',
-            flexDirection: 'column',
-            minHeight: 0,
-          }}
-        >
-          {children}
-        </Box>
-      </SwipeableDrawer>
+        {children}
+      </BottomSheet>
     );
   }
 
@@ -333,7 +302,6 @@ export default function AgendaQuickCreate({
         <Box sx={{ mb: 0.5 }}>
           <TareaActions
             variant="form"
-            hideEdit
             tarea={{
               tipo,
               prioridad: advanced.prioridad,
@@ -388,8 +356,6 @@ export default function AgendaQuickCreate({
         onTimeChange={(v) => applySchedule({ nextTime: v, nextAllDay: false })}
         allDay={scheduleAllDay}
         onAllDayChange={(checked) => applySchedule({ nextAllDay: checked })}
-        fechaInicio={fechaInicio}
-        fechaFin={fechaFin}
         expanded={scheduleFieldsExpanded}
         onExpandedChange={setScheduleExpanded}
         durationMin={scheduleDuration}

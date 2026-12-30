@@ -26,7 +26,7 @@ import { isStandalonePwa } from '../../hooks/usePwaInstall';
 import { FONT_SIZE } from '../../tipografia';
 
 // Diálogo de confirmación para eliminar
-const DeleteConfirmDialog = memo(({ open, onClose, onConfirm, itemName }) => (
+export const DeleteConfirmDialog = memo(({ open, onClose, onConfirm, itemName }) => (
   <Dialog 
     open={open} 
     onClose={onClose}

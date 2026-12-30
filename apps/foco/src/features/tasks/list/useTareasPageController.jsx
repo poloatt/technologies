@@ -1,3 +1,4 @@
+import { saveWithRetry } from './taskToggle';
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useSnackbar } from 'notistack';
 import { useHabits, useRutinas, useValuesVisibility } from '@shared/context';
@@ -215,7 +216,16 @@ export function useTareasPageController() {
       let saved;
 
       if (editing) {
-        saved = await updateWithHistory(editing._id, datosAEnviar, editing);
+        if (tareaOverride) {
+          // La lista muestra el cambio ya; si no se guarda, vuelve atrás
+          handleUpdateEstado({
+            ...editing,
+            ...datosAEnviar,
+            owners: editing.owners,
+            objetivo: objetivos.find((o) => String(o._id) === String(datosAEnviar.objetivo)) || editing.objetivo,
+          });
+        }
+        saved = await saveWithRetry(() => updateWithHistory(editing._id, datosAEnviar, editing));
         enqueueSnackbar('Tarea actualizada exitosamente', { variant: 'success' });
         if (tareaOverride) {
           handleUpdateEstado(saved);
@@ -240,13 +250,16 @@ export function useTareasPageController() {
         setIsFormOpen(false);
         setEditingTarea(null);
       }
-      await fetchDataStable();
+      fetchDataStable();
+      return true;
     } catch (error) {
+      if (tareaOverride) handleUpdateEstado(tareaOverride);
       console.error('Error al guardar tarea:', error.response?.data || error.message);
       enqueueSnackbar(
         error.response?.data?.error || 'Error al guardar la tarea',
         { variant: 'error' },
       );
+      return false;
     }
   }, [
     editingTarea,

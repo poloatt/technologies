@@ -1,4 +1,4 @@
-import React, { useState, useEffect, Suspense, useMemo } from 'react';
+import React, { useState, useEffect, useRef, Suspense, useMemo } from 'react';
 import {
   TextField,
   Box,
@@ -31,8 +31,47 @@ import {
   cleanDescriptionForForm,
   resolveTareaFormRrule,
 } from './tareaRecurrenceFormUtils';
+import {
+  hasUnsavedChanges,
+  keepFailedDraft,
+  mergeExternalChanges,
+  takeFailedDraft,
+} from './tareaFormState';
+import { isDateOnlyDueRaw } from '@shared/utils/taskDateUtils';
+import { taskHasTimedSchedule } from '@shared/utils/googleTasksScheduleNotes';
 
 const ObjetivoForm = React.lazy(() => import('../../objetivos/ObjetivoForm'));
+
+/** Una tarea de Google sin hora guarda solo el día (T12:00Z): no hay que mostrarle un horario. */
+function isDayOnlyTask(tarea) {
+  return tarea?.tipo !== 'EVENTO'
+    && isDateOnlyDueRaw(tarea?.fechaInicio || tarea?.fechaVencimiento)
+    && !taskHasTimedSchedule(tarea);
+}
+
+function buildFormState(tarea, objetivoId) {
+  const toDate = (value) => (value ? new Date(value) : null);
+  return {
+    titulo: '',
+    prioridad: 'BAJA',
+    archivos: [],
+    completada: false,
+    ...tarea,
+    descripcion: cleanDescriptionForForm(tarea?.descripcion),
+    rrule: resolveTareaFormRrule(tarea),
+    tipo: tarea?.tipo === 'EVENTO' ? 'EVENTO' : 'TAREA',
+    allDay: tarea?.allDay ?? (isDayOnlyTask(tarea) ? true : undefined),
+    fechaInicio: toDate(tarea?.fechaInicio) || toDate(tarea?.fechaVencimiento) || new Date(),
+    fechaFin: toDate(tarea?.fechaFin),
+    fechaVencimiento: toDate(tarea?.fechaVencimiento),
+    objetivo: objetivoId || (tarea?.objetivo?._id || tarea?.objetivo) || null,
+    estado: tarea?.estado || 'PENDIENTE',
+    subtareas: tarea?.subtareas || [],
+    owners: tarea?.owners || [],
+    usuario: tarea?.usuario,
+    googleTasksSync: tarea?.googleTasksSync || { enabled: !tarea?._id },
+  };
+}
 
 /**
  * Componente de formulario para crear/editar tareas
@@ -78,34 +117,12 @@ const TareaForm = ({
   const [saving, setSaving] = useState(false);
   const { enqueueSnackbar } = useSnackbar();
   
-  const initialFormState = {
-    titulo: '',
-    descripcion: '',
-    estado: 'PENDIENTE',
-    fechaInicio: new Date(),
-    fechaFin: null,
-    fechaVencimiento: null,
-    prioridad: 'BAJA',
-    archivos: [],
-    objetivo: null,
-    owners: [],
-    completada: false,
-    subtareas: [],
-    tipo: 'TAREA',
-    rrule: null,
-  };
-
-  const [formData, setFormData] = useState(() => ({
-    ...initialFormState,
-    ...initialData,
-    tipo: initialData?.tipo === 'EVENTO' ? 'EVENTO' : 'TAREA',
-    fechaInicio: initialData?.fechaInicio ? new Date(initialData.fechaInicio) : new Date(),
-    fechaFin: initialData?.fechaFin ? new Date(initialData.fechaFin) : null,
-    fechaVencimiento: initialData?.fechaVencimiento ? new Date(initialData.fechaVencimiento) : null,
-    objetivo: objetivoId || (initialData?.objetivo?._id || initialData?.objetivo) || null,
-    estado: initialData?.estado || 'PENDIENTE',
-    googleTasksSync: initialData?.googleTasksSync || { enabled: false }
-  }));
+  const [formData, setFormData] = useState(() => buildFormState(initialData, objetivoId));
+  /** Lo último que se sabe guardado: contra esto se mide qué editó el usuario. */
+  const savedRef = useRef(formData);
+  const openedIdRef = useRef(null);
+  /** Vuelve a montar el panel si se lo quiso cerrar y no se pudo guardar. */
+  const [shellKey, setShellKey] = useState(0);
 
   const [errors, setErrors] = useState({});
   const [syncingToGoogle, setSyncingToGoogle] = useState(false);
@@ -129,25 +146,26 @@ const TareaForm = ({
   const canSelectTipo = !isEditing && !initialData?._id;
 
   useEffect(() => {
-    if (open) {
-      setFormData({
-        ...initialFormState,
-        ...initialData,
-        descripcion: cleanDescriptionForForm(initialData?.descripcion),
-        rrule: resolveTareaFormRrule(initialData),
-        tipo: initialData?.tipo === 'EVENTO' ? 'EVENTO' : 'TAREA',
-        fechaInicio: initialData?.fechaInicio ? new Date(initialData.fechaInicio) : new Date(),
-        fechaFin: initialData?.fechaFin ? new Date(initialData.fechaFin) : null,
-        fechaVencimiento: initialData?.fechaVencimiento ? new Date(initialData.fechaVencimiento) : null,
-        objetivo: objetivoId || (initialData?.objetivo?._id || initialData?.objetivo) || null,
-        estado: initialData?.estado || 'PENDIENTE',
-        subtareas: initialData?.subtareas || [],
-        owners: initialData?.owners || [],
-        usuario: initialData?.usuario,
-      });
-      setErrors({});
+    if (!open) {
+      openedIdRef.current = null;
+      return;
     }
+    const incoming = buildFormState(initialData, objetivoId);
+    const id = initialData?._id || 'nueva';
+    if (openedIdRef.current !== id) {
+      openedIdRef.current = id;
+      setFormData(takeFailedDraft(id) || incoming);
+      setErrors({});
+    } else {
+      // Se recargó la lista con la tarea abierta: no pisa lo que se está escribiendo
+      const saved = savedRef.current;
+      setFormData((prev) => mergeExternalChanges(saved, prev, incoming));
+    }
+    savedRef.current = incoming;
   }, [initialData, open, objetivoId]);
+
+  const isDirty = Boolean(isEditing) && !isGoogleCalendarReadonly
+    && hasUnsavedChanges(savedRef.current, formData);
 
   const handleChange = (field) => (event) => {
     setFormData(prev => ({
@@ -220,6 +238,7 @@ const TareaForm = ({
 
       // Actualizamos el estado local con los datos del servidor
       if (response) {
+        savedRef.current = { ...savedRef.current, subtareas: response.subtareas || subtareasActualizadas };
         setFormData(prev => ({
           ...prev,
           subtareas: response.subtareas || subtareasActualizadas,
@@ -234,50 +253,65 @@ const TareaForm = ({
     }
   };
 
+  const isDetailShell = shell === 'detail';
+
+  /** Devuelve si se guardó o quedó guardándose. */
   const handleSubmit = async () => {
     if (isGoogleCalendarReadonly) {
       if (calendarHtmlLink) openInGoogleCalendar();
       else onClose?.();
+      return true;
+    }
+    if (saving || !validateForm()) return false;
+
+    const isEvento = formData.tipo === 'EVENTO';
+    const toIso = (date) => (date instanceof Date ? date.toISOString() : date || null);
+    const save = () => onSubmit({
+      ...formData,
+      tipo: isEvento ? 'EVENTO' : 'TAREA',
+      fechaInicio: toIso(formData.fechaInicio) || new Date().toISOString(),
+      fechaVencimiento: toIso(formData.fechaVencimiento),
+      fechaFin: toIso(formData.fechaFin),
+      objetivo: objetivoId || formData.objetivo || null,
+      rrule: formData.rrule || null,
+    });
+
+    if (isDetailShell && isEditing) {
+      // Vuelve ya a la lista y guarda detrás; si falla, lo escrito reaparece al abrir la tarea
+      onClose?.();
+      Promise.resolve(save()).catch((error) => {
+        console.error('Error al guardar la tarea:', error);
+        return false;
+      }).then((saved) => {
+        if (saved !== false) return;
+        keepFailedDraft(formData._id, formData);
+        enqueueSnackbar('Tus cambios siguen ahí: abre la tarea para reintentar', { variant: 'warning' });
+      });
+      return true;
+    }
+
+    setSaving(true);
+    try {
+      // Si falló, quien guarda ya avisó: el formulario queda abierto con lo escrito
+      if (await save() === false) return false;
+      onClose?.();
+      return true;
+    } catch (error) {
+      console.error('Error al guardar la tarea:', error);
+      enqueueSnackbar(error.message || 'Error al guardar la tarea', { variant: 'error' });
+      return false;
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  /** Cerrar tocando afuera o deslizando guarda lo editado; «Descartar» es el botón del pie. */
+  const handleDismiss = async () => {
+    if (!isDirty) {
+      onClose?.();
       return;
     }
-    if (validateForm()) {
-      try {
-        // Si no hay objetivoId, significa que estamos en la vista de tareas
-        // y necesitamos un objetivo seleccionado
-        const isEvento = formData.tipo === 'EVENTO';
-        if (!isEvento && !objetivoId && !formData.objetivo) {
-          setErrors(prev => ({
-            ...prev,
-            objetivo: 'El objetivo es requerido'
-          }));
-          return;
-        }
-
-        const formDataToSubmit = {
-          ...formData,
-          tipo: isEvento ? 'EVENTO' : 'TAREA',
-          fechaInicio: formData.fechaInicio ? (formData.fechaInicio instanceof Date ? formData.fechaInicio.toISOString() : formData.fechaInicio) : new Date().toISOString(),
-          fechaVencimiento: formData.fechaVencimiento ? (formData.fechaVencimiento instanceof Date ? formData.fechaVencimiento.toISOString() : formData.fechaVencimiento) : null,
-          fechaFin: formData.fechaFin ? (formData.fechaFin instanceof Date ? formData.fechaFin.toISOString() : formData.fechaFin) : null,
-          objetivo: isEvento ? (objetivoId || formData.objetivo || null) : (objetivoId || formData.objetivo),
-          rrule: formData.rrule || null,
-        };
-
-        setSaving(true);
-        try {
-          await onSubmit(formDataToSubmit);
-          onClose?.();
-        } finally {
-          setSaving(false);
-        }
-      } catch (error) {
-        console.error('Error al preparar datos:', error);
-        setErrors(prev => ({
-          ...prev,
-          submit: error.message || 'Error al preparar los datos del formulario'
-        }));
-      }
-    }
+    if (!await handleSubmit()) setShellKey((key) => key + 1);
   };
 
   const validateForm = () => {
@@ -302,7 +336,9 @@ const TareaForm = ({
     }
     
     setErrors(newErrors);
-    return Object.keys(newErrors).length === 0;
+    const [firstError] = Object.values(newErrors);
+    if (firstError) enqueueSnackbar(firstError, { variant: 'warning' });
+    return !firstError;
   };
 
   const handleObjetivosubmit = async (objetivoData) => {
@@ -359,6 +395,10 @@ const TareaForm = ({
             syncStatus: 'pending',
           },
         }));
+        savedRef.current = {
+          ...savedRef.current,
+          googleTasksSync: { ...savedRef.current.googleTasksSync, enabled: true },
+        };
         // Persist enable before one-shot sync so export queue picks it up
         await clienteAxios.put(`/api/tareas/${formData._id}`, {
           googleTasksSync: {
@@ -415,7 +455,6 @@ const TareaForm = ({
     });
   };
 
-  const isDetailShell = shell === 'detail';
   const Shell = isDetailShell ? TareaFormDetailShell : TareaFormDialogShell;
   const hasTools = typeof actionsToolbar === 'function';
   const footerOutside = isDetailShell;
@@ -426,6 +465,7 @@ const TareaForm = ({
       canGoogleSync: Boolean(isEditing && formData._id && !isGoogleCalendarReadonly),
       handleSyncToGoogle,
       syncingToGoogle,
+      isDirty,
       googleTasksSync: formData.googleTasksSync,
     })
     : null;
@@ -435,6 +475,7 @@ const TareaForm = ({
       pinned={footerOutside}
       onSave={handleSubmit}
       saving={saving}
+      disabled={isDetailShell && isEditing && !isGoogleCalendarReadonly && !isDirty}
       saveLabel={
         isGoogleCalendarReadonly
           ? (calendarHtmlLink ? 'Abrir en Google' : 'Cerrar')
@@ -442,14 +483,15 @@ const TareaForm = ({
       }
       showCancel={footerOutside || isGoogleCalendarReadonly}
       onCancel={(footerOutside || isGoogleCalendarReadonly) ? onClose : undefined}
-      cancelLabel="Cerrar"
+      cancelLabel={isDirty ? 'Descartar' : 'Cerrar'}
     />
   );
 
   return (
     <Shell
+      key={shellKey}
       open={open}
-      onClose={onClose}
+      onClose={isDetailShell ? handleDismiss : onClose}
       isMobile={isMobile}
       {...(isDetailShell
         ? { agendaView, desktopHalfScreen, embedded, footer: footerEl }
@@ -543,7 +585,7 @@ const TareaForm = ({
                 error={!!errors.titulo}
                 helperText={errors.titulo}
                 required
-                autoFocus={!isGoogleCalendarReadonly}
+                autoFocus={!isEditing && !isGoogleCalendarReadonly}
                 disabled={isGoogleCalendarReadonly}
                 InputProps={{ readOnly: isGoogleCalendarReadonly }}
                 sx={{ flex: 1, minWidth: 0, ...tareaFormTitleFieldSx }}
@@ -557,6 +599,7 @@ const TareaForm = ({
           formData={formData}
           setFormData={isGoogleCalendarReadonly ? () => {} : setFormData}
           errors={errors}
+          readOnly={isGoogleCalendarReadonly}
           objetivos={objetivos}
           objetivoId={objetivoId}
           showFechaInicio

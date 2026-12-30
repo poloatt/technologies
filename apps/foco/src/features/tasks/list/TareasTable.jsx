@@ -212,8 +212,8 @@ const TareasTable = ({
     setOpenTareaId((prevId) => (prevId === tareaId ? null : tareaId));
   };
 
-  const handleOpenActions = (tarea, anchorEl) => {
-    setActionsMenu({ tarea, anchorEl });
+  const handleOpenActions = (tarea, anchorEl, position) => {
+    setActionsMenu({ tarea, anchorEl, position });
   };
 
   const handleCloseActions = () => setActionsMenu(null);
@@ -250,6 +250,7 @@ const TareasTable = ({
     <TareaActionsPopover
       open={Boolean(actionsMenu?.anchorEl && actionsMenu?.tarea)}
       anchorEl={actionsMenu?.anchorEl || null}
+      position={actionsMenu?.position}
       onClose={handleCloseActions}
       tarea={actionsMenu?.tarea || null}
       onEdit={(tarea) => {

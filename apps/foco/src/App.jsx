@@ -1,7 +1,6 @@
 import React, { Suspense, useEffect } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { ThemeProvider, CssBaseline } from '@mui/material';
-import { Toaster } from 'react-hot-toast';
 
 // Importaciones compartidas
 import { PrivateRoute } from '@shared/navigation';
@@ -112,7 +111,6 @@ function App() {
   return (
     <ThemeProvider theme={theme}>
       <CssBaseline />
-      <Toaster position="top-right" />
       <CustomSnackbarProvider>
         <ValuesVisibilityProvider>
           <NavigationBarProvider>

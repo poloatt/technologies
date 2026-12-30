@@ -1,7 +1,6 @@
 import React, { Suspense } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { ThemeProvider, CssBaseline } from '@mui/material';
-import { Toaster } from 'react-hot-toast';
 
 // Importaciones compartidas
 import { PrivateRoute } from '@shared/navigation';
@@ -10,7 +9,7 @@ import { Login } from '@shared/pages/Login';
 import { Register } from '@shared/pages/Register';
 import AuthCallback from '@shared/components/auth/AuthCallback';
 import AuthError from '@shared/components/auth/AuthError';
-import { AppLoadingScreen, ErrorBoundary } from '@shared/components/common';
+import { AppLoadingScreen, CustomSnackbarProvider, ErrorBoundary } from '@shared/components/common';
 import theme from '@shared/context/ThemeContext';
 import { ValuesVisibilityProvider } from '@shared/context/ValuesVisibilityContext';
 import { NavigationBarProvider } from '@shared/context/NavigationBarContext';
@@ -41,45 +40,46 @@ function App() {
   return (
     <ThemeProvider theme={theme}>
       <CssBaseline />
-      <Toaster position="top-right" />
-      <ValuesVisibilityProvider>
-        <NavigationBarProvider>
-          <SidebarProvider>
-            <UISettingsProvider>
-              <ErrorBoundary>
-              <Suspense fallback={<AppLoadingScreen />}>
-              <Routes>
-                <Route path="/login" element={user ? <Navigate to="/data" replace /> : <Login />} />
-                <Route path="/registro" element={<Register />} />
-                <Route path="/auth/callback" element={<AuthCallback />} />
-                <Route path="/auth/callback/*" element={<AuthCallback />} />
-                <Route path="/auth/error" element={<AuthError />} />
+      <CustomSnackbarProvider>
+        <ValuesVisibilityProvider>
+          <NavigationBarProvider>
+            <SidebarProvider>
+              <UISettingsProvider>
+                <ErrorBoundary>
+                <Suspense fallback={<AppLoadingScreen />}>
+                <Routes>
+                  <Route path="/login" element={user ? <Navigate to="/data" replace /> : <Login />} />
+                  <Route path="/registro" element={<Register />} />
+                  <Route path="/auth/callback" element={<AuthCallback />} />
+                  <Route path="/auth/callback/*" element={<AuthCallback />} />
+                  <Route path="/auth/error" element={<AuthError />} />
 
-                <Route path="/" element={<Navigate to="/data" replace />} />
+                  <Route path="/" element={<Navigate to="/data" replace />} />
 
-                <Route element={<PrivateRoute />}>
-                  <Route element={<Layout />}>
-                    <Route path="/data" element={<Data />} />
-                    <Route path="/nutricion" element={<Nutricion />} />
-                    <Route path="/lab" element={<Lab />} />
-                    <Route path="/datacorporal" element={<Navigate to="/data" replace />} />
-                    <Route path="/dieta" element={<Navigate to="/nutricion" replace />} />
-                    <Route path="/salud" element={<Salud />} />
+                  <Route element={<PrivateRoute />}>
+                    <Route element={<Layout />}>
+                      <Route path="/data" element={<Data />} />
+                      <Route path="/nutricion" element={<Nutricion />} />
+                      <Route path="/lab" element={<Lab />} />
+                      <Route path="/datacorporal" element={<Navigate to="/data" replace />} />
+                      <Route path="/dieta" element={<Navigate to="/nutricion" replace />} />
+                      <Route path="/salud" element={<Salud />} />
 
-                    <Route path="/configuracion" element={<Configuracion />} />
-                    <Route path="/configuracion/perfil" element={<Perfil />} />
-                    <Route path="/configuracion/preferencias" element={<Preferencias />} />
+                      <Route path="/configuracion" element={<Configuracion />} />
+                      <Route path="/configuracion/perfil" element={<Perfil />} />
+                      <Route path="/configuracion/preferencias" element={<Preferencias />} />
+                    </Route>
                   </Route>
-                </Route>
 
-                <Route path="*" element={<Navigate to="/data" replace />} />
-              </Routes>
-              </Suspense>
-              </ErrorBoundary>
-            </UISettingsProvider>
-          </SidebarProvider>
-        </NavigationBarProvider>
-      </ValuesVisibilityProvider>
+                  <Route path="*" element={<Navigate to="/data" replace />} />
+                </Routes>
+                </Suspense>
+                </ErrorBoundary>
+              </UISettingsProvider>
+            </SidebarProvider>
+          </NavigationBarProvider>
+        </ValuesVisibilityProvider>
+      </CustomSnackbarProvider>
     </ThemeProvider>
   );
 }

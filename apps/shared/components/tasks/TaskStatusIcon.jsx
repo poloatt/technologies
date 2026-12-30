@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { IconButton } from '@mui/material';
 import CheckCircleOutlinedIcon from '@mui/icons-material/CheckCircleOutlined';
 import EventOutlinedIcon from '@mui/icons-material/EventOutlined';
@@ -44,29 +44,22 @@ const buttonSx = { p: 1, m: -1, minWidth: 0, minHeight: 0, width: 'auto', height
 /**
  * Estado de una tarea: check verde completada, «!» naranja retrasada, círculo gris de hoy o futura;
  * un evento lleva un calendario, con su color de Google.
- * Con `onToggle` es un botón que la completa o la reabre, salvo en eventos de Google (solo lectura).
+ * Con `onToggle` es un botón que la completa o la reabre (quien lo pasa la cambia al instante), salvo en eventos de Google (solo lectura).
  */
 export default function TaskStatusIcon({ tarea, onToggle }) {
-  const [saving, setSaving] = useState(false);
   if (!onToggle || isTaskCancelled(tarea) || isGoogleCalendarEvent(tarea)) return <StatusGlyph tarea={tarea} />;
 
-  const handleClick = async (event) => {
+  const handleClick = (event) => {
     event.stopPropagation();
-    setSaving(true);
-    try {
-      await onToggle(tarea);
-    } finally {
-      setSaving(false);
-    }
+    onToggle(tarea);
   };
 
   return (
     <IconButton
       onClick={handleClick}
       onTouchStart={(event) => event.stopPropagation()}
-      disabled={saving}
       aria-label={isTaskCompleted(tarea) ? 'Marcar como pendiente' : 'Marcar como completada'}
-      sx={{ ...buttonSx, opacity: saving ? 0.4 : 1 }}
+      sx={buttonSx}
     >
       <StatusGlyph tarea={tarea} />
     </IconButton>

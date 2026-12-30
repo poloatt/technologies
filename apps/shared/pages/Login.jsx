@@ -16,7 +16,7 @@ import {
   Visibility as ShowValuesIcon,
   VisibilityOff as HideValuesIcon,
 } from '@mui/icons-material';
-import { toast } from 'react-hot-toast';
+import { snackbar } from '../components/common/snackbarUtils';
 import { FONT_SIZE } from '../tipografia';
 
 export function Login() {
@@ -88,7 +88,7 @@ export function Login() {
       // Solo mostrar error si no es una cancelación por duplicación
       if (!error.cancelado) {
         const errorMessage = error.response?.data?.error || 'Error al iniciar sesión';
-        toast.error(errorMessage);
+        snackbar.error(errorMessage);
       }
     } finally {
       setLoading(false);
@@ -126,14 +126,14 @@ export function Login() {
     
     try {
       setLoading(true);
-      toast.loading('Redirigiendo a Google...', { id: 'google-login' });
+      snackbar.info('Redirigiendo a Google...', { key: 'google-login', persist: true });
       await loginWithGoogle(options);
     } catch (error) {
       if (process.env.NODE_ENV === 'development') {
         console.error('Error al iniciar sesión con Google:', error);
       }
-      toast.dismiss('google-login');
-      toast.error(error.message || 'Error al iniciar sesión con Google. Por favor, intenta más tarde.');
+      snackbar.close('google-login');
+      snackbar.error(error.message || 'Error al iniciar sesión con Google. Por favor, intenta más tarde.');
       setLoading(false);
     }
   };

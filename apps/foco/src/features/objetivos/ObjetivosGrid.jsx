@@ -150,19 +150,21 @@ const ObjetivoItem = ({
   };
 
   const handleTareaDetailSubmit = async (formData, tarea) => {
-    if (!tarea) return;
+    if (!tarea) return false;
 
     try {
       const datosAEnviar = buildTareaPayload(formData, { editingTarea: tarea, objetivos });
       const updated = await updateTareaWithHistory(tarea._id, datosAEnviar, tarea);
       if (onUpdateTarea) onUpdateTarea(updated);
       enqueueSnackbar('Tarea actualizada exitosamente', { variant: 'success' });
+      return true;
     } catch (error) {
       console.error('Error al guardar tarea:', error);
       enqueueSnackbar(
         error.response?.data?.error || 'Error al guardar la tarea',
         { variant: 'error' },
       );
+      return false;
     }
   };
 

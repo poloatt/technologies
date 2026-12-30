@@ -79,14 +79,19 @@ export default function TareaDetailPopup({
           const props = buildTareaActionsToolbarProps({
             tarea,
             actions,
-            hideEdit: true,
             onDelete: handleDelete,
             onAttach: syncProps.onAttach,
             onGoogleSync: syncProps.canGoogleSync ? syncProps.handleSyncToGoogle : undefined,
             syncingToGoogle: syncProps.syncingToGoogle,
             googleTasksSync: syncProps.googleTasksSync,
+            // Terminada no queda nada por ver, salvo que haya algo sin guardar
+            wrap: (fn, key) => (...args) => {
+              if (key === 'complete' && !syncProps.isDirty) onClose();
+              return fn(...args);
+            },
           });
-          return props ? <TareaActions {...props} /> : null;
+          // Delegar ya está en Owners, y cancelar se confunde con cerrar o eliminar: queda en el menú rápido
+          return props ? <TareaActions {...props} onDelegate={undefined} onCancel={undefined} /> : null;
         }}
       />
       <TareaDelegateDialog

@@ -434,6 +434,37 @@ export const taskFormPillSolidSx = {
   },
 };
 
+/** Píldora elegida o con su editor abierto. */
+export const taskFormPillActiveSx = {
+  bgcolor: 'primary.main',
+  color: 'primary.contrastText',
+  '&:hover:not(:disabled)': { bgcolor: 'primary.main' },
+};
+
+/** Opción con su nombre a la izquierda y el control a la derecha. */
+export const taskFormOptionRowSx = {
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'space-between',
+  gap: 1,
+  width: '100%',
+  minHeight: TASK_FORM_ROW_MIN_HEIGHT,
+  m: 0,
+};
+
+/** Botón de una barra de acciones: mismo icono y misma zona táctil para todas. */
+export const taskFormActionButtonSx = {
+  width: 40,
+  height: 40,
+  minWidth: 0,
+  minHeight: 0,
+  p: 0,
+  borderRadius: 0,
+  color: 'text.secondary',
+  '&:hover': { color: 'text.primary', bgcolor: 'transparent' },
+  '& .MuiSvgIcon-root': { fontSize: TASK_FORM_ACTION_ICON_SIZE },
+};
+
 export const taskFormFixedPillSx = {
   width: TASK_FORM_STANDARD_PILL_WIDTH,
   minWidth: TASK_FORM_STANDARD_PILL_WIDTH,

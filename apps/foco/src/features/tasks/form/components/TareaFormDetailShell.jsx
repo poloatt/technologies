@@ -1,5 +1,6 @@
 import React from 'react';
-import { Box, Dialog, Paper, SwipeableDrawer } from '@mui/material';
+import { Box, Dialog, Paper } from '@mui/material';
+import BottomSheet from '@shared/components/common/BottomSheet';
 import { tareaFormGooglePaperSx } from '@shared/components/forms/tareaFormUi';
 
 /**
@@ -44,48 +45,15 @@ export default function TareaFormDetailShell({
 }) {
   if (isMobile) {
     return (
-      <SwipeableDrawer
-        anchor="bottom"
+      <BottomSheet
         open={open}
         onClose={onClose}
-        onOpen={() => {}}
-        disableSwipeToOpen
-        PaperProps={{
-          sx: {
-            ...tareaFormGooglePaperSx(true),
-            borderTopLeftRadius: 16,
-            borderTopRightRadius: 16,
-            borderBottomLeftRadius: 0,
-            borderBottomRightRadius: 0,
-            maxHeight: '90vh',
-            display: 'flex',
-            flexDirection: 'column',
-          },
-        }}
-        sx={{
-          zIndex: 1300,
-          '& .MuiBackdrop-root': { bottom: '56px' },
-        }}
+        paperSx={tareaFormGooglePaperSx(true)}
+        sx={{ zIndex: 1300, '& .MuiBackdrop-root': { bottom: '56px' } }}
+        footer={footer && <Box sx={footerOutsideSx}>{footer}</Box>}
       >
-        <Box
-          sx={{
-            width: 40,
-            height: 4,
-            borderRadius: 2,
-            bgcolor: 'divider',
-            mx: 'auto',
-            mt: 1,
-            mb: 0.5,
-            flexShrink: 0,
-          }}
-        />
-        <Box sx={scrollBodySx}>{children}</Box>
-        {footer && (
-          <Box sx={{ ...footerOutsideSx, bgcolor: 'background.paper' }}>
-            {footer}
-          </Box>
-        )}
-      </SwipeableDrawer>
+        {children}
+      </BottomSheet>
     );
   }
 

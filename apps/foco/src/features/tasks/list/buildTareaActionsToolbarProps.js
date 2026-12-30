@@ -1,10 +1,10 @@
 /**
- * Props compartidas de TareaActions para DetailPopup y ActionsPopover.
+ * Props compartidas de las acciones para DetailPopup y ActionsPopover.
+ * `wrap(fn, key)` envuelve cada acción, p. ej. para cerrar la vista.
  */
 export function buildTareaActionsToolbarProps({
   tarea,
   actions,
-  hideEdit = false,
   onEdit,
   onDelete,
   onAttach,
@@ -22,18 +22,16 @@ export function buildTareaActionsToolbarProps({
       estado: actions.estadoLocal ?? tarea.estado,
       owners: actions.ownersLocal ?? tarea.owners,
     },
-    hideEdit,
     onEdit: onEdit ? wrap(onEdit) : undefined,
     onDelete: onDelete ? wrap(onDelete) : undefined,
-    onPush: actions.handlePush ? wrap(actions.handlePush) : undefined,
     onDelegate: actions.handleDelegate,
     onTogglePriority: actions.handleTogglePriority
       ? wrap(actions.handleTogglePriority)
       : undefined,
     onAttach,
-    onComplete: actions.handleComplete ? wrap(actions.handleComplete) : undefined,
-    onReactivate: actions.handleReactivate ? wrap(actions.handleReactivate) : undefined,
-    onCancel: actions.handleCancel ? wrap(actions.handleCancel) : undefined,
+    onComplete: actions.handleComplete ? wrap(actions.handleComplete, 'complete') : undefined,
+    onReactivate: actions.handleReactivate ? wrap(actions.handleReactivate, 'reactivate') : undefined,
+    onCancel: actions.handleCancel ? wrap(actions.handleCancel, 'cancel') : undefined,
     onGoogleSync,
     syncingToGoogle,
     googleTasksSync,
