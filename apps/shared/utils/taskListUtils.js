@@ -42,7 +42,7 @@ export function dedupeSerieTasksForList(tasks = []) {
 
   for (const t of list) {
     if (t?.virtual) continue;
-    if (!t?.serieId || isMovedOccurrence(t)) continue;
+    if (!t?.serieId) continue;
     const sid = String(t.serieId?._id ?? t.serieId);
     if (t.googleTasksSync?.googleTaskId) {
       anchorBySerie.set(sid, t);

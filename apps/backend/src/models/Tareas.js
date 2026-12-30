@@ -408,6 +408,17 @@ async function resolveVacatedOccurrence(Tareas, doc, patch) {
   return (await Tareas.exists({ serieOcurrencia })) ? null : serieOcurrencia;
 }
 
+// Lo mismo al importar de Google, que guarda con save()
+tareaSchema.pre('save', async function() {
+  if (this.isNew || !this.serieId || this.serieOcurrencia) return;
+  if (!this.isModified('fechaInicio') && !this.isModified('fechaVencimiento')) return;
+  const before = await this.constructor.findById(this._id)
+    .select('serieId esExcepcionSerie fechaInicio fechaVencimiento').lean();
+  if (!before) return;
+  const vacated = await resolveVacatedOccurrence(this.constructor, before, this);
+  if (vacated) this.serieOcurrencia = vacated;
+});
+
 // Middleware para validar actualizaciones parciales
 tareaSchema.pre('findOneAndUpdate', async function() {
   const docToUpdate = await this.model.findOne(this.getQuery());

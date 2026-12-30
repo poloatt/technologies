@@ -7,6 +7,7 @@ import mongoose from 'mongoose';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import { google } from 'googleapis';
 import { Tareas, TareaSeries, Objetivos, Users } from '../../models/index.js';
+import { ensureOpenRecurringPeriods } from '../googleTasksRecurrenceService.js';
 import service from '../googleTasksService.js';
 import { tareasController } from '../../controllers/tareasController.js';
 
@@ -552,5 +553,24 @@ describe('recurrentes: Google usa otro id en cada turno', () => {
     const rows = await proximos();
     expect(rows).toHaveLength(1);
     expect(rows[0].googleTasksSync.googleTaskId).toBe(g.id);
+  });
+
+  test.each([4, 9])('una atrasada movida en Google (a %i días) no deja una copia en su día', async (destino) => {
+    const { listId, obj } = await setup();
+    const serie = await TareaSeries.create({
+      titulo: 'Mail', usuario: userId, objetivo: obj._id, activa: true,
+      rrule: `FREQ=WEEKLY;INTERVAL=1;BYDAY=${byday(-3)}`, dtstart: inDays(-73),
+      googleTasksSync: { enabled: true, googleTaskListId: listId },
+    });
+    const turno = (n) => ({ serieId: serie._id, fechaInicio: inDays(n), fechaVencimiento: inDays(n) });
+    await Tareas.create({ titulo: 'Mail', usuario: userId, objetivo: obj._id, ...turno(-10) });
+    const g = fake.addTask(listId, { title: 'Mail', due: due(-3) }, 1);
+    const fila = await synced(obj, listId, g, turno(-3));
+    Object.assign(g, { due: due(destino), updated: new Date().toISOString() });
+    await sync({ fullImport: false });
+    await ensureOpenRecurringPeriods(userId);
+    const rows = (await all()).filter((t) => t.titulo === 'Mail');
+    expect(Tareas.formatGoogleDueDateOnly((await stored(fila)).fechaInicio)).toBe(due(destino));
+    expect(rows.map((t) => Tareas.formatGoogleDueDateOnly(t.fechaInicio)).sort()).toEqual([due(-10), due(destino)].sort());
   });
 });
