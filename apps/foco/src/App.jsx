@@ -10,6 +10,7 @@ import { Register } from '@shared/pages/Register';
 import AuthCallback from '@shared/components/auth/AuthCallback';
 import AuthError from '@shared/components/auth/AuthError';
 import { AppLoadingScreen, CustomSnackbarProvider, ErrorBoundary } from '@shared/components/common';
+import clienteAxios from '@shared/config/axios';
 import theme from '@shared/context/ThemeContext';
 import { ValuesVisibilityProvider } from '@shared/context/ValuesVisibilityContext';
 import { NavigationBarProvider } from '@shared/context/NavigationBarContext';
@@ -22,6 +23,7 @@ import TimezoneInitializer from '@shared/components/TimezoneInitializer';
 import { useAuth } from '@shared/context/AuthContext';
 import { prefetchTasksForList } from './features/tasks/hooks/useTasksForList';
 import { prefetchTasksForCalendar } from './features/tasks/hooks/useTasksForCalendar';
+import { startGoogleQuickSync } from './features/tasks/google/googleQuickSync';
 import { prefetchObjetivosLight } from './features/tasks/hooks/useObjetivosLight';
 
 // Páginas Foco (lazy)
@@ -63,6 +65,15 @@ function AppContent() {
       }
     };
   }, [user, fetchHabits, fetchRutinas]);
+
+  const userId = user?.id || user?._id;
+  useEffect(() => {
+    if (!userId) return undefined;
+    return startGoogleQuickSync({
+      request: () => clienteAxios.post('/api/google-tasks/sync/quick').then(({ data }) => data),
+      onChange: () => window.dispatchEvent(new CustomEvent('tareasChanged')),
+    });
+  }, [userId]);
 
   if (import.meta.env.DEV && !user && !loading) {
     console.log('[Foco] auth state:', { authenticated: !!user, loading });

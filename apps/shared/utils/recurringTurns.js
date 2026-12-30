@@ -1,5 +1,5 @@
 /** Recurrentes en «Luego»: una fila por cada una, con su frecuencia y los turnos que siguen. */
-import { differenceInCalendarDays, differenceInCalendarMonths } from 'date-fns';
+import { differenceInCalendarDays, differenceInCalendarMonths, isSameDay } from 'date-fns';
 import { getAgendaDate } from './agendaRules.js';
 
 /** Turno que toca según la serie pero todavía no es una tarea: solo se muestra. */
@@ -16,6 +16,25 @@ export function getRecurrenceKey(task) {
   if (task?.recurrenciaId) return `tarea:${task.recurrenciaId}`;
   const serieId = task?.serieId?._id ?? task?.serieId;
   return serieId ? `serie:${serieId}` : null;
+}
+
+/** De los turnos previstos de cada recurrente queda solo el primero después de `day`. */
+export function keepNextPlannedTurn(tasks, day) {
+  const next = new Map();
+  tasks.filter((t) => isPlannedTurn(t) && differenceInCalendarDays(getAgendaDate(t), day) > 0)
+    .forEach((t) => {
+      const key = getRecurrenceKey(t);
+      if (!next.has(key) || getAgendaDate(t) < getAgendaDate(next.get(key))) next.set(key, t);
+    });
+  return tasks.filter((t) => !isPlannedTurn(t) || next.get(getRecurrenceKey(t)) === t);
+}
+
+/** Turnos previstos para `day`, salvo los que ya tienen su tarea entre las de ese día. */
+export function getPlannedTurnsOn(tasks, day, delDia = []) {
+  const taken = new Set(delDia.map(getRecurrenceKey).filter(Boolean));
+  return tasks.filter((t) => (
+    isPlannedTurn(t) && isSameDay(getAgendaDate(t), day) && !taken.has(getRecurrenceKey(t))
+  ));
 }
 
 const every = (n, one, many) => (n === 1 ? `Cada ${one}` : `Cada ${n} ${many}`);

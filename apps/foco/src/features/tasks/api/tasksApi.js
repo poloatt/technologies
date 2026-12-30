@@ -5,7 +5,6 @@ import { getDefaultListRangeDates } from '../../../domain/agendaHorizons';
  * Lista acotada para /tareas (Ahora/Luego), con los eventos de Google Calendar, el backlog y los turnos previstos.
  */
 export async function fetchTasksForList({
-  view,
   includeCompleted = false,
   from,
   to,
@@ -20,9 +19,6 @@ export async function fetchTasksForList({
     includeBacklog: 'true',
     includePlanned: 'true',
   };
-  if (view === 'ahora' || view === 'luego') {
-    params.view = view;
-  }
   const response = await clienteAxios.get('/api/tareas/list', { params, signal });
   return response.data.docs || [];
 }

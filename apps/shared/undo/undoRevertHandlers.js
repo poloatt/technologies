@@ -54,6 +54,8 @@ function cleanTareaData(originalData) {
     objetivo: objetivoId,
     subtareas: originalData.subtareas || [],
     rrule: originalData.rrule || null,
+    // Si no cambió, el servidor la deja como está
+    ...(originalData.recurrencia !== undefined ? { repetir: originalData.recurrencia } : null),
     ...(sync ? { googleTasksSync: sync } : null),
   };
 }
@@ -81,51 +83,9 @@ export async function revertUpdate(action, apiService, entity) {
       dataToRestore = cleanTareaData(action.originalData);
     }
 
-    // #region agent log
-    fetch('http://127.0.0.1:7888/ingest/f576597c-5e27-437e-8e5f-1cd13a8697b4', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-Debug-Session-Id': 'b064c0' },
-      body: JSON.stringify({
-        sessionId: 'b064c0',
-        runId: 'post-fix',
-        hypothesisId: 'U1',
-        location: 'undoRevertHandlers.js:revertUpdate',
-        message: 'undo revert update payload',
-        data: {
-          entity,
-          entityId: action.entityId,
-          estado: dataToRestore?.estado,
-          completada: dataToRestore?.completada,
-          hasSync: Boolean(dataToRestore?.googleTasksSync),
-          keys: dataToRestore ? Object.keys(dataToRestore) : [],
-        },
-        timestamp: Date.now(),
-      }),
-    }).catch(() => {});
-    // #endregion
 
     await apiService.update(action.entityId, dataToRestore);
   } catch (error) {
-    // #region agent log
-    fetch('http://127.0.0.1:7888/ingest/f576597c-5e27-437e-8e5f-1cd13a8697b4', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-Debug-Session-Id': 'b064c0' },
-      body: JSON.stringify({
-        sessionId: 'b064c0',
-        runId: 'post-fix',
-        hypothesisId: 'U1',
-        location: 'undoRevertHandlers.js:revertUpdate:error',
-        message: 'undo revert failed',
-        data: {
-          entity,
-          entityId: action.entityId,
-          err: error?.response?.data?.error || error?.message || String(error),
-          status: error?.response?.status,
-        },
-        timestamp: Date.now(),
-      }),
-    }).catch(() => {});
-    // #endregion
     if (error.response?.status === 404) return;
     throw error;
   }

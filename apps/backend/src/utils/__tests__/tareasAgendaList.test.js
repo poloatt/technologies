@@ -2,7 +2,6 @@ import {
   getDefaultListRange,
   filterDocsForListView,
 } from '../tareasAgendaUtils.js';
-import { isInAhora, isInLuego } from '../agendaListRules.js';
 
 describe('getDefaultListRange', () => {
   test('returns bounded window around today', () => {
@@ -23,33 +22,13 @@ describe('filterDocsForListView', () => {
     expect(filterDocsForListView(docs, { includeCancelled: true }).map((t) => t._id)).toEqual(['1']);
   });
 
-  test('filters by view using agenda rules', () => {
-    const now = new Date();
-    const tomorrow = new Date(now);
-    tomorrow.setDate(now.getDate() + 2);
-    tomorrow.setHours(12, 0, 0, 0);
-
-    const mockDocs = [
-      { _id: '1', titulo: 'Hoy', fechaVencimiento: now, estado: 'PENDIENTE' },
-      { _id: '2', titulo: 'Futuro', fechaVencimiento: tomorrow, estado: 'PENDIENTE' },
-    ];
-
-    const ahora = filterDocsForListView(mockDocs, { view: 'ahora', includeCompleted: true }, now);
-    const luego = filterDocsForListView(mockDocs, { view: 'luego', includeCompleted: true }, now);
-
-    expect(ahora.some((t) => t.titulo === 'Hoy')).toBe(true);
-    expect(luego.some((t) => t.titulo === 'Futuro')).toBe(true);
-    expect(isInAhora(mockDocs[0])).toBe(true);
-    expect(isInLuego(mockDocs[1])).toBe(true);
-  });
-
   test('excludes completed tasks when includeCompleted is false', () => {
     const now = new Date();
     const docs = [
       { _id: '1', titulo: 'Done', fechaVencimiento: now, estado: 'COMPLETADA', completada: true },
       { _id: '2', titulo: 'Open', fechaVencimiento: now, estado: 'PENDIENTE' },
     ];
-    const filtered = filterDocsForListView(docs, { view: 'ahora' }, now);
+    const filtered = filterDocsForListView(docs, {}, now);
     expect(filtered).toHaveLength(1);
     expect(filtered[0].titulo).toBe('Open');
   });
@@ -77,7 +56,7 @@ describe('filterDocsForListView', () => {
       },
       { _id: '3', titulo: 'Open', fechaVencimiento: now, estado: 'PENDIENTE' },
     ];
-    const filtered = filterDocsForListView(docs, { view: 'ahora' }, now);
+    const filtered = filterDocsForListView(docs, {}, now);
     expect(filtered.map((t) => t.titulo).sort()).toEqual(['Open', 'Pastas hecha']);
   });
 
@@ -94,7 +73,7 @@ describe('filterDocsForListView', () => {
       },
       { _id: '2', titulo: 'Open', fechaVencimiento: now, estado: 'PENDIENTE' },
     ];
-    const filtered = filterDocsForListView(docs, { view: 'ahora' }, now);
+    const filtered = filterDocsForListView(docs, {}, now);
     expect(filtered).toHaveLength(1);
     expect(filtered[0].titulo).toBe('Open');
   });
@@ -105,7 +84,7 @@ describe('filterDocsForListView', () => {
       { _id: '1', titulo: 'Cancelled', fechaVencimiento: now, estado: 'CANCELADA', completada: false },
       { _id: '2', titulo: 'Open', fechaVencimiento: now, estado: 'PENDIENTE' },
     ];
-    const filtered = filterDocsForListView(docs, { view: 'ahora', includeCompleted: true }, now);
+    const filtered = filterDocsForListView(docs, { includeCompleted: true }, now);
     expect(filtered).toHaveLength(1);
     expect(filtered[0].titulo).toBe('Open');
   });

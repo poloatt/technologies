@@ -90,13 +90,21 @@ class TareasController extends BaseController {
     }
   }
 
+  /** La tarea como la lista: con la repetición que le corresponde. */
+  async toTaskResponse(tarea) {
+    const { withRecurrence } = await import('../utils/calendarVirtualUtils.js');
+    const [doc] = await withRecurrence(tarea.usuario?._id || tarea.usuario, [tarea.toJSON()]);
+    return doc;
+  }
+
   /**
    * PUT /api/tareas/:id — imports de Google Calendar son read-only (scope calendar.readonly).
+   * `repetir` llega solo si el usuario cambió la repetición: una regla, o null para detenerla.
    */
   async update(req, res) {
     try {
       const existing = await Tareas.findById(req.params.id)
-        .select('tipo googleCalendarSync');
+        .select('-googleDueHistory -archivos').lean();
       if (!existing) {
         return res.status(404).json({ message: 'Recurso no encontrado' });
       }
@@ -107,7 +115,28 @@ class TareasController extends BaseController {
         });
       }
       this.keepClientGoogleSyncFields(req.body);
-      return super.update(req, res);
+      const { repetir } = req.body;
+      delete req.body.repetir;
+      const { withRecurrence } = await import('../utils/calendarVirtualUtils.js');
+      const { isSameRrule, isUsableRrule, setTaskRecurrence } = await import('../services/googleTasksRecurrenceService.js');
+      const after = (key) => (req.body[key] === undefined ? existing[key] : req.body[key]);
+      const fecha = after('fechaInicio') || after('fechaVencimiento');
+      const [{ recurrencia }] = await withRecurrence(existing.usuario, [existing]);
+      // Sin fecha (backlog) no hay turno del que partir: la serie queda como está
+      const cambia = repetir !== undefined && fecha && !isSameRrule(repetir, recurrencia, fecha);
+      if (cambia && repetir && !isUsableRrule(repetir, fecha)) {
+        return res.status(400).json({ error: 'La regla de repetición no es válida' });
+      }
+      const saved = {
+        code: 200,
+        status(code) { this.code = code; return this; },
+        json(body) { this.body = body; return this; },
+      };
+      await super.update(req, saved);
+      if (saved.code !== 200) return res.status(saved.code).json(saved.body);
+      if (!cambia) return res.json(await this.toTaskResponse(saved.body));
+      await setTaskRecurrence(req.params.id, repetir, recurrencia);
+      return res.json(await this.toTaskResponse(await Tareas.findById(req.params.id)));
     } catch (error) {
       console.error('Error en update tarea:', error);
       return res.status(500).json({ error: error.message });
@@ -165,7 +194,7 @@ class TareasController extends BaseController {
   // GET /api/tareas/list — lista Ahora/Luego acotada (sin paginar todo el universo)
   async getList(req, res) {
     try {
-      const { from, to, view, includeCompleted, includeCalendarEvents, includeBacklog, includePlanned } = req.query;
+      const { from, to, includeCompleted, includeCalendarEvents, includeBacklog, includePlanned } = req.query;
       const { getTareasForListRange, getDefaultListRange } = await import(
         '../utils/tareasAgendaUtils.js',
       );
@@ -184,8 +213,6 @@ class TareasController extends BaseController {
         rangeTo = def.to;
       }
 
-      const normalizedView =
-        view === 'ahora' || view === 'luego' ? view : undefined;
       const include =
         includeCompleted === 'true'
         || includeCompleted === true
@@ -196,7 +223,6 @@ class TareasController extends BaseController {
         rangeFrom,
         rangeTo,
         {
-          view: normalizedView,
           includeCompleted: include,
           includeCalendarEvents: includeCalendarEvents === 'true',
           includeBacklog: includeBacklog === 'true',
@@ -248,6 +274,8 @@ class TareasController extends BaseController {
       // La grilla muestra las completadas del rango (tachadas), como Google Calendar.
       // Las canceladas van para la lista del día; la grilla las oculta. Desvinculadas, fuera.
       docs = filterDocsForListView(docs, { includeCompleted: true, includeCancelled: true });
+      const { withRecurrence } = await import('../utils/calendarVirtualUtils.js');
+      docs = await withRecurrence(req.user.id, docs);
 
       res.json({ docs, totalDocs: docs.length });
     } catch (error) {
@@ -288,6 +316,8 @@ class TareasController extends BaseController {
       };
 
       const result = await this.Model.paginate(query, options);
+      const { withRecurrence } = await import('../utils/calendarVirtualUtils.js');
+      result.docs = await withRecurrence(req.user.id, result.docs);
       res.json(result);
     } catch (error) {
       console.error('Error en getByObjetivo:', error);
@@ -678,7 +708,7 @@ class TareasController extends BaseController {
         }
       }
 
-      res.json(tarea);
+      res.json(await this.toTaskResponse(tarea));
     } catch (error) {
       res.status(400).json({ error: error.message });
     }
@@ -693,7 +723,6 @@ class TareasController extends BaseController {
         sort = 'fechaInicio', // Ordenar por fecha de inicio por defecto
         estado,
         objetivo,
-        periodo,
         tipo,
       } = req.query;
 
@@ -703,8 +732,6 @@ class TareasController extends BaseController {
           { owners: req.user.id },
         ],
       };
-      const today = new Date();
-      today.setHours(0, 0, 0, 0);
 
       if (estado) {
         const parts = String(estado)
@@ -716,38 +743,6 @@ class TareasController extends BaseController {
       if (objetivo) query.objetivo = objetivo;
       if (tipo && ['TAREA', 'EVENTO'].includes(String(tipo).toUpperCase())) {
         query.tipo = String(tipo).toUpperCase();
-      }
-
-      // Filtrar por período si se especifica
-      if (periodo) {
-        switch (periodo) {
-          case 'hoy':
-            query.fechaInicio = {
-              $gte: today,
-              $lt: new Date(today.getTime() + 24 * 60 * 60 * 1000)
-            };
-            break;
-          case 'semana':
-            const weekEnd = new Date(today);
-            weekEnd.setDate(today.getDate() + 7);
-            query.fechaInicio = { $gte: today, $lt: weekEnd };
-            break;
-          case 'mes':
-            const monthEnd = new Date(today);
-            monthEnd.setMonth(today.getMonth() + 1);
-            query.fechaInicio = { $gte: today, $lt: monthEnd };
-            break;
-          case 'trimestre':
-            const quarterEnd = new Date(today);
-            quarterEnd.setMonth(today.getMonth() + 3);
-            query.fechaInicio = { $gte: today, $lt: quarterEnd };
-            break;
-          case 'año':
-            const yearEnd = new Date(today);
-            yearEnd.setFullYear(today.getFullYear() + 1);
-            query.fechaInicio = { $gte: today, $lt: yearEnd };
-            break;
-        }
       }
 
       const options = {
@@ -770,16 +765,7 @@ class TareasController extends BaseController {
 
       const result = await this.Model.paginate(query, options);
 
-      let docs = result.docs;
-      // Virtuales solo en usos legacy con `periodo` explícito; lista/calendario usan /list y /agenda.
-      if (periodo) {
-        const { dedupeSerieInstancesForAgenda } = await import('../utils/calendarVirtualUtils.js');
-        const { appendVirtualRecurrenceTasks } = await import('../utils/tareasAgendaUtils.js');
-        docs = await appendVirtualRecurrenceTasks(
-          req.user.id,
-          dedupeSerieInstancesForAgenda(docs),
-        );
-      }
+      const { docs } = result;
 
       const transformedDocs = docs.map((doc) => ({
         ...doc,

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Menu, MenuItem, TextField, Box } from '@mui/material';
 import { KeyboardArrowDown as ChevronDownIcon } from '@mui/icons-material';
+import { describeRrule } from '../../utils/recurringTurns';
 import { TareaFormPillButton, tareaFormPillChevronSx } from './tareaFormUi';
 
 const PRESETS = [
@@ -17,13 +18,7 @@ export function labelForRrule(rrule) {
   if (!rrule) return 'No se repite';
   const found = PRESETS.find((p) => p.rrule === rrule);
   if (found) return found.label;
-  const everyNDays = String(rrule).match(/^FREQ=DAILY;INTERVAL=(\d+)$/i);
-  if (everyNDays) {
-    const interval = Number(everyNDays[1]);
-    if (interval <= 1) return 'Cada día';
-    return `Cada ${interval} días`;
-  }
-  return 'Recurrencia personalizada';
+  return describeRrule(rrule) || 'Recurrencia personalizada';
 }
 
 export default function TareaFormRecurrencePicker({
@@ -57,6 +52,8 @@ export default function TareaFormRecurrencePicker({
     }
     setCustomOpen(false);
     setEveryNOpen(false);
+    // «Cada mes» ya elegido puede ser «el segundo miércoles»: volver a marcarlo no lo cambia
+    if (preset.rrule && preset.label === labelForRrule(value)) return;
     onChange?.(preset.rrule);
   };
 

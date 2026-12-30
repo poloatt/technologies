@@ -3,11 +3,15 @@ import { jest } from '@jest/globals';
 import mongoose from 'mongoose';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import {
-  formatTaskRowSchedule, formatTaskWeekday, getTasksForToday, getUpcomingGroups, getUpcomingScheduleLines,
+  formatTaskRowSchedule, formatTaskWeekday, getTasksForToday, getUpcomingGroups, getTaskRowScheduleLines,
 } from '@shared/utils/agendaRules.js';
-import { collapseRecurring, describeRrule, getRecurrenceKey, getUpcomingItems } from '@shared/utils/recurringTurns.js';
+import { getUpcomingGroupCopy } from '@shared/copy/agendaTerminology.js';
+import {
+  collapseRecurring, describeRrule, getPlannedTurnsOn, getRecurrenceKey, getUpcomingItems, keepNextPlannedTurn,
+} from '@shared/utils/recurringTurns.js';
 import { normalizeTaskList } from '@shared/utils/taskListUtils.js';
 import { Objetivos, Tareas, TareaSeries } from '../../models/index.js';
+import { recordDeletedOccurrence } from '../../services/googleTasksRecurrenceService.js';
 import { inferLooseRrule } from '../recurrenceUtils.js';
 import { getTareasForListRange } from '../tareasAgendaUtils.js';
 
@@ -15,9 +19,17 @@ jest.setTimeout(60000);
 
 const HOY = new Date(2026, 11, 30);
 
-describe('horario de una fila de Luego', () => {
+test('«Mes que viene» solo si es el mes entero', () => {
+  const titulos = (hoy, ...dias) => getUpcomingGroups(dias.map((d) => ({ fechaInicio: d.toISOString() })), hoy)
+    .map((grupo) => getUpcomingGroupCopy(grupo, { fromToday: true }));
+  // Las semanas llegan hasta el 10 de enero
+  expect(titulos(HOY, new Date(2027, 0, 13, 12))).toEqual(['Resto de enero']);
+  expect(titulos(new Date(2027, 0, 6), new Date(2027, 0, 20, 12), new Date(2027, 1, 3, 12))).toEqual(['Resto de enero', 'Mes que viene']);
+});
+
+describe('horario de una fila', () => {
   const en = (d, h, m = 0, s = 0) => new Date(2027, 0, d, h, m, s).toISOString();
-  const lineas = (task, extra) => getUpcomingScheduleLines(task, { now: HOY, formatDay: formatTaskWeekday, ...extra });
+  const lineas = (task, extra) => getTaskRowScheduleLines(task, { now: HOY, formatDay: formatTaskWeekday, ...extra });
   const evento = { tipo: 'EVENTO', fechaInicio: en(14, 12, 40), fechaFin: en(14, 14, 25) };
   const tarea = { tipo: 'TAREA', fechaInicio: en(6, 12, 30), fechaFin: en(6, 13), fechaVencimiento: en(6, 13) };
 
@@ -138,7 +150,9 @@ describe('turnos previstos', () => {
   const lista = async (opts = { includePlanned: true }) => JSON.parse(JSON.stringify(
     await getTareasForListRange(usuario, dia(-7, 0), dia(90, 23), opts),
   ));
-  const previstos = async () => (await lista()).filter((t) => t.previsto);
+  /** Lo que muestra «Luego» desde el día `n`. */
+  const desde = async (n = 0) => keepNextPlannedTurn(await lista(), dia(n));
+  const previstos = async (n) => (await desde(n)).filter((t) => t.previsto);
 
   beforeAll(async () => {
     mongo = await MongoMemoryServer.create();
@@ -159,12 +173,12 @@ describe('turnos previstos', () => {
     expect(resto).toEqual([]);
     expect([p.fechaInicio, p.fechaFin]).toEqual([dia(7).toISOString(), dia(7, 19).toISOString()]);
     expect(await Tareas.countDocuments({ usuario })).toBe(1);
-    const todas = normalizeTaskList(await lista());
+    const todas = normalizeTaskList(await desde());
     const [grupo] = collapseRecurring(getUpcomingGroups(todas, new Date()));
     expect(grupo.repeticiones.get(grupo.tareas[0])).toEqual({ frecuencia: 'Cada semana', siguientes: [] });
     // Con la lista guardada de otro día, el previsto no pasa por una tarea de hoy
     expect(getTasksForToday(todas, dia(7)).pendientes.filter((t) => t.previsto)).toEqual([]);
-    expect((await lista({})).some((t) => t.previsto || t.recurrencia)).toBe(false);
+    expect((await lista({})).some((t) => t.previsto)).toBe(false);
   });
 
   test('un turno atrasado prevé el siguiente que todavía no llegó', async () => {
@@ -208,11 +222,110 @@ describe('turnos previstos', () => {
     expect((await previstos()).map((t) => dayOf(t.fechaInicio))).toEqual([dayOf(dia(7))]);
     // El actual, si todavía no llegó, y el previsto son una sola fila
     await Tareas.collection.updateOne({ _id: actual._id }, { $set: { fechaInicio: dia(1), fechaVencimiento: dia(1) } });
-    const [grupo, ...otros] = collapseRecurring(getUpcomingGroups(normalizeTaskList(await lista()), new Date()));
+    const [grupo, ...otros] = collapseRecurring(getUpcomingGroups(normalizeTaskList(await desde()), new Date()));
     expect(otros).toEqual([]);
     const info = grupo.repeticiones.get(grupo.tareas[0]);
     expect([info.frecuencia, info.siguientes.length]).toEqual(['Cada semana', 1]);
     expect(await TareaSeries.countDocuments({ usuario })).toBe(0);
+  });
+
+  test('al ir a otro día se ve el turno previsto de ese día, y en Luego el que sigue', async () => {
+    const s = await serie();
+    await turno(s, 0);
+    const delDia = async (n, reales) => getPlannedTurnsOn(await lista(), dia(n, 0), reales).map((t) => dayOf(t.fechaInicio));
+    expect(await delDia(7)).toEqual([dayOf(dia(7))]);
+    expect(await delDia(8)).toEqual([]);
+    expect(await delDia(28)).toEqual([dayOf(dia(28))]);
+    expect((await previstos(7)).map((t) => dayOf(t.fechaInicio))).toEqual([dayOf(dia(14))]);
+    // Si ese día ya tiene su tarea, no se repite
+    expect(await delDia(7, [{ serieId: String(s._id) }])).toEqual([]);
+  });
+
+  test('borrar un turno en Foco no oculta los que siguen en Google', async () => {
+    const ymd = (n) => dia(n, 12).toISOString().slice(0, 10);
+    const borrada = (extra) => serie({ activa: false, turnosBorrados: [ymd(0)], ...extra });
+    const s = await borrada();
+    expect((await previstos()).map((t) => [t.titulo, dayOf(t.fechaInicio)])).toEqual([['Ledgers', dayOf(dia(7))]]);
+    expect(await Tareas.countDocuments({ usuario })).toBe(0);
+    // Con otra abierta del mismo título manda esa
+    const abierta = await Tareas.create({ titulo: 'Ledgers', usuario, objetivo, fechaInicio: dia(9), fechaVencimiento: dia(9) });
+    expect(await previstos()).toEqual([]);
+    await abierta.deleteOne();
+    // Le tocaba y Google no la mostró, o el usuario la detuvo
+    await TareaSeries.updateOne({ _id: s._id }, { $set: { turnosBorrados: [ymd(-14)] } });
+    expect(await previstos()).toEqual([]);
+    await TareaSeries.updateOne({ _id: s._id }, { $set: { turnosBorrados: [ymd(0)], detenida: true } });
+    expect(await previstos()).toEqual([]);
+  });
+
+  test('borrar un turno viejo no apaga la serie, y con la serie apagada el siguiente no sale dos veces', async () => {
+    const s = await serie();
+    const vieja = await turno(s, -7, { googleTasksSync: { enabled: false } });
+    const hecha = await turno(s, 0, { estado: 'COMPLETADA', completada: true, completadaEn: new Date() });
+    const sigue = await turno(s, 7, { googleTasksSync: { enabled: false, localOccurrence: true } });
+    await recordDeletedOccurrence(usuario, vieja);
+    expect((await TareaSeries.findById(s._id)).activa).toBe(true);
+    await recordDeletedOccurrence(usuario, sigue);
+    expect((await TareaSeries.findById(s._id)).activa).toBe(false);
+
+    // Se deduce por el historial: la fila del turno siguiente lleva la misma regla
+    for (const [t, n] of [[vieja, -7], [hecha, 0]]) {
+      await Tareas.collection.updateOne({ _id: t._id }, { $set: { googleDueHistory: [dia(n)] } });
+    }
+    await turno(s, -14, { googleTasksSync: { enabled: false }, estado: 'COMPLETADA', completada: true, googleDueHistory: [dia(-14)] });
+    const filas = (await desde()).filter((t) => new Date(t.fechaInicio) > dia(1));
+    expect(filas.map((t) => [Boolean(t.previsto), dayOf(t.fechaInicio), describeRrule(t.recurrencia)]))
+      .toEqual([[false, dayOf(dia(7)), 'Cada semana'], [true, dayOf(dia(14)), 'Cada semana']]);
+    expect(new Set(filas.map(getRecurrenceKey)).size).toBe(1);
+  });
+
+  test('si el historial de Google contradice la regla guardada, todas las pantallas usan el historial', async () => {
+    const s = await serie({ rrule: 'FREQ=MONTHLY;INTERVAL=1' });
+    await turno(s, 0, { googleDueHistory: [dia(0)] });
+    for (const n of [-14, -7]) await turno(s, n, { estado: 'COMPLETADA', completada: true, googleDueHistory: [dia(n)] });
+    expect((await previstos()).map((t) => [dayOf(t.fechaInicio), describeRrule(t.recurrencia)])).toEqual([[dayOf(dia(7)), 'Cada semana']]);
+    // Salvo que la haya elegido el usuario
+    await TareaSeries.updateOne({ _id: s._id }, { $set: { reglaConfirmada: true } });
+    expect((await lista()).find((t) => !t.previsto).recurrencia).toBe('FREQ=MONTHLY;INTERVAL=1');
+  });
+
+  test('completada hace días y sin que Google muestre la que sigue, se ve hasta el día que tocaba', async () => {
+    const fila = (n, extra) => Tareas.create({
+      titulo: 'Expensas', usuario, objetivo, fechaInicio: dia(n), fechaVencimiento: dia(n), googleDueHistory: [dia(n)],
+      estado: 'COMPLETADA', completada: true, completadaEn: dia(n), googleTasksSync: { enabled: true, googleTaskId: `e${n}` }, ...extra,
+    });
+    await Tareas.create({ titulo: 'Otra', usuario, objetivo });
+    const filas = await Promise.all([-32, -25, -18, -4].map((n) => fila(n)));
+    expect((await previstos()).map((t) => [t.titulo, dayOf(t.fechaInicio)])).toEqual([['Expensas', dayOf(dia(3))]]);
+    // Le tocaba y no apareció: ya no existe
+    await filas[3].deleteOne();
+    expect(await previstos()).toEqual([]);
+    // Borrada en Google, o detenida en Foco
+    const ultima = await fila(-4, { estado: 'CANCELADA', completada: false });
+    expect(await previstos()).toEqual([]);
+    await Tareas.collection.updateOne({ _id: ultima._id }, { $set: { estado: 'COMPLETADA' } });
+    expect(await previstos()).toHaveLength(1);
+    await serie({ titulo: 'Expensas', activa: false, detenida: true });
+    expect(await previstos()).toEqual([]);
+  });
+
+  test('una regla elegida en Foco manda también cuando el turno ya se completó', async () => {
+    await Tareas.create({ titulo: 'Otra', usuario, objetivo });
+    await serie({ titulo: 'Reporte', rrule: 'FREQ=WEEKLY;INTERVAL=2', reglaConfirmada: true });
+    await Tareas.create({
+      titulo: 'Reporte', usuario, objetivo, fechaInicio: dia(-10), googleDueHistory: [dia(-10)], estado: 'COMPLETADA', completada: true,
+    });
+    expect((await previstos()).map((t) => [t.titulo, dayOf(t.fechaInicio)])).toEqual([['Reporte', dayOf(dia(4))]]);
+    // Google abre la fila del turno siguiente, todavía sin serie
+    await Tareas.create({
+      titulo: 'Reporte', usuario, objetivo, fechaInicio: dia(4), googleDueHistory: [dia(4)], googleTasksSync: { enabled: true, googleTaskId: 'r2' },
+    });
+    expect((await lista()).find((t) => !t.previsto && t.titulo === 'Reporte').recurrencia).toBe('FREQ=WEEKLY;INTERVAL=2');
+  });
+
+  test('el turno siguiente que por ahora está solo en Foco también tiene los que le siguen', async () => {
+    await turno(await serie(), 7, { googleTasksSync: { enabled: false, localOccurrence: true } });
+    expect((await previstos()).map((t) => dayOf(t.fechaInicio))).toEqual([dayOf(dia(14))]);
   });
 
   test('ni diarias, ni detenidas, ni las que Google ya no tiene abiertas', async () => {

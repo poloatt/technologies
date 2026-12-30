@@ -7,6 +7,7 @@ import {
   dedupeSerieInstancesForAgenda,
   loadGoogleAnchorsBySerie,
   loadPlannedTurns,
+  withRecurrence,
   loadSeriesForAgenda,
   loadTakenOccurrences,
 } from './calendarVirtualUtils.js';
@@ -162,39 +163,6 @@ export async function getTareasForAgendaRange(userId, rangeFrom, rangeTo, option
   return merged.map(transformAgendaDoc);
 }
 
-/**
- * Añade ocurrencias virtuales de series activas a la lista de tareas (/tareas).
- */
-export async function appendVirtualRecurrenceTasks(userId, realDocs = []) {
-  const list = Array.isArray(realDocs) ? realDocs : [];
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const from = new Date(today);
-  from.setDate(from.getDate() - LIST_VIRTUAL_LOOKBACK_DAYS);
-  const to = new Date(today);
-  to.setDate(to.getDate() + LIST_VIRTUAL_HORIZON_DAYS);
-  to.setHours(23, 59, 59, 999);
-
-  const series = await loadSeriesForAgenda(userId, { from, to });
-  const deduped = dedupeSerieInstancesForAgenda(list);
-  const anchorsBySerie = await loadGoogleAnchorsBySerie(
-    userId,
-    series.map((s) => s._id),
-  );
-  const taken = await loadTakenOccurrences(userId, series);
-  const virtual = buildVirtualTasksForRange(series, from, to, deduped, anchorsBySerie, taken);
-
-  const seenIds = new Set(list.map((d) => String(d._id)));
-  const merged = [...list];
-  for (const v of virtual) {
-    const id = String(v._id);
-    if (seenIds.has(id)) continue;
-    seenIds.add(id);
-    merged.push(v);
-  }
-  return merged;
-}
-
 export function getDefaultListRange() {
   const today = new Date();
   today.setHours(0, 0, 0, 0);
@@ -227,12 +195,11 @@ function transformAgendaDoc(doc) {
 }
 
 /**
- * Filtra documentos de lista por vista Ahora/Luego (testeable sin BD).
+ * Quita de la lista las canceladas, las desvinculadas y las completadas que no se piden.
  */
 export function filterDocsForListView(docs, options = {}, now = new Date()) {
-  const { isInAhora, isInLuego, isTaskCompleted, isTaskCancelled } = agendaListRules;
+  const { isTaskCompleted, isTaskCancelled } = agendaListRules;
   const includeCompleted = options.includeCompleted === true;
-  const view = options.view;
 
   return docs.filter((t) => {
     // Canceladas: en Archivo y, con `includeCancelled`, en su día. Nunca en Ahora/Luego.
@@ -242,8 +209,6 @@ export function filterDocsForListView(docs, options = {}, now = new Date()) {
     if (!includeCompleted && isTaskCompleted(t)) {
       if (!isRecentRecurringCompletion(t, now)) return false;
     }
-    if (view === 'ahora') return isInAhora(t, now);
-    if (view === 'luego') return isInLuego(t, now);
     return true;
   });
 }
@@ -251,8 +216,8 @@ export function filterDocsForListView(docs, options = {}, now = new Date()) {
 /**
  * Lista agenda (/tareas): rango acotado + virtuales, sin paginar todo el universo.
  * Los eventos de Google Calendar van solo con `includeCalendarEvents`, y las tareas sin fecha
- * con `includeBacklog`. Con `includePlanned`, las de una serie llevan su regla en `recurrencia` y
- * se suma el turno que sigue (`previsto`), que todavía no es una tarea.
+ * con `includeBacklog`. Todas llevan su regla en `recurrencia`; con `includePlanned` se suma
+ * los turnos que siguen (`previsto`), que todavía no son tareas.
  */
 export async function getTareasForListRange(userId, rangeFrom, rangeTo, options = {}) {
   const docs = await getTareasForAgendaRange(userId, rangeFrom, rangeTo, {
@@ -264,7 +229,9 @@ export async function getTareasForListRange(userId, rangeFrom, rangeTo, options 
     ? docs
     : docs.filter((d) => !isGoogleCalendarImportedEvent(d));
   const lista = filterDocsForListView(visibles, options);
-  return options.includePlanned === true ? loadPlannedTurns(userId, lista, rangeTo) : lista;
+  return options.includePlanned === true
+    ? loadPlannedTurns(userId, lista, rangeTo)
+    : withRecurrence(userId, lista);
 }
 
 export { buildOverlapQuery };

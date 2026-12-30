@@ -21,6 +21,7 @@ router.delete('/disable', googleTasksController.disconnect);
 
 // Rutas de sincronización
 router.post('/sync', googleTasksController.manualSync);
+router.post('/sync/quick', googleTasksController.quickSync);
 router.post('/sync/task/:taskId', googleTasksController.syncTask);
 router.post('/cleanup', googleTasksController.cleanupDuplicates);
 // Limpia tokens de TODOS los usuarios — solo admin

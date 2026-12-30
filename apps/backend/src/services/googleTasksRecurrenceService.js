@@ -22,6 +22,7 @@ import {
 import {
   applySerieTimeToOccurrence,
   buildVirtualTasksForRange,
+  followsGoogleHistory,
   inferGoogleRule,
   isPlaceholderWallClock,
   loadGoogleAnchorsBySerie,
@@ -93,25 +94,31 @@ function turnDayOf(serie, tarea) {
 }
 
 /**
- * Se va a borrar un turno: queda anotado en su serie para que nada lo vuelva a crear. Una serie de
- * Google sin otra fila abierta allá se detiene, porque la recurrente ya no existe en Google; si
- * Google muestra otro turno, la sync la reactiva.
+ * Se va a borrar un turno: queda anotado en su serie para que nada lo vuelva a crear. Quitar uno
+ * viejo no cambia la serie. Si era el último y Google no tiene otra fila abierta, la serie se detiene
+ * hasta que Google muestre el turno siguiente.
  */
 export async function recordDeletedOccurrence(userId, tarea) {
   const serie = await TareaSeries.findOne({ _id: tarea.serieId, usuario: userId });
   if (!serie) return;
   const day = tarea.esExcepcionSerie ? null : turnDayOf(serie, tarea);
-  const inGoogle = serie.googleTasksSync?.exportInstances === true || await Tareas.exists({
+  const date = getTurnDate(tarea);
+  const sigue = serie.googleTasksSync?.exportInstances === true || await Tareas.exists({
     usuario: userId,
     serieId: serie._id,
     _id: { $ne: tarea._id },
-    'googleTasksSync.googleTaskId': { $type: 'string' },
-    completada: { $ne: true },
-    estado: { $nin: ['COMPLETADA', 'CANCELADA'] },
+    $or: [
+      {
+        'googleTasksSync.googleTaskId': { $type: 'string' },
+        completada: { $ne: true },
+        estado: { $nin: ['COMPLETADA', 'CANCELADA'] },
+      },
+      ...(date ? [{ fechaInicio: { $gt: date }, estado: { $ne: 'CANCELADA' } }] : []),
+    ],
   });
   await TareaSeries.updateOne({ _id: serie._id }, {
     ...(day && { $addToSet: { turnosBorrados: day } }),
-    $set: { activa: Boolean(serie.activa && inGoogle) },
+    $set: { activa: Boolean(serie.activa && sigue) },
   });
 }
 
@@ -353,6 +360,8 @@ export async function reconcileSeriesFromGoogle(userId, objetivoId, taskListId, 
     if (!serie && anchorGoogleTaskId) {
       serie = await findSerieContinuedBy(userId, recurrenceAnchor, { taskListId, titulo, rrule });
     }
+    // Las notas de Google pueden traer todavía la regla que el usuario quitó
+    if (serie?.detenida) continue;
 
     if (!serie) {
       serie = new TareaSeries({
@@ -826,6 +835,79 @@ export async function takeOverOpenGoogleTurn(userId, tarea, listId, listOpenTask
   return false;
 }
 
+/** Misma regla escrita de otra forma: sin el INTERVAL=1 implícito ni importar el orden. */
+const canonicalRrule = (rrule, date) => (rrule
+  ? ensureWeeklyByday(cleanRrule(rrule), date).toUpperCase().split(';')
+    .filter((part) => part && part !== 'INTERVAL=1').sort().join(';')
+  : null);
+const cleanRrule = (rrule) => String(rrule).trim().replace(/^RRULE:/i, '').replace(/;+$/, '');
+
+export const isSameRrule = (a, b, date) => canonicalRrule(a, date) === canonicalRrule(b, date);
+
+/** ¿Es una regla que se repite al menos una vez a partir de esa fecha? */
+export function isUsableRrule(rrule, date) {
+  if (!/^FREQ=(DAILY|WEEKLY|MONTHLY|YEARLY)(;|$)/i.test(cleanRrule(rrule))) return false;
+  const start = new Date(date);
+  const until = new Date(start);
+  until.setFullYear(until.getFullYear() + 5);
+  try {
+    return expandSerie(ensureWeeklyByday(cleanRrule(rrule), start), start, start, until).length > 1;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * La repetición que el usuario elige al editar una tarea; `null` la detiene. Su elección manda sobre
+ * las notas y el historial de Google. Si la tarea ya está en Google, los turnos siguientes no se
+ * envían: allí los abre Google y otra fila los duplicaría.
+ * @param {string|null} actual la regla que tenía, aunque fuera deducida
+ */
+export async function setTaskRecurrence(tareaId, rrule, actual) {
+  const tarea = await Tareas.findById(tareaId).lean();
+  const start = getTurnDate(tarea);
+  if (!start || !tarea.objetivo) return;
+  const userId = tarea.usuario;
+  const { googleTaskId, googleTaskListId, enabled } = tarea.googleTasksSync || {};
+  const googleSerieKey = googleTaskId
+    ? buildGoogleSerieKey(googleTaskListId, tarea.titulo, googleTaskId)
+    : undefined;
+  let serie = tarea.serieId && await TareaSeries.findOne({ _id: tarea.serieId, usuario: userId });
+  if (!serie && googleSerieKey) serie = await TareaSeries.findOne({ usuario: userId, googleSerieKey });
+  if (!serie) {
+    serie = new TareaSeries({
+      titulo: tarea.titulo,
+      usuario: userId,
+      objetivo: tarea.objetivo,
+      googleSerieKey,
+      googleTasksSync: {
+        enabled: Boolean(enabled),
+        googleTaskListId,
+        exportInstances: Boolean(enabled) && !googleTaskId,
+      },
+    });
+  }
+  serie.reglaConfirmada = true;
+  serie.activa = Boolean(rrule);
+  serie.detenida = rrule ? undefined : true;
+  if (rrule || !serie.rrule) {
+    serie.rrule = ensureWeeklyByday(cleanRrule(rrule || actual), start);
+    serie.dtstart = start;
+  }
+  await serie.save();
+
+  await Tareas.updateOne({ _id: tarea._id }, {
+    $set: {
+      serieId: serie._id,
+      // La regla va en las notas de Google
+      ...(enabled ? { 'googleTasksSync.needsSync': true, 'googleTasksSync.syncStatus': 'pending' } : {}),
+    },
+    // El turno de esta tarea es ahora el primero de la regla nueva
+    ...(rrule ? { $unset: { serieOcurrencia: '' } } : {}),
+    ...(enabled ? { $inc: { 'googleTasksSync.localVersion': 1 } } : {}),
+  });
+}
+
 /** Turno que Foco ya había creado para la fila de Google que recién aparece: mismo título, lista y día. */
 export async function findLocalOccurrenceForGoogleTask(userId, { titulo, taskListId, due }) {
   if (!due) return null;
@@ -959,9 +1041,8 @@ export async function materializeNextOpenOccurrence(userId, tarea, options = {})
 
   const serie = await TareaSeries.findOne({ _id: tarea.serieId, usuario: userId });
   if (!serie?.rrule) return null;
-  if (mode === 'current-if-due' && serie.activa === false) return null;
-  // La regla de una recurrente de Google es una deducción: si su historial muestra otra, manda esa
-  if (serie.googleTasksSync?.exportInstances !== true && !serie.reglaConfirmada) {
+  if (serie.detenida || (mode === 'current-if-due' && serie.activa === false)) return null;
+  if (followsGoogleHistory(serie)) {
     const observed = await inferGoogleRule(userId, tarea);
     if (observed && rruleParts(observed) !== rruleParts(serie.rrule)) {
       serie.rrule = observed;
@@ -1216,7 +1297,7 @@ export async function generateNextSerieInstance(googleTasksService, tarea, userI
   if (!tarea?.serieId || tarea.esExcepcionSerie) return null;
 
   let serie = await TareaSeries.findOne({ _id: tarea.serieId, usuario: userId });
-  if (!serie?.rrule) return null;
+  if (!serie?.rrule || serie.detenida) return null;
   if (!serie.activa) {
     // Hacer un turno viejo no revive una serie desactivada; solo el último la continúa.
     const posterior = await Tareas.exists({

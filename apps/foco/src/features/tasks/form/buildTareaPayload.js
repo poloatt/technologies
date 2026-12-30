@@ -1,6 +1,7 @@
 /**
  * Normaliza datos de formulario/borrador a payload API de tarea.
  */
+import { getRecurrenceChange } from './tareaRecurrenceFormUtils.js';
 import {
   appendScheduleToNotes,
   isTimedScheduleInstant,
@@ -113,6 +114,7 @@ export function buildTareaPayload(formData, { editingTarea = null, objetivos = [
     subtareas: formData.subtareas || [],
     archivos: formData.archivos || [],
     rrule: sinFecha ? null : formData.rrule || null,
+    ...getRecurrenceChange(formData, editingTarea),
     owners: Array.isArray(formData.owners)
       ? formData.owners.map((o) => o?._id || o?.id || o).filter(Boolean)
       : undefined,

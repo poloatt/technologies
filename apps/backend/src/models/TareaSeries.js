@@ -43,6 +43,8 @@ const tareaSeriesSchema = createSchema({
   },
   /** La regla es la que dio el usuario: ni las notas ni el historial de Google la cambian. */
   reglaConfirmada: { type: Boolean, default: undefined },
+  /** El usuario eligió «No se repite»: ni Google ni su historial la reactivan. */
+  detenida: { type: Boolean, default: undefined },
   /** Días (YYYY-MM-DD) de los turnos que se borraron en Foco: no se vuelven a crear. */
   turnosBorrados: { type: [String], default: undefined },
   googleSerieKey: {

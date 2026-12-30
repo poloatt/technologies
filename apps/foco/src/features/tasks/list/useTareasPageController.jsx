@@ -10,7 +10,9 @@ import { formatDateForAPI, parseAPIDate } from '@shared/utils/dateUtils';
 import {
   getBacklogTasks, getTasksForToday, getUpcomingGroups, isGoogleCalendarEvent, isTaskOverdue,
 } from '@shared/utils/agendaRules';
-import { collapseRecurring, isPlannedTurn } from '@shared/utils/recurringTurns';
+import {
+  collapseRecurring, getPlannedTurnsOn, isPlannedTurn, keepNextPlannedTurn,
+} from '@shared/utils/recurringTurns';
 import { normalizeTaskList } from '@shared/utils/taskListUtils';
 import { buildTareaPayload, syncTareaToGoogleInBackground } from '../form';
 
@@ -47,10 +49,13 @@ export function useTareasPageController() {
   /** Lo del día que se mira: eventos y tareas por estado. */
   const tareasPorEstado = useMemo(() => {
     if (otherDay) {
+      const previstos = getPlannedTurnsOn(
+        tareas, viewDate, [...tareasDelDia.pendientes, ...tareasDelDia.completadas, ...tareasDelDia.canceladas],
+      );
       return {
         eventos: tareasDelDia.eventos,
         retrasadas: tareasDelDia.pendientes.filter((t) => isTaskOverdue(t)),
-        pendientes: tareasDelDia.pendientes.filter((t) => !isTaskOverdue(t)),
+        pendientes: [...tareasDelDia.pendientes.filter((t) => !isTaskOverdue(t)), ...previstos],
         completadas: tareasDelDia.completadas,
         canceladas: tareasDelDia.canceladas,
       };
@@ -64,7 +69,7 @@ export function useTareasPageController() {
       completadas: tareasDelDia.completadas,
       canceladas: tareasDelDia.canceladas,
     };
-  }, [otherDay, tareas, tareasDelDia]);
+  }, [otherDay, viewDate, tareas, tareasDelDia]);
 
   /**
    * Lo que viene después del día que se mira. Desde un día pasado, «después» mezclaría lo ya
@@ -74,7 +79,7 @@ export function useTareasPageController() {
   const luegoDay = isPastDay ? today : viewDay;
   const tareasLuego = useMemo(() => {
     const day = parseAPIDate(luegoDay);
-    const proximas = getUpcomingGroups(tareas, day).flatMap((grupo) => grupo.tareas);
+    const proximas = getUpcomingGroups(keepNextPlannedTurn(tareas, day), day).flatMap((grupo) => grupo.tareas);
     return collapseRecurring(getUpcomingGroups(normalizeTaskList(proximas), day));
   }, [tareas, luegoDay]);
 
@@ -236,6 +241,7 @@ export function useTareasPageController() {
           handleUpdateEstado({
             ...editing,
             ...datosAEnviar,
+            ...(datosAEnviar.repetir !== undefined ? { recurrencia: datosAEnviar.repetir } : null),
             owners: editing.owners,
             objetivo: objetivos.find((o) => String(o._id) === String(datosAEnviar.objetivo)) || editing.objetivo,
           });

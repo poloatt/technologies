@@ -614,6 +614,17 @@ export const manualSync = async (req, res) => {
   }
 };
 
+/** Lo que cambió en Google desde la última consulta. La app la pide sola: un fallo no se muestra. */
+export const quickSync = async (req, res) => {
+  if (!isGoogleTasksEnabled() || !googleTasksService) return res.json({ ok: true, enabled: false, changed: 0 });
+  try {
+    return res.json({ ok: true, ...(await googleTasksService.quickImport(getUserId(req.user))) });
+  } catch (error) {
+    console.warn('Consulta rápida a Google Tasks:', error.message);
+    return res.json({ ok: false, enabled: true, changed: 0 });
+  }
+};
+
 /**
  * Sincronizar tarea específica
  */
