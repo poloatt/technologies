@@ -413,7 +413,7 @@ const TareasTable = ({
     );
   }
 
-  /** Eventos, retrasadas, pendientes, completadas y canceladas, en ese orden. */
+  /** Eventos, retrasadas y pendientes arriba; completadas y, debajo, canceladas, contra el borde inferior. */
   const renderListaDia = () => {
     const rowProps = getRowProps('dia');
     const secciones = [
@@ -425,14 +425,28 @@ const TareasTable = ({
         rowProps: { ...rowProps, showDelay: true },
       },
       { key: 'pendientes', title: 'Pendientes', items: dia.pendientes },
-      { key: 'completadas', title: 'Completadas', items: dia.completadas },
-      { key: 'canceladas', title: 'Canceladas', items: dia.canceladas },
+      { key: 'completadas', title: 'Completadas', items: dia.completadas, atBottom: true },
+      { key: 'canceladas', title: 'Canceladas', items: dia.canceladas, atBottom: true },
     ];
-    const todas = secciones.flatMap(({ items }) => items);
-    if (sinSecciones && todas.length > 0) {
+    const abiertas = secciones.filter(({ atBottom }) => !atBottom).flatMap(({ items }) => items);
+    const cerradas = secciones.filter(({ atBottom }) => atBottom).flatMap(({ items }) => items);
+    if (sinSecciones && abiertas.length + cerradas.length > 0) {
       return (
-        <Box sx={listScrollSx}>
-          <TaskList floating label={TASK_HORIZON_COPY.dia} tareas={todas} rowProps={rowProps} />
+        <Box sx={{ ...listScrollSx, display: 'flex', flexDirection: 'column' }}>
+          <TaskList
+            floating
+            label={TASK_HORIZON_COPY.dia}
+            tareas={abiertas}
+            rowProps={rowProps}
+            sx={{ flexShrink: 0 }}
+          />
+          <TaskList
+            floating
+            label="Completadas y canceladas"
+            tareas={cerradas}
+            rowProps={rowProps}
+            sx={{ flexShrink: 0, mt: 'auto' }}
+          />
         </Box>
       );
     }

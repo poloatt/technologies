@@ -9,13 +9,15 @@ const DEFAULT_ROW_HEIGHT = 32;
 /**
  * Columna de tareas y eventos en una lista corrida. Solo si no cabe en la pantalla se agrupan
  * sus secciones más largas, con `renderGrouped(section)`; las demás siguen sueltas.
- * `sections`: [{ key, title, items, rowProps }]. `children` va al final.
+ * `sections`: [{ key, title, items, rowProps, atBottom }]. Desde la primera con `atBottom`, van
+ * contra el borde inferior de la columna si sobra lugar. `children` va al final.
  */
 export default function AdaptiveSections({ sections, renderGrouped, gap, sx, children }) {
   const columnRef = useRef(null);
   const [sizes, setSizes] = useState({ available: Infinity, rowHeight: DEFAULT_ROW_HEIGHT });
 
   const visible = sections.filter(({ items }) => items.length > 0);
+  const firstAtBottom = visible.findIndex(({ atBottom }) => atBottom);
   const contentKey = visible.map(({ key, items }) => `${key}:${items.length}`).join('|');
 
   // Agrupar cambia qué filas hay a la vista. Por eso su altura se mide solo cuando cambia el
@@ -51,11 +53,13 @@ export default function AdaptiveSections({ sections, renderGrouped, gap, sx, chi
       {visible.map((section, index) => {
         const isGrouped = grouped.has(section.key);
         const touchesGroup = isGrouped || grouped.has(visible[index - 1]?.key);
+        const separation = index > 0 && touchesGroup ? `${gap}px` : 0;
         return (
           <Box
             key={section.key}
             sx={{
-              mt: index > 0 && touchesGroup ? `${gap}px` : 0,
+              // El margen automático se lleva el espacio libre; la separación pasa a ser relleno
+              ...(index === firstAtBottom ? { mt: 'auto', pt: separation } : { mt: separation }),
               // Agrupada, cede alto y desplaza sus filas por dentro
               ...(isGrouped
                 ? { display: 'flex', flexDirection: 'column', minHeight: 0, flexShrink: 1 }
