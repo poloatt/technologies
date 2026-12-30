@@ -122,40 +122,6 @@ export default function AgendaTimeGrid({
 
       {(() => {
         const { items } = layoutTimedEventsForDay(dayTimed);
-        // #region agent log
-        const taskItems = items.filter((i) => i.layer === 'tarea');
-        if (taskItems.length) {
-          fetch('http://127.0.0.1:7888/ingest/f576597c-5e27-437e-8e5f-1cd13a8697b4', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'X-Debug-Session-Id': 'b064c0' },
-            body: JSON.stringify({
-              sessionId: 'b064c0',
-              runId: 'pre-fix',
-              hypothesisId: 'E',
-              location: 'AgendaTimeGrid.jsx:layout',
-              message: 'day timed layout summary',
-              data: {
-                day: day?.toISOString?.()?.slice(0, 10),
-                totalItems: items.length,
-                taskCount: taskItems.length,
-                eventoCount: items.filter((i) => i.layer === 'evento').length,
-                tasks: taskItems.slice(0, 8).map((i) => ({
-                  title: String(i.event?.task?.titulo || '').slice(0, 30),
-                  top: i.style?.top,
-                  height: i.style?.height,
-                  start: i.event?.start
-                    ? `${i.event.start.getHours()}:${String(i.event.start.getMinutes()).padStart(2, '0')}`
-                    : null,
-                  durMin: i.event?.start && i.event?.end
-                    ? (i.event.end - i.event.start) / 60000
-                    : null,
-                })),
-              },
-              timestamp: Date.now(),
-            }),
-          }).catch(() => {});
-        }
-        // #endregion
         return items.map(({ event: ev, style, layer }, idx) => (
           <DraggableTimedEvent
             key={`${ev.task._id || ev.task.id || 'ev'}-${layer || 'x'}-${idx}`}

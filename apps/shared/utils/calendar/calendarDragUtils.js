@@ -160,33 +160,6 @@ export const computeDragPreview = (dragEvent, overId, deltaY, relativeY) => {
     )
     : DEFAULT_DURATION_MINUTES;
 
-  // #region agent log
-  if (typeof fetch !== 'undefined' && (durationMin > 60 || (dragEvent?.end && dragEvent?.start
-    && (dragEvent.end - dragEvent.start) > 60 * 60 * 1000))) {
-    fetch('http://127.0.0.1:7888/ingest/f576597c-5e27-437e-8e5f-1cd13a8697b4', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-Debug-Session-Id': 'b064c0' },
-      body: JSON.stringify({
-        sessionId: 'b064c0',
-        runId: 'post-fix',
-        hypothesisId: 'D1',
-        location: 'calendarDragUtils.js:computeDragPreview',
-        message: 'drag preview duration',
-        data: {
-          title: String(dragEvent?.task?.titulo || '').slice(0, 40),
-          tipo,
-          durationMin,
-          startLabel: formatDragTimeLabel(move.newStart),
-          endLabel: formatDragTimeLabel(move.newEnd),
-          rawEventDurMin: dragEvent?.start && dragEvent?.end
-            ? Math.round((dragEvent.end - dragEvent.start) / 60000)
-            : null,
-        },
-        timestamp: Date.now(),
-      }),
-    }).catch(() => {});
-  }
-  // #endregion
 
   return {
     dayKey,

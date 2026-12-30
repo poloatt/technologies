@@ -25,31 +25,6 @@ export default function AgendaDayView({
   const dayEvents = useMemo(() => splitEventsByDay(events, date), [events, date]);
   const allDayEvents = dayEvents.filter((ev) => eventBelongsInAllDayLane(ev));
   const timedEvents = dayEvents.filter((ev) => !eventBelongsInAllDayLane(ev));
-  // #region agent log
-  if (typeof fetch !== 'undefined' && allDayEvents.some((ev) => !ev.allDay)) {
-    const overflow = allDayEvents.filter((ev) => !ev.allDay);
-    fetch('http://127.0.0.1:7888/ingest/f576597c-5e27-437e-8e5f-1cd13a8697b4', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-Debug-Session-Id': 'b064c0' },
-      body: JSON.stringify({
-        sessionId: 'b064c0',
-        runId: 'post-fix',
-        hypothesisId: 'A',
-        location: 'AgendaDayView.jsx:split',
-        message: 'pre-grid tasks routed to all-day lane',
-        data: {
-          overflowCount: overflow.length,
-          timedCount: timedEvents.length,
-          tasks: overflow.map((ev) => ({
-            title: String(ev.task?.titulo || '').slice(0, 30),
-            start: `${ev.start?.getHours()}:${String(ev.start?.getMinutes()).padStart(2, '0')}`,
-          })),
-        },
-        timestamp: Date.now(),
-      }),
-    }).catch(() => {});
-  }
-  // #endregion
   const showAllDayLane = dndEnabled || allDayEvents.length > 0;
 
   return (

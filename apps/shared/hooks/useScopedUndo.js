@@ -213,29 +213,6 @@ export function useScopedUndoHandler(scope, fetchData, onError = console.error, 
       if (processedUndoActionIds.has(action.id)) return;
       processedUndoActionIds.add(action.id);
 
-      // #region agent log
-      fetch('http://127.0.0.1:7888/ingest/f576597c-5e27-437e-8e5f-1cd13a8697b4', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-Debug-Session-Id': 'b064c0' },
-        body: JSON.stringify({
-          sessionId: 'b064c0',
-          runId: 'post-fix',
-          hypothesisId: 'U2',
-          location: 'useScopedUndo.js:handleUndoAction',
-          message: 'scoped undo handler fired',
-          data: {
-            scope,
-            actionId: action.id,
-            entity: action.entity,
-            type: action.type,
-            entityId: action.entityId,
-            origCompletada: action.originalData?.completada,
-            newCompletada: action.data?.completada,
-          },
-          timestamp: Date.now(),
-        }),
-      }).catch(() => {});
-      // #endregion
 
       try {
         await revertAction(action, {

@@ -65,36 +65,7 @@ export default function DraggableTimedEvent({
 
   const setRefs = useCallback((node) => {
     setNodeRef(node);
-    // #region agent log
-    if (!node || isEvento) return;
-    const title = String(event?.task?.titulo || '');
-    if (!(/yogurt|aspirar|limpiar/i.test(title))) return;
-    requestAnimationFrame(() => {
-      const rect = node.getBoundingClientRect();
-      const computed = window.getComputedStyle(node);
-      fetch('http://127.0.0.1:7888/ingest/f576597c-5e27-437e-8e5f-1cd13a8697b4', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-Debug-Session-Id': 'b064c0' },
-        body: JSON.stringify({
-          sessionId: 'b064c0',
-          runId: 'post-fix',
-          hypothesisId: 'H',
-          location: 'DraggableTimedEvent.jsx:measure',
-          message: 'measured DOM geometry',
-          data: {
-            title: title.slice(0, 40),
-            styleHeight: style?.height,
-            measuredH: Math.round(rect.height * 10) / 10,
-            computedH: computed.height,
-            computedMinH: computed.minHeight,
-            computedMaxH: computed.maxHeight,
-          },
-          timestamp: Date.now(),
-        }),
-      }).catch(() => {});
-    });
-    // #endregion
-  }, [setNodeRef, isEvento, event, style]);
+  }, [setNodeRef]);
 
   return (
     <div
