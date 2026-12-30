@@ -286,21 +286,32 @@ const UPCOMING_GROUPS = [
   { key: 'despues' },
 ];
 
+const getUpcomingMaxDays = (day) => UPCOMING_GROUPS.map(({ lastDay }) => (
+  lastDay ? differenceInCalendarDays(lastDay(day), day) : Infinity
+));
+
+/** Todos los tramos de «Luego» vistos desde `day`, con o sin tareas: [{ key, desde, hasta }]. El último no tiene `hasta`. */
+export const getUpcomingRanges = (day) => {
+  const maxDays = getUpcomingMaxDays(day);
+  return UPCOMING_GROUPS
+    .map(({ key }, index) => ({
+      key,
+      desde: addDays(getStartOfToday(day), Math.max(0, ...maxDays.slice(0, index)) + 1),
+      hasta: Number.isFinite(maxDays[index]) ? addDays(getStartOfToday(day), maxDays[index]) : null,
+    }))
+    .filter(({ desde, hasta }) => !hasta || hasta >= desde);
+};
+
 /** Tareas pendientes y eventos posteriores a `day`, en grupos no vacíos y en orden: [{ key, tareas, desde, hasta }]. */
 export const getUpcomingGroups = (tasks, day) => {
   const proximas = (Array.isArray(tasks) ? tasks : [])
     .filter((task) => isActive(task) && getDaysAhead(task, day) > 0)
     .sort(byAgendaDate);
-  const maxDays = UPCOMING_GROUPS.map(({ lastDay }) => (
-    lastDay ? differenceInCalendarDays(lastDay(day), day) : Infinity
-  ));
-  const groupOf = (task) => maxDays.findIndex((max) => getDaysAhead(task, day) <= max);
-  return UPCOMING_GROUPS
-    .map(({ key }, index) => ({
-      key,
-      tareas: proximas.filter((task) => groupOf(task) === index),
-      desde: addDays(getStartOfToday(day), Math.max(0, ...maxDays.slice(0, index)) + 1),
-      hasta: Number.isFinite(maxDays[index]) ? addDays(getStartOfToday(day), maxDays[index]) : null,
+  const maxDays = getUpcomingMaxDays(day);
+  const groupOf = (task) => UPCOMING_GROUPS[maxDays.findIndex((max) => getDaysAhead(task, day) <= max)].key;
+  return getUpcomingRanges(day)
+    .map(({ key, desde, hasta }) => ({
+      key, tareas: proximas.filter((task) => groupOf(task) === key), desde, hasta,
     }))
     .filter(({ tareas }) => tareas.length > 0);
 };

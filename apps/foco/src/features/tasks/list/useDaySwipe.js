@@ -39,8 +39,11 @@ export default function useDaySwipe(onStep) {
     const root = ref.current;
     if (!root) return undefined;
 
+    // Mover una tarea a otra sección no cambia de día
+    const isDraggingTask = () => Boolean(root.querySelector('[data-task-dragging]'));
+
     // El feed tiene su propio desplazamiento entre días
-    const isOwnArea = (target) => !target.closest?.('[data-rutina-feed]');
+    const isOwnArea = (target) => !target.closest?.('[data-rutina-feed]') && !isDraggingTask();
 
     const getContent = () => root.querySelector('[data-day-content]');
 
@@ -79,6 +82,10 @@ export default function useDaySwipe(onStep) {
       const dx = event.touches[0].clientX - touch.x;
       const dy = event.touches[0].clientY - touch.y;
       if (touch.active === null && Math.hypot(dx, dy) > 10) {
+        if (isDraggingTask()) {
+          touch = null;
+          return;
+        }
         const vertical = Math.abs(dy) > Math.abs(dx) * 1.5;
         touch.active = vertical && !(dy < 0 ? touch.room.down : touch.room.up);
         touch.sign = Math.sign(dy);

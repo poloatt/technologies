@@ -9,6 +9,19 @@ import useResponsive from '../hooks/useResponsive';
 import { getCurrentAppKey, isRouteActive, navigateToAppPath, prefetchAppForPath } from '../utils/navigationUtils';
 
 /**
+ * Destinos de la barra inferior. Vacío, sin barra, si el único que hay es la página que se ve
+ * (Foco: Tareas). Desde otra página sigue estando: es la forma de volver.
+ */
+export function useBottomNavItems() {
+  const { pathname } = useLocation();
+  const appKey = getCurrentAppKey();
+  return useMemo(() => {
+    const items = resolveBottomNavItems(appKey, pathname);
+    return items.length === 1 && items[0].path === pathname ? [] : items;
+  }, [appKey, pathname]);
+}
+
+/**
  * Navegación inferior móvil.
  * Foco/Pulso: pages. Caja: ramas (Finanzas/Propiedades/Inventario). Apps → AppsButton.
  */
@@ -19,10 +32,7 @@ export default function BottomNavigation() {
   const currentPath = location.pathname;
   const appKey = getCurrentAppKey();
 
-  const navItems = useMemo(
-    () => resolveBottomNavItems(appKey, currentPath),
-    [appKey, currentPath],
-  );
+  const navItems = useBottomNavItems();
 
   if (navItems.length === 0) return null;
 

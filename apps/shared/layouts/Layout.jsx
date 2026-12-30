@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useLayoutEffect } from 'react';
 import { Box } from '@mui/material';
 import { useUISettings } from '../context/UISettingsContext';
 import { useNavigate, Outlet, useLocation } from 'react-router-dom';
@@ -17,7 +17,7 @@ import {
   SPACING,
 } from '../config/uiConstants.js';
 import { Footer } from '../navigation';
-import { Sidebar, BottomNavigation } from '../navigation';
+import { Sidebar, BottomNavigation, useBottomNavItems } from '../navigation';
 import { PwaInstallBanner } from '../components/pwa';
 import { FormManagerProvider } from '../context/FormContext';
 import { GlobalFormEventListener } from '../context/GlobalFormEventListener';
@@ -49,6 +49,12 @@ export function Layout() {
     window.addEventListener('headerAddButtonClicked', handleHeaderAddButton);
     return () => window.removeEventListener('headerAddButtonClicked', handleHeaderAddButton);
   }, [navigate, location.pathname]);
+
+  const bottomNavHeight = useBottomNavItems().length > 0 ? SPACING.bottomNavigationHeight : 0;
+  // Los avisos van fuera del Layout: leen de aquí sobre qué altura apoyarse
+  useLayoutEffect(() => {
+    document.documentElement.style.setProperty('--bottom-nav-height', `${bottomNavHeight}px`);
+  }, [bottomNavHeight]);
 
   if (!user) {
     navigate('/login');
@@ -83,7 +89,7 @@ export function Layout() {
   const mainContentMargin = getMainContentMargin();
   const mainBottomPadding = getMainBottomPadding(isMobileOrTablet);
   const mainScrollBottom = isMobileOrTablet
-    ? `calc(${SPACING.bottomNavigationHeight}px + env(safe-area-inset-bottom, 0px))`
+    ? `calc(${bottomNavHeight}px + env(safe-area-inset-bottom, 0px))`
     : 0;
 
   return (
@@ -117,7 +123,7 @@ export function Layout() {
               top: `${sidebarTopPadding}px`,
               left: 0,
               height: isMobile
-                ? `calc(100vh - ${sidebarTopPadding}px - ${SPACING.bottomNavigationHeight}px)`
+                ? `calc(100vh - ${sidebarTopPadding}px - ${bottomNavHeight}px)`
                 : `calc(100vh - ${sidebarTopPadding}px - ${FOOTER_CONFIG.height}px)`,
               zIndex: 1100,
               width: isOpen ? sidebarWidth : collapsedWidth,

@@ -2,8 +2,9 @@
 import { jest } from '@jest/globals';
 import mongoose from 'mongoose';
 import { MongoMemoryServer } from 'mongodb-memory-server';
-import { getBacklogTasks, getTasksForToday } from '@shared/utils/agendaRules.js';
+import { getBacklogTasks, getTasksForToday, getUpcomingRanges } from '@shared/utils/agendaRules.js';
 import { normalizeTaskList } from '@shared/utils/taskListUtils.js';
+import { planTaskDrop } from '@shared/utils/taskDrop.js';
 import { moveTaskToBacklog, moveTaskToDay } from '@shared/utils/taskScheduleMove.js';
 import { buildTareaPayload } from '../../../../foco/src/features/tasks/form/buildTareaPayload.js';
 import { buildGoogleSerieKey } from '../../utils/recurrenceUtils.js';
@@ -144,6 +145,36 @@ describe('sync con Google', () => {
     await esperaUnaSola(t, g);
     expect(await backlog()).toEqual([]);
     expect(due(5)).toBe(Tareas.formatGoogleDueDateOnly((await stored(t)).fechaInicio));
+  });
+
+  test('arrastrada del backlog a «Luego» y a hoy: Google recibe cada día y la hora vieja no vuelve', async () => {
+    const { g, t } = await importada({});
+    const soltar = async (target, now) => {
+      const { changes } = planTaskDrop(json(await stored(t)), target, now);
+      await put(t, changes);
+      await service.syncSpecificTask(usuario, t._id);
+      await sync();
+    };
+    const semanaProxima = getUpcomingRanges(new Date()).find(({ key }) => key === 'semanaProxima');
+    await soltar(semanaProxima);
+    expect(g.due).toBe(Tareas.formatGoogleDueDateOnly((await stored(t)).fechaInicio));
+    expect(new Date(g.due).getUTCDay()).toBe(1);
+
+    // Con horario a las 10, y hoy ya son las 11
+    const inicio = new Date((await stored(t)).fechaInicio);
+    inicio.setHours(10, 0, 0, 0);
+    await put(t, buildTareaPayload(
+      { ...json(await stored(t)), fechaInicio: inicio, fechaFin: new Date(inicio.getTime() + 1800000), fechaVencimiento: new Date(inicio.getTime() + 1800000) },
+      { editingTarea: json(await stored(t)) },
+    ));
+    await sync();
+    expect(g.notes).toMatch('Horario Attadia');
+    await soltar({ key: 'dia', desde: dia(0), hasta: dia(0) }, dia(0, 11));
+    expect(g.due).toBe(due(0));
+    expect(g.notes || '').not.toMatch('Horario Attadia');
+    const { fechaInicio, fechaFin, googleTasksSync } = await stored(t);
+    expect([fechaInicio.getHours(), fechaFin, googleTasksSync.hasTimedSchedule]).toEqual([12, null, false]);
+    await esperaUnaSola(t, g);
   });
 
   test('sin envío inmediato, la sync periódica no deshace el cambio', async () => {

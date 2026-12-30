@@ -14,9 +14,11 @@ import {
   addDays, addMonths, format, isBefore, isSameDay, isSameMonth, isThisMonth, isThisWeek, isToday,
 } from 'date-fns';
 import { es } from 'date-fns/locale';
-import { parseAPIDate } from '@shared/utils/dateUtils';
+import { getNormalizedToday, parseAPIDate } from '@shared/utils/dateUtils';
 import AdaptiveSections from './AdaptiveSections';
 import SwipePanels from './SwipePanels';
+import DraggableTaskRow from '../drag/DraggableTaskRow';
+import { TaskDropPanel, TaskDropRanges } from '../drag/TaskDropZone';
 import TareaActionsPopover from './TareaActionsPopover';
 import { useToggleTareaCompletion } from './useToggleTareaCompletion';
 import { HabitCarouselAhora, HabitCarouselLuego } from '../../habits';
@@ -26,9 +28,11 @@ const TareaDetailPopup = React.lazy(() => import('./TareaDetailPopup'));
 import {
   formatTaskWeekday,
   getAgendaSortKey,
+  getUpcomingRanges,
   isTaskArchived,
   parseTaskDate,
 } from '@shared/utils/agendaRules';
+import { BACKLOG_TARGET } from '@shared/utils/taskDrop';
 import { getUpcomingGroupCopy, PLANNED_TURN_COPY, TASK_HORIZON_COPY } from '@shared/copy/agendaTerminology';
 import { getUpcomingItems, isPlannedTurn } from '@shared/utils/recurringTurns';
 import { getDefaultListRangeDates } from '../../../domain/agendaHorizons';
@@ -300,6 +304,12 @@ const TareasTable = ({
     isMobile,
   };
 
+  // En móvil, un día pasado se muestra solo: no hay adónde arrastrar
+  const canDrag = !(sinSecciones && isMobile);
+  const getRowProps = (dragFrom) => (
+    canDrag ? { ...commonRowProps, Row: DraggableTaskRow, dragFrom } : commonRowProps
+  );
+
   const gruposArchivo = useMemo(() => {
     const grupos = new Map();
     archivadas.forEach((tarea) => {
@@ -334,9 +344,9 @@ const TareasTable = ({
   };
 
   /** Lista corrida; una sección solo se agrupa si es larga y no cabe en la pantalla. */
-  const renderSecciones = (secciones, vacio) => (
+  const renderSecciones = (secciones, vacio, rowProps) => (
     <AdaptiveSections
-      sections={secciones.map((seccion) => ({ rowProps: commonRowProps, ...seccion }))}
+      sections={secciones.map((seccion) => ({ rowProps, ...seccion }))}
       renderGrouped={renderSeccion}
       gap={SECTION_GAP_PX}
       sx={listScrollSx}
@@ -404,14 +414,15 @@ const TareasTable = ({
   }
 
   /** Eventos, retrasadas, pendientes, completadas y canceladas, en ese orden. */
-  const renderDia = () => {
+  const renderListaDia = () => {
+    const rowProps = getRowProps('dia');
     const secciones = [
       { key: 'eventos', title: 'Eventos', items: dia.eventos },
       {
         key: 'retrasadas',
         title: 'Retrasadas',
         items: dia.retrasadas,
-        rowProps: { ...commonRowProps, showDelay: true },
+        rowProps: { ...rowProps, showDelay: true },
       },
       { key: 'pendientes', title: 'Pendientes', items: dia.pendientes },
       { key: 'completadas', title: 'Completadas', items: dia.completadas },
@@ -421,15 +432,27 @@ const TareasTable = ({
     if (sinSecciones && todas.length > 0) {
       return (
         <Box sx={listScrollSx}>
-          <TaskList floating label={TASK_HORIZON_COPY.dia} tareas={todas} rowProps={commonRowProps} />
+          <TaskList floating label={TASK_HORIZON_COPY.dia} tareas={todas} rowProps={rowProps} />
         </Box>
       );
     }
-    return renderSecciones(secciones, isFetching ? renderCargando() : renderVacio('Sin tareas ni eventos este día'));
+    return renderSecciones(
+      secciones, isFetching ? renderCargando() : renderVacio('Sin tareas ni eventos este día'), rowProps,
+    );
+  };
+
+  const renderDia = () => {
+    const day = otherDay ? parseAPIDate(otherDay) : getNormalizedToday();
+    const label = otherDay ? formatTaskWeekday(day, { withMonth: true }) : 'Hoy';
+    return (
+      <TaskDropPanel target={{ key: 'dia', label, desde: day, hasta: day }} disabled={sinSecciones}>
+        {renderListaDia()}
+      </TaskDropPanel>
+    );
   };
 
   /** Lo que viene después, siempre en subsecciones plegables. */
-  const renderLuego = () => (
+  const renderListaLuego = () => (
     <Box sx={listScrollSx}>
       {luego.length === 0
         ? (isFetchingLuego ? renderCargando() : renderVacio('Nada para más adelante'))
@@ -457,7 +480,7 @@ const TareasTable = ({
                 label={title}
                 tareas={items}
                 rowProps={{
-                  ...commonRowProps,
+                  ...getRowProps('luego'),
                   sectionDay,
                   formatDay: (date) => formatTaskWeekday(date, { withMonth }),
                 }}
@@ -470,26 +493,37 @@ const TareasTable = ({
     </Box>
   );
 
+  const renderLuego = () => {
+    const targets = getUpcomingRanges(parseAPIDate(luegoDay)).map((range) => ({
+      ...range,
+      label: getUpcomingGroupCopy(range, { fromToday: luegoFromToday }),
+      hint: range.hasta ? formatTramo(range) : `desde el ${format(range.desde, 'd MMM', { locale: es })}`,
+    }));
+    return <TaskDropRanges targets={targets}>{renderListaLuego()}</TaskDropRanges>;
+  };
+
   const renderBacklog = () => {
     const filas = (
       <TaskList
         floating
         label={TASK_HORIZON_COPY.backlog}
         tareas={backlog}
-        rowProps={{ ...commonRowProps, showObjetivo: true }}
+        rowProps={{ ...getRowProps(BACKLOG_TARGET), showObjetivo: true }}
       />
     );
     return (
-      <Box sx={listScrollSx}>
-        {backlog.length === 0
-          ? (isFetchingLuego ? renderCargando() : renderVacio('Sin tareas en el backlog'))
-          : null}
-        {backlog.length > 0 && (dia ? (
-          <TaskGroupSection title={TASK_HORIZON_COPY.backlog} count={backlog.length} isMobile={isMobile}>
-            {filas}
-          </TaskGroupSection>
-        ) : filas)}
-      </Box>
+      <TaskDropPanel target={{ key: BACKLOG_TARGET, label: TASK_HORIZON_COPY.backlog }}>
+        <Box sx={listScrollSx}>
+          {backlog.length === 0
+            ? (isFetchingLuego ? renderCargando() : renderVacio('Sin tareas en el backlog'))
+            : null}
+          {backlog.length > 0 && (dia ? (
+            <TaskGroupSection title={TASK_HORIZON_COPY.backlog} count={backlog.length} isMobile={isMobile}>
+              {filas}
+            </TaskGroupSection>
+          ) : filas)}
+        </Box>
+      </TaskDropPanel>
     );
   };
 
@@ -498,10 +532,11 @@ const TareasTable = ({
     if (!luego) return renderDia();
     return (
       <SwipePanels
+        peek
         initialKey="dia"
         panels={[
           ...(backlog ? [{ key: 'backlog', label: TASK_HORIZON_COPY.backlog, content: renderBacklog() }] : []),
-          { key: 'dia', label: TASK_HORIZON_COPY.dia, content: renderDia() },
+          { key: 'dia', label: otherDay ? TASK_HORIZON_COPY.dia : TASK_HORIZON_COPY.hoy, content: renderDia() },
           { key: 'luego', label: TASK_HORIZON_COPY.luego, content: renderLuego() },
         ]}
       />

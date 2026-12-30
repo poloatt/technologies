@@ -5,12 +5,13 @@ import TaskRow from './TaskRow';
 /**
  * Filas de tareas. Con `floating` van sueltas sobre la página: sin fondo ni divisores;
  * `label` las nombra para lectores de pantalla, porque no llevan título.
- * `rowProps` va en todas las filas y `getRowProps(tarea)` agrega lo propio de cada una.
+ * `rowProps` va en todas las filas (`rowProps.Row` cambia el componente de la fila) y `getRowProps(tarea)` agrega lo propio de cada una.
  */
 export default function TaskList({
   tareas = [], floating = false, label, rowProps, getRowProps, sx,
 }) {
   if (tareas.length === 0) return null;
+  const { Row = TaskRow, ...commonProps } = rowProps || {};
   return (
     <TableContainer sx={{ bgcolor: floating ? 'transparent' : 'background.default', overflowY: 'hidden', ...sx }}>
       <Table
@@ -20,11 +21,11 @@ export default function TaskList({
       >
         <TableBody>
           {tareas.map((tarea) => (
-            <TaskRow
+            <Row
               key={String(tarea._id ?? tarea.id ?? '')}
               tarea={tarea}
               floating={floating}
-              {...rowProps}
+              {...commonProps}
               {...getRowProps?.(tarea)}
             />
           ))}

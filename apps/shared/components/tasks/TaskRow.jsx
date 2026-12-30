@@ -34,7 +34,7 @@ import { FONT_SIZE } from '../../tipografia';
 
 ensureTaskListAnimations();
 
-/** Un toque más largo que esto es mantener presionado, y no hace nada. */
+/** Un toque más largo que esto es mantener presionado: no abre nada, sirve para arrastrar. */
 const LONG_PRESS_MS = 400;
 
 /**
@@ -47,8 +47,9 @@ const LONG_PRESS_MS = 400;
  * `onToggleComplete`: el icono de estado pasa a ser el botón que la completa o la reabre.
  * Los eventos de Google Calendar solo se abren: ni acciones ni selección.
  * Con ratón: clic abre el detalle y clic derecho las acciones rápidas (`onOpenActions`).
- * Con el dedo, o en móvil: un toque abre las acciones rápidas; mantener presionado no hace nada.
+ * Con el dedo, o en móvil: un toque abre las acciones rápidas; mantener presionado no abre nada.
  * Sin acciones, o si es de solo lectura, siempre abre el detalle.
+ * `dragRef`, `dragListeners`, `isDragging`: los da quien permite arrastrar la fila.
  */
 export function TaskRow({
   tarea,
@@ -69,6 +70,9 @@ export function TaskRow({
   /** Cómo escribir el día; por defecto «06 Ene». */
   formatDay,
   repeticion,
+  dragRef,
+  dragListeners,
+  isDragging = false,
 }) {
   const [prioridadLocal, setPrioridadLocal] = useState(tarea.prioridad);
   const touchStartRef = useRef(null);
@@ -143,6 +147,8 @@ export function TaskRow({
 
   return (
     <TableRow
+      ref={dragRef}
+      data-task-dragging={isDragging || undefined}
       sx={{ ...(isMobileOrTablet ? { userSelect: 'none', WebkitTouchCallout: 'none' } : null), ...getTaskRowSx({
         theme,
         isMobile,
@@ -154,11 +160,15 @@ export function TaskRow({
         hoverBg,
         layoutDividerColor,
         floating,
-      }), ...(planned ? { cursor: 'default' } : null) }}
+      }), ...(planned ? { cursor: 'default' } : null), ...(isDragging ? { opacity: 0.35 } : null) }}
       title={planned ? PLANNED_TURN_COPY.hint : undefined}
       onClick={handleRowClick}
       onContextMenu={handleContextMenu}
-      onTouchStart={(e) => { touchStartRef.current = e.timeStamp; }}
+      onMouseDown={dragListeners?.onMouseDown}
+      onTouchStart={(e) => {
+        touchStartRef.current = e.timeStamp;
+        dragListeners?.onTouchStart?.(e);
+      }}
     >
       {/* maxWidth 0: un título largo se recorta en vez de empujar la fecha fuera de la pantalla */}
       <TableCell sx={{ ...cellPad, width: '100%', maxWidth: 0 }}>

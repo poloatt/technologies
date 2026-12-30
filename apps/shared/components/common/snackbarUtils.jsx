@@ -23,8 +23,8 @@ const VARIANTS = {
   default: { Icon: null, color: 'text.secondary' },
 };
 
-/** Aviso con el aspecto de la app: plano, recto, con el color solo en el icono. Un toque lo cierra. */
-const AppNotice = forwardRef(function AppNotice({ id, message, variant, action, className, style }, ref) {
+/** Aviso con el aspecto de la app: plano, recto, con el color solo en el icono. En escritorio, un clic lo cierra. */
+const AppNotice = forwardRef(function AppNotice({ id, message, variant, action, persist, className, style }, ref) {
   const { Icon, color } = VARIANTS[variant] || VARIANTS.default;
   return (
     <SnackbarContent
@@ -53,6 +53,7 @@ const AppNotice = forwardRef(function AppNotice({ id, message, variant, action, 
           lineHeight: LINE_HEIGHT.normal,
           overflowWrap: 'anywhere',
           cursor: 'pointer',
+          ...(persist || action ? { pointerEvents: 'auto' } : null),
         }}
       >
         {Icon && <Icon sx={{ fontSize: 18, flexShrink: 0, color }} />}
@@ -80,13 +81,19 @@ const GAP = 8;
 /** Fundido corto: el deslizamiento de notistack cruza la barra inferior y tapa los otros avisos. */
 const TRANSITION_MS = { enter: 160, exit: 120 };
 
-/** Por encima del footer o de la barra inferior, y de los diálogos. */
+/**
+ * Por encima del footer o de la barra inferior, y de los diálogos. `--notices-lift` lo sube si la
+ * página tiene controles ahí. En móvil el dedo lo atraviesa, para poder deslizar lo que hay debajo;
+ * solo responden al toque los que esperan una respuesta.
+ */
 const containerStyles = (theme) => ({
   [`.notistack-SnackbarContainer.${CONTAINER_CLASS}`]: {
     zIndex: theme.zIndex.tooltip,
-    bottom: FOOTER_CONFIG.height + GAP,
+    bottom: `calc(${FOOTER_CONFIG.height + GAP}px + var(--notices-lift, 0px))`,
     [theme.breakpoints.down('md')]: {
-      bottom: `calc(${SPACING.bottomNavigationHeight}px + env(safe-area-inset-bottom, 0px) + ${GAP}px)`,
+      bottom: `calc(var(--bottom-nav-height, ${SPACING.bottomNavigationHeight}px) + env(safe-area-inset-bottom, 0px) + ${GAP}px + var(--notices-lift, 0px))`,
+      // notistack lo activa con un estilo en línea en el envoltorio de cada aviso
+      '& > *': { pointerEvents: 'none !important' },
     },
   },
 });

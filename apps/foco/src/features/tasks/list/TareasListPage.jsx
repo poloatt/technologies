@@ -9,10 +9,12 @@ import { useRutinas } from '@shared/context';
 import { getUpcomingItems } from '@shared/utils/recurringTurns';
 import ObjetivosDialogHost from '../../objetivos/ObjetivosDialogHost';
 import { RutinaDateHeroBar, RutinasPanel } from '../../rutinas';
+import TaskDragProvider from '../drag/TaskDragProvider';
 import SwipePanels from './SwipePanels';
 import TareasTable from './TareasTable';
 import { useTareasPageController } from './useTareasPageController';
 import useDaySwipe from './useDaySwipe';
+import { useMoveTarea } from './useMoveTarea';
 import { useTareasPageView } from './useTareasPageView';
 import TareasPageOverlays from './TareasPageOverlays';
 
@@ -40,7 +42,9 @@ const scrollContainerSx = {
   minHeight: 0,
   pt: { xs: 1, sm: 0.5 },
   pb: 0,
-  px: { xs: 0, sm: 1 },
+  // En móvil llega hasta el borde de la pantalla: los paneles vecinos asoman por ahí
+  mx: { xs: -1, sm: 0 },
+  px: 1,
   overflow: 'hidden',
 };
 
@@ -119,6 +123,8 @@ function TareasListPageContent() {
     (step) => setViewDate(addDays(viewDate, step)),
     [setViewDate, viewDate],
   ));
+
+  const moveTarea = useMoveTarea({ updateWithHistory, onUpdateEstado: tareasTableCommonProps.onUpdateEstado });
 
   const closeDesktopTask = useCallback(() => setDesktopOpenTask(null), []);
 
@@ -207,85 +213,87 @@ function TareasListPageContent() {
         {/* Recorta el contenido, que se mueve al pasar de día (useDaySwipe) */}
         <Box sx={scrollContainerSx} aria-busy={isFetching}>
           <Box data-day-content sx={dayContentSx}>
-            {isMobile ? (
-              <Box sx={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
-                {rutinasOpen ? (
-                  <RutinasPanel onCollapse={closeRutinas} />
-                ) : (
-                  <TareasTable
-                    {...tareasTableCommonProps}
-                    onExpandRutinas={openRutinas}
-                    {...listaDelDiaProps}
-                    {...(isPastDay ? null : { ...luegoProps, backlog: tareasBacklog })}
-                  />
-                )}
-              </Box>
-            ) : (
-              <SplitScreen
-                detail={desktopOpenTask ? renderDesktopDetail() : null}
-                detailSide="end"
-                start={rutinasOpen ? (
-                  <RutinasPanel onCollapse={closeRutinas} />
-                ) : (
-                  <SwipePanels
-                    initialKey="dia"
-                    panels={[
-                      {
-                        key: 'backlog',
-                        label: TASK_HORIZON_COPY.backlog,
-                        content: (
-                          <>
-                            <TaskHorizonColumnHeader label={TASK_HORIZON_COPY.backlog} />
-                            <Box sx={scrollableColumnSx}>
-                              <TareasTable
-                                {...tareasTableCommonProps}
-                                backlog={tareasBacklog}
-                                isFetchingLuego={isFetching}
-                                suppressDetailPopup
-                                onOpenTarea={openFromBacklog}
-                                showHabitCarousel={false}
-                              />
-                            </Box>
-                          </>
-                        ),
-                      },
-                      {
-                        key: 'dia',
-                        label: otherDay ? TASK_HORIZON_COPY.dia : TASK_HORIZON_COPY.hoy,
-                        content: (
-                          <>
-                            <TaskHorizonColumnHeader label={otherDay ? TASK_HORIZON_COPY.dia : TASK_HORIZON_COPY.hoy} />
-                            <Box sx={scrollableColumnSx}>
-                              <TareasTable
-                                {...tareasTableCommonProps}
-                                suppressDetailPopup
-                                onOpenTarea={openFromAhora}
-                                onExpandRutinas={openRutinas}
-                                {...listaDelDiaProps}
-                              />
-                            </Box>
-                          </>
-                        ),
-                      },
-                    ]}
-                  />
-                )}
-                end={(
-                  <>
-                    <TaskHorizonColumnHeader label={TASK_HORIZON_COPY.luego} />
-                    <Box sx={scrollableColumnSx}>
-                      <TareasTable
-                        {...tareasTableCommonProps}
-                        {...luegoProps}
-                        suppressDetailPopup
-                        onOpenTarea={openFromLuego}
-                        showHabitCarousel={!otherDay}
-                      />
-                    </Box>
-                  </>
-                )}
-              />
-            )}
+            <TaskDragProvider onMove={moveTarea}>
+              {isMobile ? (
+                <Box sx={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
+                  {rutinasOpen ? (
+                    <RutinasPanel onCollapse={closeRutinas} />
+                  ) : (
+                    <TareasTable
+                      {...tareasTableCommonProps}
+                      onExpandRutinas={openRutinas}
+                      {...listaDelDiaProps}
+                      {...(isPastDay ? null : { ...luegoProps, backlog: tareasBacklog })}
+                    />
+                  )}
+                </Box>
+              ) : (
+                <SplitScreen
+                  detail={desktopOpenTask ? renderDesktopDetail() : null}
+                  detailSide="end"
+                  start={rutinasOpen ? (
+                    <RutinasPanel onCollapse={closeRutinas} />
+                  ) : (
+                    <SwipePanels
+                      initialKey="dia"
+                      panels={[
+                        {
+                          key: 'backlog',
+                          label: TASK_HORIZON_COPY.backlog,
+                          content: (
+                            <>
+                              <TaskHorizonColumnHeader label={TASK_HORIZON_COPY.backlog} />
+                              <Box sx={scrollableColumnSx}>
+                                <TareasTable
+                                  {...tareasTableCommonProps}
+                                  backlog={tareasBacklog}
+                                  isFetchingLuego={isFetching}
+                                  suppressDetailPopup
+                                  onOpenTarea={openFromBacklog}
+                                  showHabitCarousel={false}
+                                />
+                              </Box>
+                            </>
+                          ),
+                        },
+                        {
+                          key: 'dia',
+                          label: otherDay ? TASK_HORIZON_COPY.dia : TASK_HORIZON_COPY.hoy,
+                          content: (
+                            <>
+                              <TaskHorizonColumnHeader label={otherDay ? TASK_HORIZON_COPY.dia : TASK_HORIZON_COPY.hoy} />
+                              <Box sx={scrollableColumnSx}>
+                                <TareasTable
+                                  {...tareasTableCommonProps}
+                                  suppressDetailPopup
+                                  onOpenTarea={openFromAhora}
+                                  onExpandRutinas={openRutinas}
+                                  {...listaDelDiaProps}
+                                />
+                              </Box>
+                            </>
+                          ),
+                        },
+                      ]}
+                    />
+                  )}
+                  end={(
+                    <>
+                      <TaskHorizonColumnHeader label={TASK_HORIZON_COPY.luego} />
+                      <Box sx={scrollableColumnSx}>
+                        <TareasTable
+                          {...tareasTableCommonProps}
+                          {...luegoProps}
+                          suppressDetailPopup
+                          onOpenTarea={openFromLuego}
+                          showHabitCarousel={!otherDay}
+                        />
+                      </Box>
+                    </>
+                  )}
+                />
+              )}
+            </TaskDragProvider>
           </Box>
         </Box>
 
