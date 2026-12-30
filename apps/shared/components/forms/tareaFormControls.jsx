@@ -3,22 +3,17 @@ import {
   Box,
   Chip,
   FormControlLabel,
-  IconButton,
   Menu,
   MenuItem,
   Switch,
-  TextField,
   Typography,
 } from '@mui/material';
 import { alpha, useTheme } from '@mui/material/styles';
 import {
-  AttachFile as AttachFileIcon,
   KeyboardArrowDown as ChevronDownIcon,
 } from '@mui/icons-material';
-import { TareaFormIcons } from './tareaFormIcons';
 import { getEstadoColor } from '../common/StatusSystem';
 import {
-  TASK_FORM_ICON_SIZE,
   TASK_FORM_PILL_GAP,
   TASK_FORM_PILL_OUTLINE_BORDER,
   TASK_FORM_PILL_OUTLINE_BORDER_HOVER,
@@ -31,9 +26,6 @@ import {
   TASK_FORM_OBJETIVO_PILL_MAX_WIDTH,
   taskFormChipSx,
   taskFormSettingsPillSx,
-  taskFormHeaderActionColumnSx,
-  taskFormHeaderActionIconSx,
-  taskFormPillIconSx,
   taskFormPillChevronSx,
   taskFormPillSolidSx,
   taskFormPillActiveSx,
@@ -45,100 +37,6 @@ import {
   taskFormSwitchLabelSx,
   taskFormTipoFloatingLabelSx,
 } from './tareaFormTokens';
-
-const taskFormPriorityToggleIconSx = (isHigh) =>
-  taskFormHeaderActionIconSx(isHigh ? 'error.main' : 'text.secondary');
-
-const taskFormHeaderActionIconHoverSx = (isHigh = false) => ({
-  bgcolor: 'transparent',
-  color: isHigh ? 'error.main' : 'text.primary',
-  ...(isHigh ? { opacity: 0.85 } : null),
-});
-
-export function TareaFormPriorityToggle({
-  prioridad = 'BAJA',
-  checked,
-  onChange,
-  readOnly = false,
-  disabled = false,
-  hideWhenLow = false,
-  sx,
-}) {
-  const isHigh = checked ?? prioridad === 'ALTA';
-
-  if (readOnly && hideWhenLow && !isHigh) {
-    return null;
-  }
-
-  const iconSx = taskFormPriorityToggleIconSx(isHigh);
-  const icon = <TareaFormIcons.prioridad sx={taskFormPillIconSx} />;
-
-  if (readOnly) {
-    return (
-      <Box
-        component="span"
-        aria-label="Prioridad alta"
-        sx={{
-          ...taskFormHeaderActionColumnSx,
-          ...iconSx,
-          pointerEvents: 'none',
-          ...sx,
-        }}
-      >
-        {icon}
-      </Box>
-    );
-  }
-
-  return (
-    <IconButton
-      size="small"
-      onClick={() => onChange?.(isHigh ? 'BAJA' : 'ALTA')}
-      disabled={disabled}
-      aria-label={isHigh ? 'Quitar prioridad alta' : 'Marcar prioridad alta'}
-      aria-pressed={isHigh}
-      sx={{
-        ...taskFormHeaderActionColumnSx,
-        ...iconSx,
-        '&:hover:not(:disabled)': taskFormHeaderActionIconHoverSx(isHigh),
-        ...sx,
-      }}
-    >
-      {icon}
-    </IconButton>
-  );
-}
-
-export function TareaFormAttachButton({ onChange, disabled = false, sx }) {
-  return (
-    <Box
-      component="label"
-      sx={{
-        ...taskFormHeaderActionColumnSx,
-        cursor: disabled ? 'default' : 'pointer',
-        ...sx,
-      }}
-    >
-      <IconButton
-        component="span"
-        size="small"
-        disabled={disabled}
-        aria-label="Adjuntar"
-        tabIndex={-1}
-        sx={{
-          ...taskFormHeaderActionIconSx(),
-          '&:hover:not(:disabled)': taskFormHeaderActionIconHoverSx(),
-        }}
-      >
-        <AttachFileIcon sx={taskFormPillIconSx} />
-      </IconButton>
-      <input type="file" hidden multiple onChange={onChange} disabled={disabled} />
-    </Box>
-  );
-}
-
-TareaFormPriorityToggle.isButtonComponent = true;
-TareaFormAttachButton.isButtonComponent = true;
 
 export function TareaFormTipoSelector({
   value,

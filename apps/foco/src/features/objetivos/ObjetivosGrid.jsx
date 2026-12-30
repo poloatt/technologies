@@ -29,7 +29,7 @@ import {
 import { EmptyState } from '@shared/components/common';
 import clienteAxios from '@shared/config/axios';
 import { useSnackbar } from 'notistack';
-import TareaActions from '../tasks/components/TareaActions';
+import TareaActionsPopover from '../tasks/list/TareaActionsPopover';
 import { TaskRow } from '@shared/components/tasks';
 import { useToggleTareaCompletion } from '../tasks/list/useToggleTareaCompletion';
 import TareaDetailPopup from '../tasks/list/TareaDetailPopup';
@@ -62,6 +62,7 @@ const ObjetivoItem = ({
   const [expanded, setExpanded] = useState(false);
   const [tareasLoading, setTareasLoading] = useState(false);
   const [openTareaId, setOpenTareaId] = useState(null);
+  const [actionsMenu, setActionsMenu] = useState(null);
   const toggleCompletion = useToggleTareaCompletion({
     updateWithHistory: updateTareaWithHistory,
     onUpdateEstado: onUpdateTarea,
@@ -372,6 +373,7 @@ const ObjetivoItem = ({
                         onSelectTarea={() => {}}
                         objetivos={objetivos}
                         onToggleComplete={toggleCompletion}
+                        onOpenActions={(item, rowEl, position) => setActionsMenu({ tarea: item, anchorEl: rowEl, position })}
                         onToggleOpen={(id) => setOpenTareaId((prev) => (prev === id ? null : id))}
                         isMobile={isMobile}
                   />
@@ -379,15 +381,22 @@ const ObjetivoItem = ({
                 </TableBody>
               </Table>
             </TableContainer>
+            <TareaActionsPopover
+              open={Boolean(actionsMenu)}
+              anchorEl={actionsMenu?.anchorEl}
+              position={actionsMenu?.position}
+              tarea={actionsMenu?.tarea}
+              onClose={() => setActionsMenu(null)}
+              onEdit={(tarea) => setOpenTareaId(tarea._id || tarea.id)}
+              updateWithHistory={updateTareaWithHistory}
+              onUpdateEstado={onUpdateTarea}
+            />
             <TareaDetailPopup
               open={!!openTareaId}
               onClose={() => setOpenTareaId(null)}
               tarea={tareas.find((t) => String(t._id || t.id) === String(openTareaId))}
-              isMobile={isMobile}
-              desktopHalfScreen={false}
               objetivos={objetivos}
               onSubmit={handleTareaDetailSubmit}
-              onDelete={() => {}}
               updateWithHistory={updateTareaWithHistory}
               onUpdateEstado={onUpdateTarea}
             />

@@ -90,12 +90,6 @@ html, body {
     user-select: text;
   }
   
-  /* Mejorar rendimiento de animaciones */
-  * {
-    -webkit-transform: translateZ(0);
-    transform: translateZ(0);
-  }
-  
   /* Prevenir problemas de viewport en iOS */
   @supports (-webkit-touch-callout: none) {
     body {

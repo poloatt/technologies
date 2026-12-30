@@ -35,12 +35,12 @@ export default function DraggableAllDayEvent({
     if (isDragging) suppressClickRef.current = true;
   }, [isDragging]);
 
-  const handleBlockClick = (task) => {
+  const handleBlockClick = (task, clickEvent) => {
     if (suppressClickRef.current) {
       suppressClickRef.current = false;
       return;
     }
-    onEventClick?.(task);
+    onEventClick?.(task, clickEvent);
   };
 
   const transformStyle = transform
@@ -63,6 +63,7 @@ export default function DraggableAllDayEvent({
         event={event}
         compact={compact}
         onClick={handleBlockClick}
+        onContextMenu={onEventClick}
         onToggleComplete={onToggleComplete}
       />
     </Box>

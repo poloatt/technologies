@@ -11,7 +11,7 @@ import {
   parseTaskDate,
 } from '@shared/utils/agendaRules';
 import { isTimedScheduleInstant, parseScheduleFromNotes, taskHasTimedSchedule } from '@shared/utils/googleTasksScheduleNotes';
-import { normalizeTaskList } from '@shared/utils/taskListUtils';
+import { isMovedOccurrence, normalizeTaskList } from '@shared/utils/taskListUtils';
 import {
   DAY_END_HOUR,
   DAY_START_HOUR,
@@ -294,6 +294,7 @@ const calendarOccurrenceKey = (ev) => {
     return `gcal:${calId}:${gcalId}|${day}`;
   }
   const sid = String(task?.serieId?._id ?? task?.serieId ?? '');
+  if (sid && isMovedOccurrence(task)) return `m:${task.serieOcurrencia}`;
   if (sid) return `s:${sid}|${day}`;
   const gtid = task?.googleTasksSync?.googleTaskId;
   if (gtid) return `g:${gtid}|${day}`;

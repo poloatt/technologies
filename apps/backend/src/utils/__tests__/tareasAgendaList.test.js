@@ -14,6 +14,15 @@ describe('getDefaultListRange', () => {
 });
 
 describe('filterDocsForListView', () => {
+  test('las canceladas solo salen si se piden, y nunca las borradas en Google', () => {
+    const docs = [
+      { _id: '1', estado: 'CANCELADA' },
+      { _id: '2', estado: 'CANCELADA', googleTasksSync: { syncStatus: 'unlinked' } },
+    ];
+    expect(filterDocsForListView(docs, { includeCompleted: true })).toEqual([]);
+    expect(filterDocsForListView(docs, { includeCancelled: true }).map((t) => t._id)).toEqual(['1']);
+  });
+
   test('filters by view using agenda rules', () => {
     const now = new Date();
     const tomorrow = new Date(now);

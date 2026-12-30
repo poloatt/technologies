@@ -9,7 +9,7 @@ import { buildTareaActionsToolbarProps } from './buildTareaActionsToolbarProps';
 import { syncTareaToGoogleInBackground } from '../form';
 
 /**
- * Menú rápido de una fila (clic derecho / mantener presionado).
+ * Acciones rápidas de una tarea: un toque en móvil, clic derecho en escritorio.
  */
 export default function TareaActionsPopover({
   open,
@@ -115,7 +115,7 @@ export default function TareaActionsPopover({
     tarea: activeTarea,
     actions,
     onEdit: handleEdit,
-    onDelete: handleDelete,
+    onDelete: onDelete ? handleDelete : undefined,
     onGoogleSync: closeAnd(handleGoogleSync),
     googleTasksSync: activeTarea.googleTasksSync,
     wrap: closeAnd,

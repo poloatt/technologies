@@ -8,15 +8,12 @@ import { buildTareaActionsToolbarProps } from './buildTareaActionsToolbarProps';
 
 /**
  * Editable task detail popup: TareaForm + quick-action toolbar (TareaActions).
- * Desktop agenda uses half-screen positioning on the opposite column (Ahora ↔ Luego).
+ * `embedded`: panel dentro de la página (escritorio) en lugar de ventana.
  */
 export default function TareaDetailPopup({
   open,
   onClose,
   tarea,
-  isMobile,
-  agendaView = 'ahora',
-  desktopHalfScreen = false,
   embedded = false,
   objetivos = [],
   onSubmit,
@@ -71,15 +68,13 @@ export default function TareaDetailPopup({
         onObjetivosUpdate={onObjetivosUpdate}
         updateWithHistory={updateWithHistory}
         shell="detail"
-        agendaView={agendaView}
-        desktopHalfScreen={desktopHalfScreen}
         embedded={embedded}
         onDelegateRequest={actions.handleDelegate}
         actionsToolbar={isGoogleCalendarEvent(tarea) ? undefined : (syncProps) => {
           const props = buildTareaActionsToolbarProps({
             tarea,
             actions,
-            onDelete: handleDelete,
+            onDelete: onDelete ? handleDelete : undefined,
             onAttach: syncProps.onAttach,
             onGoogleSync: syncProps.canGoogleSync ? syncProps.handleSyncToGoogle : undefined,
             syncingToGoogle: syncProps.syncingToGoogle,

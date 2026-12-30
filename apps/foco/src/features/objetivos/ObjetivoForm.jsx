@@ -8,7 +8,6 @@ import {
   Typography,
 } from '@mui/material';
 import { Add as AddIcon, Close as CloseIcon, AttachMoney as MoneyIcon, Home as HomeIcon } from '@mui/icons-material';
-import { useResponsive } from '@shared/hooks';
 import { useRelationalData } from '@shared/hooks';
 import { getEstadoColor } from '@shared/components/common/StatusSystem';
 import {
@@ -31,11 +30,11 @@ import {
 } from '@shared/components/forms/tareaFormUi';
 import TareaFormDescriptionField from '@shared/components/forms/TareaFormDescriptionField';
 import { TareaFormIcons } from '@shared/components/forms/tareaFormIcons';
+import EmergentWindow from '@shared/components/common/EmergentWindow';
 import TareaActions from '../tasks/components/TareaActions';
 import {
   TareaFormSettingsRow,
   TareaFormDeadlinePill,
-  TareaFormDialogShell,
   TareaFormAttachmentsSection,
   useTareaFormAttachments,
 } from '@shared/components/forms/tareaFormUi';
@@ -44,7 +43,6 @@ import { FONT_SIZE } from '@shared/tipografia';
 const TareaForm = React.lazy(() => import('../tasks/form/TareaForm'));
 
 const ObjetivoForm = ({ open, onClose, onSubmit, initialData = null, isEditing, createWithHistory, updateWithHistory }) => {
-  const { isMobile } = useResponsive();
 
   const [formData, setFormData] = useState({
     nombre: initialData?.nombre || '',
@@ -164,21 +162,32 @@ const ObjetivoForm = ({ open, onClose, onSubmit, initialData = null, isEditing, 
   }));
 
   return (
-    <TareaFormDialogShell open={open} onClose={onClose} isMobile={isMobile}>
-        <TareaFormHeader onClose={onClose}>
-          <Box sx={{ mb: 0.5 }}>
-            <TareaActions
-              variant="form"
-              tarea={{ tipo: 'TAREA', prioridad: formData.prioridad === 'ALTA' ? 'ALTA' : 'BAJA' }}
-              onTogglePriority={() => {
-                setFormData((prev) => ({
-                  ...prev,
-                  prioridad: prev.prioridad === 'ALTA' ? 'BAJA' : 'ALTA',
-                }));
-              }}
-              onAttach={handleFileChange}
-            />
-          </Box>
+    <EmergentWindow
+      open={open}
+      onClose={onClose}
+      title={isEditing ? 'Editar objetivo' : 'Nuevo objetivo'}
+      headerActions={(
+        <TareaActions
+          tarea={{ tipo: 'TAREA', prioridad: formData.prioridad === 'ALTA' ? 'ALTA' : 'BAJA' }}
+          onTogglePriority={() => {
+            setFormData((prev) => ({
+              ...prev,
+              prioridad: prev.prioridad === 'ALTA' ? 'BAJA' : 'ALTA',
+            }));
+          }}
+          onAttach={handleFileChange}
+        />
+      )}
+      footer={(
+        <TareaFormFooter
+          pinned
+          onSave={handleSubmit}
+          saving={saving}
+          saveLabel={isEditing ? 'Actualizar' : 'Guardar'}
+        />
+      )}
+    >
+        <TareaFormHeader>
           <TareaFormHeaderTitleRow>
             <TextField
               variant="standard"
@@ -189,7 +198,7 @@ const ObjetivoForm = ({ open, onClose, onSubmit, initialData = null, isEditing, 
               error={!!errors.nombre}
               helperText={errors.nombre}
               required
-              autoFocus
+              autoFocus={!isEditing}
               sx={{ flex: 1, minWidth: 0, ...tareaFormTitleFieldSx }}
             />
           </TareaFormHeaderTitleRow>
@@ -346,11 +355,6 @@ const ObjetivoForm = ({ open, onClose, onSubmit, initialData = null, isEditing, 
           />
         </Box>
 
-        <TareaFormFooter
-          onSave={handleSubmit}
-          saving={saving}
-          saveLabel={isEditing ? 'Actualizar' : 'Guardar'}
-        />
 
       <Suspense fallback={null}>
         <TareaForm
@@ -360,7 +364,7 @@ const ObjetivoForm = ({ open, onClose, onSubmit, initialData = null, isEditing, 
           objetivoId={initialData?._id}
         />
       </Suspense>
-    </TareaFormDialogShell>
+    </EmergentWindow>
   );
 };
 

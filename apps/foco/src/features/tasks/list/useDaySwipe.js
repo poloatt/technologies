@@ -28,6 +28,7 @@ function scrollRoom(target, root) {
  * Pasar de día deslizando en vertical, con el mismo sentido que el feed de rutinas: seguir
  * bajando retrocede un día (-1), seguir subiendo avanza (+1). Una lista con contenido se
  * desplaza primero; solo un gesto que empieza en su borde cambia de día.
+ * Se mueve solo lo marcado con `data-day-content`: el encabezado y el fondo quedan fijos.
  */
 export default function useDaySwipe(onStep) {
   const ref = useRef(null);
@@ -41,10 +42,14 @@ export default function useDaySwipe(onStep) {
     // El feed tiene su propio desplazamiento entre días
     const isOwnArea = (target) => !target.closest?.('[data-rutina-feed]');
 
+    const getContent = () => root.querySelector('[data-day-content]');
+
     let touch = null;
     const pull = (px) => {
-      root.style.transition = px ? 'none' : 'transform 180ms ease';
-      root.style.transform = px ? `translateY(${px}px)` : '';
+      const content = getContent();
+      if (!content) return;
+      content.style.transition = px ? 'none' : 'transform 180ms ease';
+      content.style.transform = px ? `translateY(${px}px)` : '';
     };
 
     // El día nuevo entra por el lado hacia el que se desliza. Extendido, ya lo hace el feed.
@@ -54,7 +59,7 @@ export default function useDaySwipe(onStep) {
       flushSync(() => onStepRef.current(step));
       if (root.querySelector('[data-rutina-feed]')) return;
       if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-      root.animate(
+      getContent()?.animate(
         [{ transform: `translateY(${-step * ENTER_PX}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }],
         { duration: 240, easing: 'ease-out' },
       );

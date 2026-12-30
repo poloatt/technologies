@@ -15,7 +15,7 @@ import {
   TareaFormSwitch,
   taskFormOptionRowSx,
   tareaFormStandardFieldSx,
-  tareaFormFieldInputSx,
+  taskFormDescriptionInputSx,
   tareaFormActionIconSx,
   tareaFormObjetivoSubtareasSectionSx,
   tareaFormObjetivoSubtareasContentSx,
@@ -214,7 +214,7 @@ export default function TareaFormAdvancedFields({
         width: '100%',
         ...tareaFormStandardFieldSx,
         '& .MuiInputBase-input': {
-          ...tareaFormFieldInputSx,
+          ...taskFormDescriptionInputSx,
           color: newSubtarea ? 'text.primary' : 'text.secondary',
         },
       }}
@@ -283,7 +283,7 @@ export default function TareaFormAdvancedFields({
                 minWidth: 0,
                 ...tareaFormStandardFieldSx,
                 '& .MuiInputBase-input': {
-                  ...tareaFormFieldInputSx,
+                  ...taskFormDescriptionInputSx,
                   textDecoration: subtarea.completada ? 'line-through' : 'none',
                   color: subtarea.completada ? 'text.secondary' : 'text.primary',
                 },

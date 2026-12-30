@@ -47,25 +47,38 @@ export function getQuickDays(now = new Date()) {
   ];
 }
 
-/** Cambios para llevar una tarea a otro día: inicio, fin y límite se mueven juntos, con sus horas. */
+/**
+ * Cambios para llevar una tarea a otro día. Inicio, fin y límite conservan sus horas; el inicio y
+ * el límite quedan en ese día (la lista usa uno y el calendario el otro) y el fin sigue al inicio.
+ */
 export function moveTaskToDay(tarea, day) {
   const anchor = getAnchorDate(tarea);
   if (!anchor) {
     const date = addMinutes(startOfDay(day), HALF_DAY).toISOString();
     return { fechaInicio: date, fechaVencimiento: date };
   }
-  const delta = differenceInCalendarDays(day, anchor);
+  const toDay = (date) => addDays(date, differenceInCalendarDays(day, date));
+  const start = toDateOrNull(tarea.fechaInicio);
+  const end = toDateOrNull(tarea.fechaFin);
+  const due = toDateOrNull(tarea.fechaVencimiento);
   const changes = {};
-  ['fechaInicio', 'fechaFin', 'fechaVencimiento'].forEach((field) => {
-    const date = toDateOrNull(tarea[field]);
-    if (date) changes[field] = addDays(date, delta).toISOString();
-  });
+  if (start) changes.fechaInicio = toDay(start).toISOString();
+  if (end) {
+    changes.fechaFin = addDays(end, differenceInCalendarDays(day, start || end)).toISOString();
+  }
+  if (due) {
+    const sameEnd = end && isSameDay(due, end);
+    const moved = sameEnd ? addDays(due, differenceInCalendarDays(day, start || end)) : toDay(due);
+    changes.fechaVencimiento = (start && moved < toDay(start) ? toDay(start) : moved).toISOString();
+  }
   // Google lee el horario de las notas: si quedara el viejo, al sincronizar volvería la fecha anterior
   const notes = parseScheduleFromNotes(tarea.descripcion);
   if (notes) {
-    const start = addDays(notes.fechaInicio, delta);
-    const end = notes.fechaFin ? addDays(notes.fechaFin, delta) : addMinutes(start, 30);
-    changes.descripcion = appendScheduleToNotes(tarea.descripcion, start, end);
+    const from = toDay(notes.fechaInicio);
+    const to = notes.fechaFin
+      ? addDays(notes.fechaFin, differenceInCalendarDays(day, notes.fechaInicio))
+      : addMinutes(from, 30);
+    changes.descripcion = appendScheduleToNotes(tarea.descripcion, from, to);
   }
   return changes;
 }

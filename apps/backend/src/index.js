@@ -188,17 +188,6 @@ app.use((req, res, next) => {
     }
   };
 
-  // Log para debug en desarrollo
-  if (config.env === 'development') {
-    console.log('🔍 CORS DEBUG:', {
-      origin,
-      method: req.method,
-      path: req.path,
-      allowedOrigins: corsOrigins,
-      isAllowed: origin && corsOrigins.includes(origin)
-    });
-  }
-
   // Permitir peticiones de GitHub para el webhook
   if (req.path === '/webhook') {
     res.header('Access-Control-Allow-Origin', '*');

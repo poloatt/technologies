@@ -13,6 +13,7 @@ import {
   formatTaskDelay,
   formatTaskRowSchedule,
   isGoogleCalendarEvent,
+  isTaskCancelled,
   isTaskCompleted,
 } from '../../utils/agendaRules';
 import {
@@ -28,9 +29,8 @@ import { FONT_SIZE } from '../../tipografia';
 
 ensureTaskListAnimations();
 
-const LONG_PRESS_MS = 350;
-/** Más movimiento que esto es desplazar la lista, no mantener presionado. */
-const PRESS_TOLERANCE_PX = 10;
+/** Un toque más largo que esto es mantener presionado, y no hace nada. */
+const LONG_PRESS_MS = 400;
 
 /**
  * Fila de tarea reutilizable (lista, objetivos, archivo).
@@ -38,7 +38,9 @@ const PRESS_TOLERANCE_PX = 10;
  * `showDelay`: días de atraso en lugar de la fecha.
  * `onToggleComplete`: el icono de estado pasa a ser el botón que la completa o la reabre.
  * Los eventos de Google Calendar solo se abren: ni acciones ni selección.
- * Click: abrir detalle. Click derecho (desktop) / long-press (móvil-tablet): menú de acciones.
+ * Con ratón: clic abre el detalle y clic derecho las acciones rápidas (`onOpenActions`).
+ * Con el dedo, o en móvil: un toque abre las acciones rápidas; mantener presionado no hace nada.
+ * Sin acciones, o si es de solo lectura, siempre abre el detalle.
  */
 export function TaskRow({
   tarea,
@@ -53,10 +55,11 @@ export function TaskRow({
   isMobile: isMobileProp,
   floating = false,
   showDelay = false,
+  /** Día que ya nombra la sección: la fila no lo repite. Por defecto, hoy. */
+  sectionDay,
 }) {
   const [prioridadLocal, setPrioridadLocal] = useState(tarea.prioridad);
-  const pressRef = useRef({ timer: null, x: 0, y: 0, fired: false });
-  const [isLongPressing, setIsLongPressing] = useState(false);
+  const touchStartRef = useRef(null);
   const [showMultiSelectHint, setShowMultiSelectHint] = useState(false);
   const { isMobile: isMobileResponsive, isMobileOrTablet, theme } = useResponsive();
   const isMobile = isMobileProp ?? isMobileResponsive;
@@ -65,14 +68,13 @@ export function TaskRow({
   const taskId = tarea._id || tarea.id;
   const isSelected = selectedTareas.includes(taskId);
   const hasSelections = selectedTareas.length > 0;
-  const completed = isTaskCompleted(tarea);
+  const cancelled = isTaskCancelled(tarea);
+  const completed = !cancelled && isTaskCompleted(tarea);
   const readOnly = isGoogleCalendarEvent(tarea);
 
   useEffect(() => {
     setPrioridadLocal(tarea.prioridad);
   }, [tarea]);
-
-  useEffect(() => () => clearTimeout(pressRef.current.timer), []);
 
   useEffect(() => {
     const handleShowMultiSelectHint = (event) => {
@@ -86,63 +88,32 @@ export function TaskRow({
     return () => window.removeEventListener('showMultiSelectHint', handleShowMultiSelectHint);
   }, []);
 
-  const cancelPress = () => {
-    clearTimeout(pressRef.current.timer);
-    setIsLongPressing(false);
-  };
-
-  const handleTouchStart = (event) => {
-    pressRef.current.fired = false;
-    if (readOnly || !isMobileOrTablet || hasSelections) return;
-    const { clientX: x, clientY: y } = event.touches[0];
-    const row = event.currentTarget;
-    clearTimeout(pressRef.current.timer);
-    setIsLongPressing(true);
-    pressRef.current = {
-      x,
-      y,
-      fired: false,
-      timer: setTimeout(() => {
-        pressRef.current.fired = true;
-        setIsLongPressing(false);
-        navigator.vibrate?.(10);
-        if (typeof onOpenActions === 'function') onOpenActions(tarea, row);
-        else onSelectTarea?.(taskId);
-      }, LONG_PRESS_MS),
-    };
-  };
-
-  const handleTouchMove = (event) => {
-    const { x, y } = pressRef.current;
-    const { clientX, clientY } = event.touches[0];
-    if (Math.hypot(clientX - x, clientY - y) > PRESS_TOLERANCE_PX) cancelPress();
-  };
-
-  const handleTouchEnd = (event) => {
-    cancelPress();
-    // Sin esto, al levantar el dedo el clic abriría la tarea o cerraría el menú recién abierto
-    if (pressRef.current.fired && event.cancelable) event.preventDefault();
-  };
-
-  const handleContextMenu = (event) => {
-    if (readOnly || typeof onOpenActions !== 'function') return;
-    event.preventDefault();
-    event.stopPropagation();
-    cancelPress();
-    // En Android mantener presionado también dispara este evento
-    if (pressRef.current.fired) return;
-    onOpenActions(tarea, event.currentTarget, { top: event.clientY, left: event.clientX });
-  };
+  const hasActions = !readOnly && typeof onOpenActions === 'function';
+  const openActions = (e) => onOpenActions(tarea, e.currentTarget, { top: e.clientY, left: e.clientX });
 
   const handleRowClick = (e) => {
+    const touchStart = touchStartRef.current;
+    touchStartRef.current = null;
     if (e.target.closest('.MuiCheckbox-root')) return;
+    if (touchStart && e.timeStamp - touchStart > LONG_PRESS_MS) return;
 
     if (isMultiSelectMode || hasSelections) {
       e.stopPropagation();
       if (!readOnly) onSelectTarea?.(taskId);
       return;
     }
+    if ((isMobile || touchStart) && hasActions) {
+      openActions(e);
+      return;
+    }
     onToggleOpen?.(taskId);
+  };
+
+  const handleContextMenu = (e) => {
+    if (!hasActions || hasSelections) return;
+    e.preventDefault();
+    if (isMobile || touchStartRef.current) return;
+    openActions(e);
   };
 
   const selectionAccent = theme.palette.info.main;
@@ -155,7 +126,6 @@ export function TaskRow({
         theme,
         isMobile,
         selectionAccent,
-        isLongPressing,
         isSelected,
         hasSelections,
         showMultiSelectHint,
@@ -166,10 +136,7 @@ export function TaskRow({
       }) }}
       onClick={handleRowClick}
       onContextMenu={handleContextMenu}
-      onTouchStart={handleTouchStart}
-      onTouchMove={handleTouchMove}
-      onTouchEnd={handleTouchEnd}
-      onTouchCancel={cancelPress}
+      onTouchStart={(e) => { touchStartRef.current = e.timeStamp; }}
     >
       {/* maxWidth 0: un título largo se recorta en vez de empujar la fecha fuera de la pantalla */}
       <TableCell sx={{ ...cellPad, width: '100%', maxWidth: 0 }}>
@@ -195,7 +162,7 @@ export function TaskRow({
             />
           )}
           <TaskStatusIcon tarea={tarea} onToggle={isMultiSelectMode || hasSelections ? undefined : onToggleComplete} />
-          {prioridadLocal === 'ALTA' && (
+          {prioridadLocal === 'ALTA' && !cancelled && (
             <Typography
               color="error"
               sx={{
@@ -208,17 +175,17 @@ export function TaskRow({
             </Typography>
           )}
           <Box sx={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center' }}>
-            <Typography sx={getTaskRowTitleSx(isMobile, completed)}>
+            <Typography sx={getTaskRowTitleSx(isMobile, completed, cancelled)}>
               {showValues ? tarea.titulo : maskText(tarea.titulo)}
             </Typography>
           </Box>
         </Box>
       </TableCell>
       <TableCell align="right" sx={{ ...cellPad, width: isMobile ? 84 : 120 }}>
-        <Typography sx={getTaskRowScheduleSx(isMobile)}>
+        <Typography sx={getTaskRowScheduleSx(isMobile, cancelled)}>
           {completed
             ? formatTaskCompletion(tarea)
-            : (showDelay && formatTaskDelay(tarea)) || formatTaskRowSchedule(tarea)}
+            : (showDelay && formatTaskDelay(tarea)) || formatTaskRowSchedule(tarea, sectionDay)}
         </Typography>
       </TableCell>
     </TableRow>

@@ -95,6 +95,15 @@ export const taskFormFieldInputSx = {
   py: 0,
 };
 
+/**
+ * Descripción: más pequeña que el título. El `!important` gana al mínimo de 16px de móvil, que evita
+ * el zoom de iOS al escribir; aquí ya lo evita el viewport.
+ */
+export const taskFormDescriptionInputSx = {
+  ...taskFormFieldInputSx,
+  fontSize: `${TASK_FORM_PILL_FONT_SIZE} !important`,
+};
+
 export const taskFormSwitchLabelSx = {
   ...taskFormPillTextSx,
   userSelect: 'none',

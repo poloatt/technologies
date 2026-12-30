@@ -27,6 +27,10 @@ function TaskHorizonColumnHeader({ label }) {
   );
 }
 
+const dayContentSx = {
+  flex: 1, minHeight: 0, width: '100%', display: 'flex', flexDirection: 'column',
+};
+
 const scrollContainerSx = {
   display: 'flex',
   flexDirection: 'column',
@@ -65,6 +69,7 @@ function TareasListPageContent() {
     isMobile,
     tareasPorEstado,
     tareasLuego,
+    luegoDay,
     luegoFromToday,
     otherDay,
     isPastDay,
@@ -98,7 +103,14 @@ function TareasListPageContent() {
     sinSecciones: isPastDay,
     isFetching: otherDay ? isFetchingDay : isFetching,
   };
-  const luegoProps = { luego: tareasLuego, luegoFromToday, isFetchingLuego: isFetching };
+  const luegoProps = {
+    luego: tareasLuego,
+    luegoDay,
+    luegoFromToday,
+    // Mirando el pasado, lo que viene queda a mano pero plegado
+    luegoCollapsed: isPastDay,
+    isFetchingLuego: isFetching,
+  };
 
   const swipeRef = useDaySwipe(useCallback(
     (step) => setViewDate(addDays(viewDate, step)),
@@ -145,15 +157,12 @@ function TareasListPageContent() {
     onRefreshData: tareasTableCommonProps.onRefreshData,
   }), [objetivos, tareasTableCommonProps]);
 
-  const renderDesktopDetail = (sourceView) => (
+  const renderDesktopDetail = () => (
     <Suspense fallback={null}>
       <TareaDetailPopup
         open
         onClose={closeDesktopTask}
         tarea={resolvedDesktopTarea}
-        isMobile={false}
-        agendaView={sourceView}
-        desktopHalfScreen
         embedded
         {...detailPopupSharedProps}
       />
@@ -186,56 +195,59 @@ function TareasListPageContent() {
         <Box sx={{ px: { xs: 0, sm: 1 }, flexShrink: 0 }}>
           <RutinaDateHeroBar />
         </Box>
+        {/* Recorta el contenido, que se mueve al pasar de día (useDaySwipe) */}
         <Box sx={scrollContainerSx} aria-busy={isFetching}>
-          {isMobile ? (
-            <Box sx={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
-              {rutinasOpen ? (
-                <RutinasPanel onCollapse={closeRutinas} />
-              ) : (
-                <TareasTable
-                  {...tareasTableCommonProps}
-                  onExpandRutinas={openRutinas}
-                  {...listaDelDiaProps}
-                  {...(isPastDay ? null : luegoProps)}
-                />
-              )}
-            </Box>
-          ) : (
-            <SplitScreen
-              detail={desktopOpenTask ? renderDesktopDetail(openSource) : null}
-              detailSide={openSource === 'luego' ? 'start' : 'end'}
-              start={rutinasOpen ? (
-                <RutinasPanel onCollapse={closeRutinas} />
-              ) : (
-                <>
-                  <TaskHorizonColumnHeader label={otherDay ? TASK_HORIZON_COPY.dia : TASK_HORIZON_COPY.hoy} />
-                  <Box sx={scrollableColumnSx}>
-                    <TareasTable
-                      {...tareasTableCommonProps}
-                      suppressDetailPopup
-                      onOpenTarea={openFromAhora}
-                      onExpandRutinas={openRutinas}
-                      {...listaDelDiaProps}
-                    />
-                  </Box>
-                </>
-              )}
-              end={(
-                <>
-                  <TaskHorizonColumnHeader label={TASK_HORIZON_COPY.luego} />
-                  <Box sx={scrollableColumnSx}>
-                    <TareasTable
-                      {...tareasTableCommonProps}
-                      {...luegoProps}
-                      suppressDetailPopup
-                      onOpenTarea={openFromLuego}
-                      showHabitCarousel={!otherDay}
-                    />
-                  </Box>
-                </>
-              )}
-            />
-          )}
+          <Box data-day-content sx={dayContentSx}>
+            {isMobile ? (
+              <Box sx={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
+                {rutinasOpen ? (
+                  <RutinasPanel onCollapse={closeRutinas} />
+                ) : (
+                  <TareasTable
+                    {...tareasTableCommonProps}
+                    onExpandRutinas={openRutinas}
+                    {...listaDelDiaProps}
+                    {...(isPastDay ? null : luegoProps)}
+                  />
+                )}
+              </Box>
+            ) : (
+              <SplitScreen
+                detail={desktopOpenTask ? renderDesktopDetail() : null}
+                detailSide="end"
+                start={rutinasOpen ? (
+                  <RutinasPanel onCollapse={closeRutinas} />
+                ) : (
+                  <>
+                    <TaskHorizonColumnHeader label={otherDay ? TASK_HORIZON_COPY.dia : TASK_HORIZON_COPY.hoy} />
+                    <Box sx={scrollableColumnSx}>
+                      <TareasTable
+                        {...tareasTableCommonProps}
+                        suppressDetailPopup
+                        onOpenTarea={openFromAhora}
+                        onExpandRutinas={openRutinas}
+                        {...listaDelDiaProps}
+                      />
+                    </Box>
+                  </>
+                )}
+                end={(
+                  <>
+                    <TaskHorizonColumnHeader label={TASK_HORIZON_COPY.luego} />
+                    <Box sx={scrollableColumnSx}>
+                      <TareasTable
+                        {...tareasTableCommonProps}
+                        {...luegoProps}
+                        suppressDetailPopup
+                        onOpenTarea={openFromLuego}
+                        showHabitCarousel={!otherDay}
+                      />
+                    </Box>
+                  </>
+                )}
+              />
+            )}
+          </Box>
         </Box>
 
         <TareasPageOverlays

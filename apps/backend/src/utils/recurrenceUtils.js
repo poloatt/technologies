@@ -321,6 +321,21 @@ export function expandSerie(rruleStr, dtstart, from, to) {
   }
 }
 
+/** Clave del turno. Día UTC de la ocurrencia RRULE: igual en todos los procesos, sea cual sea su zona horaria. */
+export function buildSerieOccurrenceKey(serieId, occurrence) {
+  return `${serieId}|${new Date(occurrence).toISOString().slice(0, 10)}`;
+}
+
+/** Turno de la serie que cae en el día de `date`, o null. */
+export function findSerieOccurrenceOn(serie, date) {
+  const from = new Date(date);
+  if (!serie?.rrule || Number.isNaN(from.getTime())) return null;
+  from.setHours(0, 0, 0, 0);
+  const to = new Date(from);
+  to.setHours(23, 59, 59, 999);
+  return expandSerie(serie.rrule, new Date(serie.dtstart), from, to)[0] || null;
+}
+
 export function sameCalendarDay(a, b) {
   if (!a || !b) return false;
   return (

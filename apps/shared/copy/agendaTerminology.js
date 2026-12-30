@@ -80,16 +80,18 @@ export const HABIT_CHAIN_COPY = {
 /** Títulos de la lista de Tareas y de los tramos de «Luego». */
 export const TASK_HORIZON_COPY = { hoy: 'Ahora', dia: 'Tareas del día', luego: 'Luego' };
 
-export const UPCOMING_GROUP_COPY = {
-  siguiente: 'Día siguiente',
-  semana: 'Próximos 7 días',
-  mes: 'Próximos 30 días',
-  despues: 'Más adelante',
+/** Tramos de «Luego» vistos desde hoy, y desde otro día. */
+const UPCOMING_GROUP_COPY = {
+  siguiente: ['Mañana', 'Día siguiente'],
+  semana: ['Esta semana', 'Resto de la semana'],
+  semanaProxima: ['Semana que viene', 'Semana siguiente'],
+  mes: ['Este mes', 'Resto del mes'],
+  mesProximo: ['Mes que viene', 'Mes siguiente'],
+  despues: ['Más adelante', 'Más adelante'],
 };
 
-/** «Mañana» solo si se mira desde hoy. */
 export function getUpcomingGroupCopy(key, { fromToday = false } = {}) {
-  return key === 'siguiente' && fromToday ? 'Mañana' : UPCOMING_GROUP_COPY[key];
+  return UPCOMING_GROUP_COPY[key][fromToday ? 0 : 1];
 }
 
 export const HABIT_SLOT_COPY = {

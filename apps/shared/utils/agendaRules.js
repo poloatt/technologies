@@ -1,4 +1,6 @@
-import { differenceInCalendarDays, format, isSameDay } from 'date-fns';
+import {
+  addDays, addMonths, differenceInCalendarDays, endOfMonth, endOfWeek, format, isSameDay,
+} from 'date-fns';
 // Funciones de fecha sin date-fns (compartidas con el backend vía googleTasksScheduleNotes.js)
 import {
   isDateOnlyDueRaw,
@@ -175,13 +177,27 @@ export const formatTaskDelay = (task, now = getNormalizedToday()) => {
   return days === 1 ? '1 día' : `${days} días`;
 };
 
-/** Lo de un día: sus eventos, las tareas previstas aún pendientes y lo que se completó ese día. */
+/**
+ * Día de una cancelada: cuando se canceló o, si no se sabe, el previsto. Null para las que quitó
+ * la sincronización porque se borraron en Google: no las canceló el usuario.
+ */
+const getTaskCancellationDate = (task) => (
+  parseTaskDate(task.canceladaEn)
+  || (task.googleTasksSync?.syncStatus === 'unlinked' ? null : getAnchorDate(task))
+);
+
+/** Lo de un día: sus eventos, las tareas previstas aún pendientes y lo que se completó o canceló. */
 export const getTasksForDay = (tasks, day) => {
   const eventos = [];
   const pendientes = [];
   const completadas = [];
+  const canceladas = [];
   (Array.isArray(tasks) ? tasks : []).forEach((task) => {
-    if (isTaskCancelled(task)) return;
+    if (isTaskCancelled(task)) {
+      const cancelled = getTaskCancellationDate(task);
+      if (cancelled && isSameDay(cancelled, day)) canceladas.push(task);
+      return;
+    }
     if (isTaskCompleted(task)) {
       const done = getTaskCompletionDate(task);
       if (done && isSameDay(done, day)) completadas.push(task);
@@ -199,6 +215,7 @@ export const getTasksForDay = (tasks, day) => {
     eventos: eventos.sort(byEventStart),
     pendientes: pendientes.sort(byTime),
     completadas: completadas.sort(byTime),
+    canceladas: canceladas.sort(byTime),
   };
 };
 
@@ -226,12 +243,20 @@ export const getTasksForToday = (tasks, now = getNormalizedToday()) => {
   };
 };
 
-/** Tramos de «Luego», por cercanía al día que se mira y no por semana o mes de calendario. */
+/** Semana de lunes a domingo, como en Rutinas. */
+const WEEK_OPTS = { weekStartsOn: 1 };
+
+/**
+ * Tramos de «Luego»: cada uno llega hasta su último día y empieza donde termina el anterior,
+ * así ninguno se pisa con otro. Los que ya quedaron cubiertos salen vacíos y no se muestran.
+ */
 const UPCOMING_GROUPS = [
-  { key: 'siguiente', maxDays: 1 },
-  { key: 'semana', maxDays: 7 },
-  { key: 'mes', maxDays: 30 },
-  { key: 'despues', maxDays: Infinity },
+  { key: 'siguiente', lastDay: (day) => addDays(day, 1) },
+  { key: 'semana', lastDay: (day) => endOfWeek(day, WEEK_OPTS) },
+  { key: 'semanaProxima', lastDay: (day) => endOfWeek(addDays(day, 7), WEEK_OPTS) },
+  { key: 'mes', lastDay: (day) => endOfMonth(day) },
+  { key: 'mesProximo', lastDay: (day) => endOfMonth(addMonths(day, 1)) },
+  { key: 'despues' },
 ];
 
 /** Tareas pendientes y eventos posteriores a `day`, en grupos no vacíos y en orden: [{ key, tareas }]. */
@@ -239,17 +264,12 @@ export const getUpcomingGroups = (tasks, day) => {
   const proximas = (Array.isArray(tasks) ? tasks : [])
     .filter((task) => isActive(task) && getDaysAhead(task, day) > 0)
     .sort(byAgendaDate);
+  const maxDays = UPCOMING_GROUPS.map(({ lastDay }) => (
+    lastDay ? differenceInCalendarDays(lastDay(day), day) : Infinity
+  ));
+  const groupOf = (task) => maxDays.findIndex((max) => getDaysAhead(task, day) <= max);
   return UPCOMING_GROUPS
-    .map(({ key, maxDays }, index) => {
-      const minDays = index === 0 ? 0 : UPCOMING_GROUPS[index - 1].maxDays;
-      return {
-        key,
-        tareas: proximas.filter((task) => {
-          const days = getDaysAhead(task, day);
-          return days > minDays && days <= maxDays;
-        }),
-      };
-    })
+    .map(({ key }, index) => ({ key, tareas: proximas.filter((task) => groupOf(task) === index) }))
     .filter(({ tareas }) => tareas.length > 0);
 };
 

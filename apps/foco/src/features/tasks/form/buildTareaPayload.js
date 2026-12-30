@@ -4,6 +4,7 @@
 import {
   appendScheduleToNotes,
   isTimedScheduleInstant,
+  parseScheduleFromNotes,
   stripScheduleFromNotes,
 } from '@shared/utils/googleTasksScheduleNotes';
 
@@ -141,6 +142,16 @@ export function buildTareaPayload(formData, { editingTarea = null, objetivos = [
       hasTimedSchedule: true,
       ...pendingSync,
     };
+  } else {
+    // El formulario no muestra el horario escrito en las notas: si no lo cambió, se conserva
+    const written = tipo === 'TAREA' && parseScheduleFromNotes(editingTarea?.descripcion);
+    if (written) {
+      payload.descripcion = appendScheduleToNotes(
+        payload.descripcion,
+        written.fechaInicio,
+        written.fechaFin || written.fechaInicio,
+      );
+    }
   }
   if (editingTarea) {
     payload.usuario = editingTarea.usuario;

@@ -31,6 +31,8 @@ export function getTareaActions({
   const cancelled = estado === 'CANCELADA';
   const done = !cancelled && (Boolean(tarea?.completada) || estado === 'COMPLETADA');
   const open = !cancelled && !done;
+  // Turno de una serie que solo se dibuja: lo que lo cambia lo crea; no hay fila que borrar
+  const drawn = Boolean(tarea?.virtual);
   const high = tarea?.prioridad === 'ALTA';
   const synced = Boolean(googleTasksSync?.enabled || googleTasksSync?.googleTaskId);
 
@@ -47,7 +49,7 @@ export function getTareaActions({
       onClick: () => onTogglePriority(tarea),
     },
     open && onDelegate && { key: 'delegate', Icon: DelegateIcon, label: 'Delegar', onClick: () => onDelegate(tarea) },
-    !cancelled && onAttach && { key: 'attach', Icon: AttachIcon, label: 'Adjuntar', onFiles: onAttach },
+    !cancelled && !drawn && onAttach && { key: 'attach', Icon: AttachIcon, label: 'Adjuntar', onFiles: onAttach },
     !cancelled && onGoogleSync && {
       key: 'googleSync',
       Icon: syncingToGoogle ? SyncIcon : GoogleIcon,
@@ -57,6 +59,6 @@ export function getTareaActions({
       onClick: onGoogleSync,
     },
     open && onCancel && { key: 'cancel', Icon: CancelIcon, label: 'Cancelar tarea', onClick: () => onCancel(tarea) },
-    onDelete && { key: 'delete', Icon: DeleteIcon, label: 'Eliminar', confirm: true, onClick: () => onDelete(tarea._id) },
+    !drawn && onDelete && { key: 'delete', Icon: DeleteIcon, label: 'Eliminar', confirm: true, onClick: () => onDelete(tarea._id) },
   ].filter(Boolean);
 }

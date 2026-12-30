@@ -32,6 +32,20 @@ export const emergentWindowHalfPaperSx = {
   margin: 0,
 };
 
+/** Misma ventana como panel de la página. */
+export const emergentWindowEmbeddedSx = {
+  flex: 1,
+  width: '100%',
+  height: '100%',
+  minHeight: 0,
+  display: 'flex',
+  flexDirection: 'column',
+  overflow: 'hidden',
+  bgcolor: emergentWindowSurface,
+  border: 1,
+  borderColor: 'divider',
+};
+
 export const emergentWindowHeaderSx = {
   display: 'flex',
   alignItems: 'center',

@@ -23,7 +23,7 @@ const tareas = [
 
 test('agrupa lo que viene por cercanía, a cualquier hora del día', () => {
   const esperado = [
-    ['siguiente', ['manana', 'noche']], ['semana', ['semana']], ['mes', ['inicio', 'mes']], ['despues', ['lejos']],
+    ['siguiente', ['manana', 'noche']], ['semanaProxima', ['semana', 'inicio']], ['mes', ['mes']], ['mesProximo', ['lejos']],
   ];
   expect(grupos(tareas, new Date(2026, 11, 1))).toEqual(esperado);
   expect(grupos(tareas, new Date(2026, 11, 1, 23, 30))).toEqual(esperado);
@@ -31,7 +31,7 @@ test('agrupa lo que viene por cercanía, a cualquier hora del día', () => {
 
 test('los grupos se cuentan desde el día que se mira', () => {
   expect(grupos(tareas, new Date(2026, 11, 7))).toEqual([
-    ['siguiente', ['semana']], ['semana', ['inicio']], ['mes', ['mes']], ['despues', ['lejos']],
+    ['siguiente', ['semana']], ['semana', ['inicio']], ['mes', ['mes']], ['mesProximo', ['lejos']],
   ]);
 });
 
@@ -43,4 +43,14 @@ test('hoy separa lo vencido y suma lo que no tiene fecha; nada queda en hoy y en
   expect(eventos.map((t) => t._id)).toEqual(['viaje']);
   const luego = getUpcomingGroups(tareas, now).flatMap((g) => g.tareas);
   expect(luego.filter((t) => eventos.includes(t) || retrasadas.includes(t) || pendientes.includes(t))).toEqual([]);
+});
+
+test('un tramo que ya cubrió otro no aparece', () => {
+  const dias = (day, ...fechas) => grupos(
+    fechas.map((f, i) => ({ _id: String(i), fechaVencimiento: f })), day,
+  ).map(([key]) => key);
+  // Domingo: mañana ya es la semana que viene. Miércoles 30: la semana que viene ya es enero.
+  expect(dias(new Date(2026, 11, 6), at(12, 7), at(12, 9), at(12, 20))).toEqual(['siguiente', 'semanaProxima', 'mes']);
+  expect(dias(new Date(2026, 11, 30), at(12, 31), '2027-01-02T12:00:00Z', '2027-01-08T12:00:00Z', '2027-01-20T12:00:00Z', '2027-03-01T12:00:00Z'))
+    .toEqual(['siguiente', 'semana', 'semanaProxima', 'mesProximo', 'despues']);
 });

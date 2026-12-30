@@ -7,6 +7,7 @@ import {
   dedupeSerieInstancesForAgenda,
   loadGoogleAnchorsBySerie,
   loadSeriesForAgenda,
+  loadTakenOccurrences,
 } from './calendarVirtualUtils.js';
 
 const LIST_VIRTUAL_LOOKBACK_DAYS = parseInt(
@@ -79,9 +80,10 @@ function buildOverlapQuery(userId, from, to, extraClauses = [], { completedInRan
             fechaInicio: { $lte: to },
             fechaFin: { $gte: from },
           },
-          // Completadas ese día aunque vencieran otro
+          // Completadas o canceladas ese día aunque vencieran otro
           ...(completedInRange ? [
             { completadaEn: { $gte: from, $lte: to } },
+            { canceladaEn: { $gte: from, $lte: to } },
             { 'googleTasksSync.completed': { $gte: from, $lte: to } },
           ] : []),
         ],
@@ -119,14 +121,14 @@ export async function getTareasForAgendaRange(userId, rangeFrom, rangeTo, option
   // se popula serieId. Se excluyen campos pesados no usados por el calendario
   // (subtareas SÍ se conservan: el form de edición las necesita).
   const seriesWithAnchorsPromise = loadSeriesForAgenda(userId, { from, to }).then(async (series) => {
-    const anchorsBySerie = await loadGoogleAnchorsBySerie(
-      userId,
-      series.map((s) => s._id),
-    );
-    return { series, anchorsBySerie };
+    const [anchorsBySerie, taken] = await Promise.all([
+      loadGoogleAnchorsBySerie(userId, series.map((s) => s._id)),
+      loadTakenOccurrences(userId, series),
+    ]);
+    return { series, anchorsBySerie, taken };
   });
 
-  const [{ series, anchorsBySerie }, realDocs] = await Promise.all([
+  const [{ series, anchorsBySerie, taken }, realDocs] = await Promise.all([
     seriesWithAnchorsPromise,
     Tareas.find(buildOverlapQuery(userId, from, to, extraClauses, options))
       .select('-googleDueHistory -archivos -googleTasksSync.syncErrors')
@@ -137,7 +139,7 @@ export async function getTareasForAgendaRange(userId, rangeFrom, rangeTo, option
   ]);
 
   const deduped = dedupeAgendaTasksByGoogleDay(dedupeSerieInstancesForAgenda(realDocs));
-  const virtual = buildVirtualTasksForRange(series, from, to, deduped, anchorsBySerie);
+  const virtual = buildVirtualTasksForRange(series, from, to, deduped, anchorsBySerie, taken);
   const seenIds = new Set();
   const merged = [];
   for (const doc of [...deduped, ...virtual]) {
@@ -170,7 +172,8 @@ export async function appendVirtualRecurrenceTasks(userId, realDocs = []) {
     userId,
     series.map((s) => s._id),
   );
-  const virtual = buildVirtualTasksForRange(series, from, to, deduped, anchorsBySerie);
+  const taken = await loadTakenOccurrences(userId, series);
+  const virtual = buildVirtualTasksForRange(series, from, to, deduped, anchorsBySerie, taken);
 
   const seenIds = new Set(list.map((d) => String(d._id)));
   const merged = [...list];
@@ -223,8 +226,8 @@ export function filterDocsForListView(docs, options = {}, now = new Date()) {
   const view = options.view;
 
   return docs.filter((t) => {
-    // Canceladas solo viven en Archivo — nunca en Ahora/Luego.
-    if (isTaskCancelled(t)) return false;
+    // Canceladas: en Archivo y, con `includeCancelled`, en su día. Nunca en Ahora/Luego.
+    if (isTaskCancelled(t) && options.includeCancelled !== true) return false;
     // Desvinculadas de Google (eliminadas allí) no deben aparecer en activas.
     if (t.googleTasksSync?.syncStatus === 'unlinked') return false;
     if (!includeCompleted && isTaskCompleted(t)) {

@@ -68,6 +68,29 @@ class TareasController extends BaseController {
   }
 
   /**
+   * Un turno que solo se dibujaba (`virtual:…`) pasa a ser una tarea antes de cambiarlo. La
+   * respuesta lleva su `virtualId`, para que la lista reemplace esa fila.
+   */
+  async useRealOccurrence(req, res, next) {
+    const virtualId = req.params.id;
+    if (!virtualId.startsWith('virtual:')) return next();
+    try {
+      const { materializeVirtualOccurrence } = await import('../services/googleTasksRecurrenceService.js');
+      const tarea = await materializeVirtualOccurrence(req.user.id, virtualId);
+      if (!tarea) return res.status(404).json({ error: 'Ese turno ya no existe en la serie' });
+      req.params.id = String(tarea._id);
+      // Dibujado no llevaba sync: que ese `false` no apague la que tiene al crearse
+      if (req.body.googleTasksSync?.enabled === false) delete req.body.googleTasksSync.enabled;
+      const send = res.json.bind(res);
+      res.json = (body) => send(body?._id ? { ...(body.toJSON?.() ?? body), virtualId } : body);
+      return next();
+    } catch (error) {
+      console.error('Error al crear el turno:', error);
+      return res.status(500).json({ error: error.message });
+    }
+  }
+
+  /**
    * PUT /api/tareas/:id — imports de Google Calendar son read-only (scope calendar.readonly).
    */
   async update(req, res) {
@@ -216,8 +239,8 @@ class TareasController extends BaseController {
         { completedInRange: true },
       );
       // La grilla muestra las completadas del rango (tachadas), como Google Calendar.
-      // Canceladas y desvinculadas siguen fuera.
-      docs = filterDocsForListView(docs, { includeCompleted: true });
+      // Las canceladas van para la lista del día; la grilla las oculta. Desvinculadas, fuera.
+      docs = filterDocsForListView(docs, { includeCompleted: true, includeCancelled: true });
 
       res.json({ docs, totalDocs: docs.length });
     } catch (error) {

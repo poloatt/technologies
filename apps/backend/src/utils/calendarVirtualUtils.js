@@ -1,6 +1,7 @@
+import { isMovedOccurrence } from '@attadia/shared/utils/taskListUtils.js';
 import { Tareas, TareaSeries } from '../models/index.js';
 import { isTaskCompleted } from './agendaListRules.js';
-import { expandSerie } from './recurrenceUtils.js';
+import { buildSerieOccurrenceKey, expandSerie } from './recurrenceUtils.js';
 
 function dayKey(date) {
   const d = date instanceof Date ? date : new Date(date);
@@ -156,7 +157,7 @@ export function dedupeSerieInstancesForAgenda(tasks = []) {
   const anchorBySerie = new Map();
 
   for (const t of list) {
-    if (!t.serieId) continue;
+    if (!t.serieId || isMovedOccurrence(t)) continue;
     const sid = serieIdStr(t.serieId);
     if (sid && t.googleTasksSync?.googleTaskId) {
       anchorBySerie.set(sid, t);
@@ -166,7 +167,7 @@ export function dedupeSerieInstancesForAgenda(tasks = []) {
   const keptPerSerieDay = new Set();
 
   return list.filter((t) => {
-    if (!t.serieId) return true;
+    if (!t.serieId || isMovedOccurrence(t)) return true;
 
     const sid = serieIdStr(t.serieId);
     const anchor = anchorBySerie.get(sid);
@@ -256,6 +257,22 @@ export async function loadGoogleAnchorsBySerie(userId, serieIds = []) {
 }
 
 /**
+ * Turnos que ya tienen su tarea, aunque se haya movido a otro día, cancelado o quede fuera del
+ * rango: dibujarlos otra vez los duplicaría en su día original.
+ */
+export async function loadTakenOccurrences(userId, series = []) {
+  const ids = series.map(({ _id }) => _id);
+  if (!ids.length || !userId) return new Set();
+  // Sin `distinct`: la API estricta de MongoDB lo rechaza
+  const rows = await Tareas.find({
+    usuario: userId,
+    serieId: { $in: ids },
+    serieOcurrencia: { $type: 'string' },
+  }).select('serieOcurrencia').lean();
+  return new Set(rows.map((row) => row.serieOcurrencia));
+}
+
+/**
  * Ocurrencias virtuales (no persistidas) para el calendario — modelo tipo Google Tasks.
  */
 export function buildVirtualTasksForRange(
@@ -264,6 +281,7 @@ export function buildVirtualTasksForRange(
   rangeTo,
   existingTasks = [],
   externalAnchorsBySerie = new Map(),
+  takenOccurrences = new Set(),
 ) {
   const from = new Date(rangeFrom);
   const to = new Date(rangeTo);
@@ -277,7 +295,7 @@ export function buildVirtualTasksForRange(
     const sid = serieIdStr(t.serieId);
     if (!sid) continue;
     const d = t.fechaVencimiento || t.fechaInicio;
-    if (d) occupied.add(`${sid}|${dayKey(d)}`);
+    if (d && !isMovedOccurrence(t)) occupied.add(`${sid}|${dayKey(d)}`);
     if (t.googleTasksSync?.googleTaskId) {
       anchorBySerie.set(sid, t);
     }
@@ -319,6 +337,7 @@ export function buildVirtualTasksForRange(
     const anchorClock = resolveAnchorWallClock(anchor);
 
     for (const occ of occurrences) {
+      if (takenOccurrences.has(buildSerieOccurrenceKey(sid, occ))) continue;
       const occAt = applyWallClockToOccurrence(occ, dtstart, anchorClock);
       if (!occAt) continue;
 

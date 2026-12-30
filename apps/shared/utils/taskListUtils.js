@@ -19,6 +19,19 @@ export function dedupeTasksById(tasks = []) {
 }
 
 /**
+ * Turno de una serie que se llevó a otro día: su clave (`serie|YYYY-MM-DD`) guarda el original.
+ * Es una tarea por sí misma: ni otro turno la oculta ni ella ocupa el lugar del de ese día.
+ */
+export function isMovedOccurrence(task) {
+  const original = String(task?.serieOcurrencia || '').split('|')[1];
+  if (!original) return false;
+  return ![task.fechaInicio, task.fechaVencimiento].filter(Boolean).some((value) => {
+    const date = new Date(value);
+    return dayKeyFromTaskDate(date) === original || date.toISOString().slice(0, 10) === original;
+  });
+}
+
+/**
  * Dedup de instancias materializadas por serie (ancla Google o una por día).
  * Las ocurrencias virtuales (una por día desde el backend) no se colapsan.
  */
@@ -29,7 +42,7 @@ export function dedupeSerieTasksForList(tasks = []) {
 
   for (const t of list) {
     if (t?.virtual) continue;
-    if (!t?.serieId) continue;
+    if (!t?.serieId || isMovedOccurrence(t)) continue;
     const sid = String(t.serieId?._id ?? t.serieId);
     if (t.googleTasksSync?.googleTaskId) {
       anchorBySerie.set(sid, t);
@@ -38,7 +51,7 @@ export function dedupeSerieTasksForList(tasks = []) {
 
   return list.filter((t) => {
     if (t?.virtual) return true;
-    if (!t?.serieId) return true;
+    if (!t?.serieId || isMovedOccurrence(t)) return true;
 
     const sid = String(t.serieId?._id ?? t.serieId);
     const anchor = anchorBySerie.get(sid);

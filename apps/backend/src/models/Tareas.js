@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
 import { createSchema, commonFields } from './BaseSchema.js';
+import { buildSerieOccurrenceKey, findSerieOccurrenceOn } from '../utils/recurrenceUtils.js';
 import { resolveCompletionDate } from '../utils/taskCompletionDate.js';
 
 const subtareaSchema = new mongoose.Schema({
@@ -92,10 +93,7 @@ const tareaSchema = createSchema({
    * Turno que ocupa esta fila en su serie (serieId|YYYY-MM-DD). No cambia al mover o cancelar:
    * el índice único impide que dos procesos creen el mismo turno.
    */
-  serieOcurrencia: {
-    type: String,
-    select: false,
-  },
+  serieOcurrencia: String,
   /** Fechas due históricas vistas en sync (Google solo expone la actual). */
   googleDueHistory: [{
     type: Date,
@@ -121,6 +119,11 @@ const tareaSchema = createSchema({
   },
   /** Cuándo se completó. Las completadas antes de existir este campo no lo tienen. */
   completadaEn: {
+    type: Date,
+    default: null
+  },
+  /** Cuándo la canceló el usuario. Las que cancela la sincronización con Google no lo tienen. */
+  canceladaEn: {
     type: Date,
     default: null
   },
@@ -389,6 +392,22 @@ tareaSchema.pre('save', function(next) {
 
 // subtareas están embebidas en el documento Tareas (no son ref); no usar populate.
 
+/**
+ * Clave del turno que deja libre una fila antigua (sin clave) al cambiar de día: sin ella, la
+ * serie volvería a crear o dibujar ese turno en el día original.
+ */
+async function resolveVacatedOccurrence(Tareas, doc, patch) {
+  const before = doc.fechaVencimiento || doc.fechaInicio;
+  const after = patch.fechaVencimiento || patch.fechaInicio;
+  if (!doc.serieId || doc.serieOcurrencia || doc.esExcepcionSerie || !before || !after) return null;
+  if (new Date(before).toDateString() === new Date(after).toDateString()) return null;
+  const serie = await mongoose.model('TareaSeries').findById(doc.serieId).select('rrule dtstart').lean();
+  const occurrence = findSerieOccurrenceOn(serie, before);
+  if (!occurrence) return null;
+  const serieOcurrencia = buildSerieOccurrenceKey(doc.serieId, occurrence);
+  return (await Tareas.exists({ serieOcurrencia })) ? null : serieOcurrencia;
+}
+
 // Middleware para validar actualizaciones parciales
 tareaSchema.pre('findOneAndUpdate', async function() {
   const docToUpdate = await this.model.findOne(this.getQuery());
@@ -510,6 +529,9 @@ tareaSchema.pre('findOneAndUpdate', async function() {
     },
   });
   if (completadaEn !== undefined) patch.completadaEn = completadaEn;
+  const vacated = await resolveVacatedOccurrence(this.model, docToUpdate, patch);
+  if (vacated) patch.serieOcurrencia = vacated;
+  if (estadoChanged) patch.canceladaEn = patch.estado === 'CANCELADA' ? new Date() : null;
 
   // findByIdAndUpdate no pasa por pre('save'): marcar el export cuando cambian campos locales
   if (incomingSync.enabled ?? prevSync.enabled) {

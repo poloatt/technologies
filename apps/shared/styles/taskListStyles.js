@@ -124,7 +124,7 @@ export const taskGroupCountSx = {
 };
 
 /** Tipografía del título en fila de tarea. */
-export function getTaskRowTitleSx(isMobile = false, completed = false) {
+export function getTaskRowTitleSx(isMobile = false, completed = false, cancelled = false) {
   return {
     ...taskFormBodyTextSx,
     minWidth: 0,
@@ -135,16 +135,18 @@ export function getTaskRowTitleSx(isMobile = false, completed = false) {
     lineHeight: 1.25,
     textDecoration: completed ? 'line-through' : 'none',
     opacity: completed ? 0.85 : 1,
+    ...(cancelled ? { color: 'text.disabled' } : null),
   };
 }
 
 /** Tipografía de fecha/horario en fila. */
-export function getTaskRowScheduleSx(isMobile = false) {
+export function getTaskRowScheduleSx(isMobile = false, cancelled = false) {
   return {
     ...taskFormCaptionTextSx,
     fontSize: isMobile ? FONT_SIZE.xs : FONT_SIZE.sm,
     lineHeight: 1.2,
     whiteSpace: 'nowrap',
+    ...(cancelled ? { color: 'text.disabled' } : null),
   };
 }
 
@@ -167,7 +169,6 @@ export function getTaskRowSx({
   theme,
   isMobile = false,
   selectionAccent,
-  isLongPressing = false,
   isSelected = false,
   hasSelections = false,
   showMultiSelectHint = false,
@@ -193,9 +194,7 @@ export function getTaskRowSx({
       ...getTaskRowCellPadding(isMobile),
       lineHeight: 1.2,
     },
-    bgcolor: isLongPressing
-      ? alpha(accent, 0.16)
-      : (isSelected ? alpha(accent, 0.12) : (floating ? 'transparent' : surfaceBg)),
+    bgcolor: isSelected ? alpha(accent, 0.12) : (floating ? 'transparent' : surfaceBg),
     transition: 'background-color 0.2s ease',
     ...(hasSelections && {
       outline: isSelected ? '2px solid' : 'none',
@@ -216,22 +215,6 @@ export function getTaskRowSx({
     }),
     ...(hasSelections && !isSelected && {
       animation: 'taskListSubtlePulse 3s infinite',
-    }),
-    ...(isLongPressing && {
-      '&::after': {
-        content: '""',
-        position: 'absolute',
-        top: 0,
-        left: 0,
-        right: 0,
-        bottom: 0,
-        backgroundColor: alpha(accent, 0.10),
-        outline: '2px solid',
-        outlineColor: accent,
-        outlineOffset: '-2px',
-        borderRadius: 1,
-        pointerEvents: 'none',
-      },
     }),
   };
 }

@@ -12,19 +12,16 @@ import {
   TAREA_FORM_TIPO_EVENTO_TAREA,
   TareaFormHeader,
   TareaFormFooter,
-  TareaFormPriorityToggle,
   tareaFormTitleFieldSx,
   TareaFormHeaderTitleRow,
-  TAREA_FORM_HEADER_ACTION_GUTTER,
-  TareaFormDialogShell,
   TareaFormAttachmentsSection,
   useTareaFormAttachments,
 } from '@shared/components/forms/tareaFormUi';
 import { useAuth } from '@shared/context/AuthContext';
 import TareaFormAdvancedFields from './TareaFormAdvancedFields';
 import TareaDelegateDialog from '../components/TareaDelegateDialog';
-import TareaFormDetailShell from './components/TareaFormDetailShell';
-import { useResponsive } from '@shared/hooks';
+import EmergentWindow from '@shared/components/common/EmergentWindow';
+import TareaActions from '../components/TareaActions';
 import { useSnackbar } from 'notistack';
 import clienteAxios from '@shared/config/axios';
 import {
@@ -88,8 +85,6 @@ function buildFormState(tarea, objetivoId) {
  *   Solo se usa para actualizar subtareas dentro del formulario cuando la tarea ya está guardada.
  *   Si no se proporciona, las actualizaciones de subtareas solo funcionarán para subtareas nuevas (sin _id).
  * @param {'dialog'|'detail'} shell - Contenedor: diálogo centrado o detalle (drawer / half-screen)
- * @param {string} agendaView - Horizonte ahora|luego (posiciona el panel desktop)
- * @param {boolean} desktopHalfScreen - Panel a mitad de pantalla en desktop
  * @param {boolean} embedded - En desktop, rellena la columna padre en lugar de Dialog
  * @param {Function} actionsToolbar - Toolbar de acciones rápidas (detalle)
  */
@@ -104,13 +99,10 @@ const TareaForm = ({
   onObjetivosUpdate,
   updateWithHistory,
   shell = 'dialog',
-  agendaView = 'ahora',
-  desktopHalfScreen = false,
   embedded = false,
   actionsToolbar,
   onDelegateRequest,
 }) => {
-  const { isMobile } = useResponsive();
   const { user } = useAuth();
   const [isObjetivoFormOpen, setIsObjetivoFormOpen] = useState(false);
   const [delegateOpen, setDelegateOpen] = useState(false);
@@ -455,11 +447,9 @@ const TareaForm = ({
     });
   };
 
-  const Shell = isDetailShell ? TareaFormDetailShell : TareaFormDialogShell;
   const hasTools = typeof actionsToolbar === 'function';
-  const footerOutside = isDetailShell;
 
-  const toolsSlot = hasTools
+  const headerActions = hasTools
     ? actionsToolbar({
       onAttach: handleFileChange,
       canGoogleSync: Boolean(isEditing && formData._id && !isGoogleCalendarReadonly),
@@ -468,36 +458,42 @@ const TareaForm = ({
       isDirty,
       googleTasksSync: formData.googleTasksSync,
     })
-    : null;
+    : !isEditing && (
+      <TareaActions
+        tarea={formData}
+        onTogglePriority={() => setFormData((prev) => ({ ...prev, prioridad: prev.prioridad === 'ALTA' ? 'BAJA' : 'ALTA' }))}
+        onAttach={handleFileChange}
+      />
+    );
 
-  const footerEl = (
-    <TareaFormFooter
-      pinned={footerOutside}
-      onSave={handleSubmit}
-      saving={saving}
-      disabled={isDetailShell && isEditing && !isGoogleCalendarReadonly && !isDirty}
-      saveLabel={
-        isGoogleCalendarReadonly
-          ? (calendarHtmlLink ? 'Abrir en Google' : 'Cerrar')
-          : (isEditing ? 'Actualizar' : 'Guardar')
-      }
-      showCancel={footerOutside || isGoogleCalendarReadonly}
-      onCancel={(footerOutside || isGoogleCalendarReadonly) ? onClose : undefined}
-      cancelLabel={isDirty ? 'Descartar' : 'Cerrar'}
-    />
-  );
+  const dismiss = isDetailShell ? handleDismiss : onClose;
 
   return (
-    <Shell
+    <EmergentWindow
       key={shellKey}
       open={open}
-      onClose={isDetailShell ? handleDismiss : onClose}
-      isMobile={isMobile}
-      {...(isDetailShell
-        ? { agendaView, desktopHalfScreen, embedded, footer: footerEl }
-        : {})}
+      onClose={dismiss}
+      embedded={embedded}
+      title={isEditing ? (formData.tipo === 'EVENTO' ? 'Evento' : 'Tarea') : (formData.tipo === 'EVENTO' ? 'Nuevo evento' : 'Nueva tarea')}
+      headerActions={headerActions}
+      footer={(
+        <TareaFormFooter
+          pinned
+          onSave={handleSubmit}
+          saving={saving}
+          disabled={isDetailShell && isEditing && !isGoogleCalendarReadonly && !isDirty}
+          saveLabel={
+            isGoogleCalendarReadonly
+              ? (calendarHtmlLink ? 'Abrir en Google' : 'Cerrar')
+              : (isEditing ? 'Actualizar' : 'Guardar')
+          }
+          showCancel={isDirty}
+          onCancel={onClose}
+          cancelLabel="Descartar"
+        />
+      )}
     >
-        <TareaFormHeader onClose={footerOutside ? undefined : onClose}>
+        <TareaFormHeader>
           {isGoogleCalendarReadonly && (
             <Alert
               severity="info"
@@ -531,12 +527,6 @@ const TareaForm = ({
             </Alert>
           )}
 
-          {hasTools && (
-            <Box sx={{ mb: 1.25 }}>
-              {toolsSlot}
-            </Box>
-          )}
-
           {canSelectTipo && (
             <TareaFormTipoSelector
               value={formData.tipo || 'TAREA'}
@@ -545,37 +535,11 @@ const TareaForm = ({
                 setFormData((prev) => ({ ...prev, tipo: v }));
                 setErrors({});
               }}
-              sx={{
-                mb: 1.5,
-                pr: footerOutside ? 0 : TAREA_FORM_HEADER_ACTION_GUTTER,
-              }}
+              sx={{ mb: 1.5 }}
             />
           )}
 
-          <Box sx={{ position: 'relative', ...(!canSelectTipo ? { pt: 1.35 } : null) }}>
-            {!canSelectTipo && (
-              <TareaFormTipoSelector
-                value={formData.tipo || 'TAREA'}
-                options={TAREA_FORM_TIPO_EVENTO_TAREA}
-                readOnly
-                sx={{
-                  position: 'absolute',
-                  top: 0,
-                  left: 0,
-                  zIndex: 1,
-                }}
-              />
-            )}
-            <TareaFormHeaderTitleRow
-              action={
-                !hasTools && formData.tipo !== 'EVENTO' ? (
-                  <TareaFormPriorityToggle
-                    prioridad={formData.prioridad}
-                    onChange={(value) => setFormData((prev) => ({ ...prev, prioridad: value }))}
-                  />
-                ) : null
-              }
-            >
+          <TareaFormHeaderTitleRow>
               <TextField
                 variant="standard"
                 fullWidth
@@ -590,8 +554,7 @@ const TareaForm = ({
                 InputProps={{ readOnly: isGoogleCalendarReadonly }}
                 sx={{ flex: 1, minWidth: 0, ...tareaFormTitleFieldSx }}
               />
-            </TareaFormHeaderTitleRow>
-          </Box>
+          </TareaFormHeaderTitleRow>
         </TareaFormHeader>
 
         <Box sx={{ px: 2 }}>
@@ -622,8 +585,6 @@ const TareaForm = ({
             onRemove={removeFile}
           />
         </Box>
-
-        {!footerOutside && footerEl}
 
       <Suspense fallback={null}>
         <ObjetivoForm
@@ -656,7 +617,7 @@ const TareaForm = ({
           ].filter(Boolean)}
         />
       ) : null}
-    </Shell>
+    </EmergentWindow>
   );
 };
 

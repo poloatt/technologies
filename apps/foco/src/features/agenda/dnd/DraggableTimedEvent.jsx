@@ -37,12 +37,12 @@ export default function DraggableTimedEvent({
     if (isDragging) suppressClickRef.current = true;
   }, [isDragging]);
 
-  const handleBlockClick = useCallback((task) => {
+  const handleBlockClick = useCallback((task, clickEvent) => {
     if (suppressClickRef.current) {
       suppressClickRef.current = false;
       return;
     }
-    onEventClick?.(task);
+    onEventClick?.(task, clickEvent);
   }, [onEventClick]);
 
   // Native div: MUI Box was expanding pills (~44px vs 22px style).
@@ -106,6 +106,7 @@ export default function DraggableTimedEvent({
         event={event}
         timedCompact
         onClick={handleBlockClick}
+        onContextMenu={onEventClick}
         onToggleComplete={onToggleComplete}
       />
     </div>

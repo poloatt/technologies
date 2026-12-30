@@ -20,10 +20,6 @@ export function useToggleTareaCompletion({ updateWithHistory, onUpdateEstado, on
       lastNotice = enqueueSnackbar(message, { variant, preventDuplicate: false });
     };
 
-    if (tarea?.virtual) {
-      notify('No se puede completar esta ocurrencia sin ancla en la serie', 'warning');
-      return false;
-    }
     try {
       const saved = await toggleTask(tarea, completar, {
         save: (changes) => updateWithHistory(tarea._id, changes, { ...tarea }),

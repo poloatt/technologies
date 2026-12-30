@@ -4,8 +4,10 @@ import {
   appendRecurrenceToNotes,
   buildGoogleSerieKey,
   buildLegacyGoogleSerieKey,
+  buildSerieOccurrenceKey,
   collectDueDatesFromTasks,
   expandSerie,
+  findSerieOccurrenceOn,
   inferRecurrenceFromGoogleNotes,
   ensureWeeklyByday,
   inferRruleFromDueDates,
@@ -16,7 +18,13 @@ import {
   sameCalendarDay,
   weekdayToRruleByday,
 } from '../utils/recurrenceUtils.js';
-import { applySerieTimeToOccurrence, isPlaceholderWallClock, pickRealWallClock } from '../utils/calendarVirtualUtils.js';
+import {
+  applySerieTimeToOccurrence,
+  buildVirtualTasksForRange,
+  isPlaceholderWallClock,
+  loadGoogleAnchorsBySerie,
+  pickRealWallClock,
+} from '../utils/calendarVirtualUtils.js';
 import { isTaskCompleted } from '../utils/agendaListRules.js';
 import { mergeGoogleDueWithLocalSchedule } from '../utils/googleTasksScheduleMerge.js';
 
@@ -51,11 +59,6 @@ function hasExplicitRecurrenceEvidence({
     || inferredFromDueDates
     || rruleFromStoredHint,
   );
-}
-
-/** Clave del turno. Día UTC de la ocurrencia RRULE: igual en todos los procesos, sea cual sea su zona horaria. */
-export function buildSerieOccurrenceKey(serieId, occurrence) {
-  return `${serieId}|${new Date(occurrence).toISOString().slice(0, 10)}`;
 }
 
 /** Guarda el turno; si otro proceso lo creó antes, devuelve el suyo. */
@@ -904,6 +907,48 @@ export async function realignPlaceholderRecurringClocks(userId) {
     }
   }
   return updated;
+}
+
+/**
+ * Convierte en tarea un turno que solo se dibujaba (`virtual:<serie>:<YYYY-MM-DD>`), para poder
+ * moverlo, editarlo o completarlo. Repetirlo devuelve la misma tarea.
+ */
+export async function materializeVirtualOccurrence(userId, virtualId) {
+  const [, serieId, day] = String(virtualId).match(/^virtual:([a-f\d]{24}):(\d{4}-\d{2}-\d{2})$/i) || [];
+  if (!serieId) return null;
+  const serie = await TareaSeries.findOne({ _id: serieId, usuario: userId }).lean();
+  const date = new Date(`${day}T12:00:00`);
+  const occurrence = findSerieOccurrenceOn(serie, date);
+  if (!occurrence) return null;
+
+  const previa = await Tareas.findOne({ serieOcurrencia: buildSerieOccurrenceKey(serie._id, occurrence) });
+  if (previa) return previa;
+  const anchors = await loadGoogleAnchorsBySerie(userId, [serie._id]);
+  const [turno] = buildVirtualTasksForRange([serie], date, date, [], anchors);
+  if (!turno) return null;
+
+  const exportInstances = serie.googleTasksSync?.exportInstances === true;
+  const { tarea } = await saveSerieOccurrence(new Tareas({
+    titulo: turno.titulo,
+    descripcion: appendRecurrenceToNotes(turno.descripcion, serie.rrule),
+    usuario: userId,
+    objetivo: turno.objetivo,
+    serieId: serie._id,
+    fechaInicio: turno.fechaInicio,
+    fechaFin: turno.fechaFin,
+    fechaVencimiento: turno.fechaFin || turno.fechaVencimiento,
+    estado: 'PENDIENTE',
+    completada: false,
+    googleTasksSync: {
+      enabled: exportInstances,
+      syncStatus: exportInstances ? 'pending' : 'synced',
+      needsSync: exportInstances,
+      hasTimedSchedule: turno.googleTasksSync.hasTimedSchedule,
+      googleTaskListId: turno.googleTasksSync.googleTaskListId,
+      localOccurrence: true,
+    },
+  }), occurrence);
+  return tarea;
 }
 
 /**

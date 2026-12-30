@@ -28,6 +28,7 @@ export default function TaskEventBlock({
   compact = false,
   timedCompact = false,
   onClick,
+  onContextMenu,
   onToggleComplete,
   mark = null,
 }) {
@@ -70,8 +71,12 @@ export default function TaskEventBlock({
       title={[task?.titulo, eventLabelName].filter(Boolean).join(' · ') || undefined}
       onClick={(e) => {
         e.stopPropagation();
-        onClick?.(task);
+        onClick?.(task, e);
       }}
+      onContextMenu={onContextMenu ? (e) => {
+        e.preventDefault();
+        onContextMenu(task, e);
+      } : undefined}
       sx={{
         ...getTaskEventBlockSx({
           theme,

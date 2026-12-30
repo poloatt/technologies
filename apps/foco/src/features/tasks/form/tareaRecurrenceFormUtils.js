@@ -1,6 +1,7 @@
 /**
  * RRULE y descripción limpia para el formulario de tareas (series + bloque en notes).
  */
+import { stripScheduleFromNotes } from '@shared/utils/googleTasksScheduleNotes';
 
 export function parseRruleFromDescription(descripcion = '') {
   const text = String(descripcion || '');
@@ -12,7 +13,8 @@ export function parseRruleFromDescription(descripcion = '') {
 }
 
 export function cleanDescriptionForForm(descripcion = '') {
-  let text = String(descripcion || '');
+  // El horario se edita con sus botones y se vuelve a escribir al guardar
+  let text = stripScheduleFromNotes(descripcion);
   const recIdx = text.search(/\n\s*Recurrencia:\s*(\n|$)/i);
   if (recIdx >= 0) text = text.slice(0, recIdx);
   const subIdx = text.search(/\n\s*Subtareas:\s*(\n|$)/i);

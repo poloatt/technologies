@@ -1,6 +1,6 @@
 import { TareaSeries, Tareas, Objetivos } from '../models/index.js';
 import { appendRecurrenceToNotes } from '../utils/recurrenceUtils.js';
-import { buildGoogleSerieKey } from '../utils/recurrenceUtils.js';
+import { buildGoogleSerieKey, buildSerieOccurrenceKey } from '../utils/recurrenceUtils.js';
 
 export const createSerie = async (req, res) => {
   try {
@@ -48,6 +48,7 @@ export const createSerie = async (req, res) => {
       usuario: userId,
       objetivo,
       serieId: serie._id,
+      serieOcurrencia: buildSerieOccurrenceKey(serie._id, occDate),
       fechaInicio: occDate,
       fechaVencimiento: inst.fechaVencimiento ? new Date(inst.fechaVencimiento) : occDate,
       prioridad: inst.prioridad || 'BAJA',

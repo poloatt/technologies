@@ -8,9 +8,10 @@ import {
   applyAllDayMoveToTask,
   applyTimedMoveToTask,
 } from '@shared/utils/calendar/calendarDragUtils';
-import { isTaskCompleted } from '@shared/utils/agendaRules';
+import { isGoogleCalendarEvent, isTaskCompleted } from '@shared/utils/agendaRules';
 import { getNormalizedToday } from '@shared/utils/dateUtils';
 import { TareaForm, buildTareaPayload, syncTareaToGoogleInBackground, syncTareaStatusToGoogleInBackground } from '../tasks/form';
+import TareaActionsPopover from '../tasks/list/TareaActionsPopover';
 import GoogleTasksConfig from '../tasks/google/GoogleTasksConfig';
 import { useCalendarTaskFilter } from './hooks/useCalendarTaskFilter';
 import { useObjetivosLight } from '../tasks/hooks/useObjetivosLight';
@@ -36,6 +37,7 @@ export default function AgendaCalendarPage() {
   } = useTasksForCalendar(selectedDate, viewMode);
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingTarea, setEditingTarea] = useState(null);
+  const [actionsMenu, setActionsMenu] = useState(null);
   const [isGoogleTasksConfigOpen, setIsGoogleTasksConfigOpen] = useState(false);
   const [selectedTareas, setSelectedTareas] = useState([]);
   const [quickCreateOpen, setQuickCreateOpen] = useState(false);
@@ -152,52 +154,60 @@ export default function AgendaCalendarPage() {
     };
   }, [selectedTareas, deleteWithHistory, fetchDataStable, enqueueSnackbar, openQuickCreate]);
 
-  const resolveAgendaTask = useCallback((tarea) => {
-    if (!tarea?.virtual) return tarea;
-    const sid = String(tarea.serieId?._id || tarea.serieId || '');
-    if (!sid) return tarea;
-    const anchor = tareas.find(
-      (t) => !t.virtual
-        && String(t.serieId?._id || t.serieId) === sid
-        && t.googleTasksSync?.googleTaskId,
-    ) || tareas.find(
-      (t) => !t.virtual && String(t.serieId?._id || t.serieId) === sid,
-    );
-    return anchor || tarea;
-  }, [tareas]);
-
   const handleEdit = useCallback((tarea) => {
-    setEditingTarea(resolveAgendaTask(tarea));
+    setEditingTarea(tarea);
     setIsFormOpen(true);
-  }, [resolveAgendaTask]);
+  }, []);
 
-  const handleToggleComplete = useCallback(async (tarea, markComplete) => {
-    const target = resolveAgendaTask(tarea);
-    if (target?.virtual) {
-      enqueueSnackbar('No se puede completar esta ocurrencia sin ancla en la serie', { variant: 'warning' });
+  /** Como en la lista: un toque abre las acciones; con ratón, el clic derecho. */
+  const handleTaskClick = useCallback((tarea, event) => {
+    const rightClick = event?.type === 'contextmenu';
+    const isTouch = isMobile || event?.nativeEvent?.pointerType === 'touch';
+    if (isTouch && rightClick) return;
+    const wantsActions = isTouch || rightClick;
+    if (!wantsActions || isGoogleCalendarEvent(tarea)) {
+      handleEdit(tarea);
       return;
     }
+    setActionsMenu({
+      tarea,
+      anchorEl: event.currentTarget,
+      position: { top: event.clientY, left: event.clientX },
+    });
+  }, [handleEdit, isMobile]);
+
+  /** Un turno que solo se dibujaba vuelve como tarea, con otro id: ocupa el lugar de esa fila. */
+  const handleTaskUpdated = useCallback(({ virtualId, ...updated }) => {
+    setTareas((prev) => prev.map((t) => (
+      t._id === updated._id || (virtualId && t._id === virtualId) ? updated : t
+    )));
+  }, [setTareas]);
+
+  const handleDelete = useCallback(async (id) => {
     try {
-      const original = { ...target };
+      await deleteWithHistory(id);
+      setTareas((prev) => prev.filter((t) => t._id !== id));
+      enqueueSnackbar('Tarea eliminada', { variant: 'success' });
+    } catch (error) {
+      console.error('Error al eliminar tarea:', error);
+      enqueueSnackbar('Error al eliminar la tarea', { variant: 'error' });
+    }
+  }, [deleteWithHistory, setTareas, enqueueSnackbar]);
+
+  const handleToggleComplete = useCallback(async (tarea, markComplete) => {
+    try {
       const updateData = markComplete
         ? { estado: 'COMPLETADA', completada: true }
         : { estado: 'PENDIENTE', completada: false };
-      const updated = await updateWithHistory(target._id, updateData, original);
-      setTareas((prev) => prev.map((t) => {
-        const sid = String(t.serieId?._id || t.serieId || '');
-        const targetSid = String(target.serieId?._id || target.serieId || '');
-        if (t._id === target._id || (sid && sid === targetSid)) {
-          return { ...t, ...updated, virtual: t.virtual };
-        }
-        return t;
-      }));
-      syncTareaStatusToGoogleInBackground(updated, target);
+      const updated = await updateWithHistory(tarea._id, updateData, { ...tarea });
+      handleTaskUpdated(updated);
+      syncTareaStatusToGoogleInBackground(updated, tarea);
       await fetchDataStable();
     } catch (error) {
       console.error('Error al actualizar tarea:', error);
       enqueueSnackbar('Error al actualizar la tarea', { variant: 'error' });
     }
-  }, [resolveAgendaTask, updateWithHistory, enqueueSnackbar, fetchDataStable, setTareas]);
+  }, [handleTaskUpdated, updateWithHistory, enqueueSnackbar, fetchDataStable]);
 
   const handleSlotClick = useCallback((day, hour, minutes = 0) => {
     const start = new Date(day);
@@ -206,12 +216,8 @@ export default function AgendaCalendarPage() {
   }, [openQuickCreate]);
 
   const handleEventMove = useCallback(async (calendarEvent, newStart, newEnd, opts = {}) => {
-    const target = resolveAgendaTask(calendarEvent?.task);
+    const target = calendarEvent?.task;
     if (!target?._id) return;
-    if (target?.virtual) {
-      enqueueSnackbar('No se puede mover esta ocurrencia sin ancla en la serie', { variant: 'warning' });
-      return;
-    }
     if (target?.googleCalendarSync?.googleEventId) {
       enqueueSnackbar('Los eventos de Google Calendar son de solo lectura', { variant: 'info' });
       return;
@@ -274,7 +280,6 @@ export default function AgendaCalendarPage() {
       await refetchCalendarTasks();
     }
   }, [
-    resolveAgendaTask,
     enqueueSnackbar,
     setTareas,
     objetivos,
@@ -335,12 +340,14 @@ export default function AgendaCalendarPage() {
 
       setIsFormOpen(false);
       setEditingTarea(null);
-      await fetchDataStable();
+      fetchDataStable();
+      return true;
     } catch (error) {
       enqueueSnackbar(
         error.response?.data?.error || 'Error al guardar la tarea',
         { variant: 'error' },
       );
+      return false;
     }
   };
 
@@ -379,7 +386,7 @@ export default function AgendaCalendarPage() {
             events={events}
             viewMode={viewMode}
             showRutinaStrip
-            onEventClick={handleEdit}
+            onEventClick={handleTaskClick}
             onToggleComplete={handleToggleComplete}
             onSlotClick={handleSlotClick}
             onEventMove={handleEventMove}
@@ -389,7 +396,7 @@ export default function AgendaCalendarPage() {
             weekDays={weekDays}
             events={events}
             selectedDate={selectedDate}
-            onEventClick={handleEdit}
+            onEventClick={handleTaskClick}
             onToggleComplete={handleToggleComplete}
             onSlotClick={handleSlotClick}
             onEventMove={handleEventMove}
@@ -410,6 +417,19 @@ export default function AgendaCalendarPage() {
         objetivos={objetivos}
         defaultTipo={quickCreateTipo}
         onSave={handleQuickSave}
+      />
+
+      <TareaActionsPopover
+        open={Boolean(actionsMenu)}
+        anchorEl={actionsMenu?.anchorEl}
+        position={actionsMenu?.position}
+        tarea={actionsMenu?.tarea}
+        onClose={() => setActionsMenu(null)}
+        onEdit={handleEdit}
+        onDelete={handleDelete}
+        updateWithHistory={updateWithHistory}
+        onUpdateEstado={handleTaskUpdated}
+        onRefreshData={fetchDataStable}
       />
 
       <HabitsManagerHost />

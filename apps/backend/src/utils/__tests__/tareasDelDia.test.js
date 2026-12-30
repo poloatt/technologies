@@ -70,3 +70,15 @@ test('el atraso cuenta días de calendario', () => {
   expect(atraso({ fechaVencimiento: at(29, 7) })).toBe('');
   expect(atraso({ estado: 'COMPLETADA', fechaVencimiento: at(25) })).toBe('');
 });
+
+test('una cancelada queda en el día en que se canceló, o en el previsto si no se sabe', () => {
+  const canceladas = [
+    { _id: 'vieja', estado: 'CANCELADA', fechaVencimiento: at(28) },
+    { _id: 'hoy', estado: 'CANCELADA', fechaVencimiento: at(20), canceladaEn: at(28, 21) },
+    { _id: 'borradaEnGoogle', estado: 'CANCELADA', fechaVencimiento: at(28), googleTasksSync: { syncStatus: 'unlinked' } },
+  ];
+  const dia = getTasksForDay(canceladas, new Date(2026, 11, 28));
+  expect(dia.canceladas.map((t) => t._id)).toEqual(['hoy', 'vieja']);
+  expect(ids(dia)).toEqual([[], [], []]);
+  expect(getTasksForDay(canceladas, new Date(2026, 11, 20)).canceladas).toEqual([]);
+});

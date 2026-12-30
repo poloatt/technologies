@@ -3,7 +3,7 @@ import { TextField } from '@mui/material';
 import {
   TareaFormRow,
   tareaFormStandardFieldSx,
-  tareaFormFieldInputSx,
+  taskFormDescriptionInputSx,
 } from './tareaFormUi';
 
 /** Descripción alineada con el título (sin icono a la izquierda). */
@@ -27,7 +27,7 @@ export default function TareaFormDescriptionField({
         sx={{
           ...tareaFormStandardFieldSx,
           '& .MuiInputBase-input': {
-            ...tareaFormFieldInputSx,
+            ...taskFormDescriptionInputSx,
             color: value ? 'text.primary' : 'text.secondary',
           },
         }}

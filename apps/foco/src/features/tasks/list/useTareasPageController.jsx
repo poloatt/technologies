@@ -44,6 +44,7 @@ export function useTareasPageController() {
         retrasadas: tareasDelDia.pendientes.filter((t) => isTaskOverdue(t)),
         pendientes: tareasDelDia.pendientes.filter((t) => !isTaskOverdue(t)),
         completadas: tareasDelDia.completadas,
+        canceladas: tareasDelDia.canceladas,
       };
     }
     const { eventos, retrasadas, pendientes } = getTasksForToday(tareas);
@@ -53,6 +54,7 @@ export function useTareasPageController() {
       retrasadas: retrasadas.filter((t) => visibles.has(t)),
       pendientes: pendientes.filter((t) => visibles.has(t)),
       completadas: tareasDelDia.completadas,
+      canceladas: tareasDelDia.canceladas,
     };
   }, [otherDay, tareas, tareasDelDia]);
 
@@ -193,17 +195,17 @@ export function useTareasPageController() {
   }, [deleteWithHistory, enqueueSnackbar, setTareas, setDayTasks]);
 
   const handleUpdateEstado = useCallback((tareaActualizada) => {
+    // Un turno que solo se dibujaba vuelve como tarea, con otro id: ocupa el lugar de esa fila
+    const { virtualId, ...actualizada } = tareaActualizada;
+    const esLaMisma = (tarea) => tarea._id === actualizada._id || (virtualId && tarea._id === virtualId);
     // Una completada que se reabre no estaba en la lista: se suma para que no desaparezca
     setTareas((prevTareas) => (
-      prevTareas.some((tarea) => tarea._id === tareaActualizada._id)
-        ? prevTareas.map((tarea) => (tarea._id === tareaActualizada._id ? tareaActualizada : tarea))
-        : [...prevTareas, tareaActualizada]
+      prevTareas.some(esLaMisma)
+        ? prevTareas.map((tarea) => (esLaMisma(tarea) ? actualizada : tarea))
+        : [...prevTareas, actualizada]
     ));
     // Puede entrar en el día recién ahora (p. ej. una retrasada que se completa hoy)
-    setDayTasks((prev) => [
-      ...prev.filter((tarea) => tarea._id !== tareaActualizada._id),
-      tareaActualizada,
-    ]);
+    setDayTasks((prev) => [...prev.filter((tarea) => !esLaMisma(tarea)), actualizada]);
     setEditingTarea((prev) =>
       prev && prev._id === tareaActualizada._id ? tareaActualizada : prev,
     );
@@ -372,6 +374,7 @@ export function useTareasPageController() {
     isFetchingDay,
     tareasPorEstado,
     tareasLuego,
+    luegoDay,
     luegoFromToday: luegoDay === today,
     tareasTableCommonProps,
     isFormOpen,

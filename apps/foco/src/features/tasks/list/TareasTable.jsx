@@ -10,7 +10,10 @@ import {
 } from '@mui/material';
 import UnfoldMoreIcon from '@mui/icons-material/UnfoldMore';
 import { useResponsive } from '@shared/hooks';
-import { isToday, isThisWeek, isThisMonth, addMonths, isBefore } from 'date-fns';
+import {
+  addDays, addMonths, isBefore, isThisMonth, isThisWeek, isToday,
+} from 'date-fns';
+import { parseAPIDate } from '@shared/utils/dateUtils';
 import AdaptiveSections from './AdaptiveSections';
 import SwipePanels from './SwipePanels';
 import TareaActionsPopover from './TareaActionsPopover';
@@ -75,7 +78,7 @@ const SECTION_GAP_PX = 8;
 
 /** Hoy se abre en lo pendiente; en otro día también interesa lo que se completó. */
 const getSeccionesIniciales = (otherDay) => ({
-  eventos: true, retrasadas: false, pendientes: true, completadas: Boolean(otherDay),
+  eventos: true, retrasadas: false, pendientes: true, completadas: Boolean(otherDay), canceladas: false,
 });
 
 const listScrollSx = {
@@ -91,9 +94,9 @@ const listScrollSx = {
 
 /**
  * Lista de tareas. Según lo que recibe:
- * - `dia`: eventos, retrasadas, pendientes y completadas del día que se mira, en una lista corrida
+ * - `dia`: eventos, retrasadas, pendientes, completadas y canceladas del día que se mira, en una lista corrida
  *   que solo agrupa las secciones que no caben. Con `sinSecciones` no agrupa nunca;
- * - `luego`: lo que viene después, por cercanía. Con `dia`, va en un panel al costado;
+ * - `luego`: lo que viene después, siempre en subsecciones por cercanía. Con `dia`, va en un panel al costado;
  * - `isArchive`: `tareas` completadas y canceladas, por antigüedad.
  */
 const TareasTable = ({
@@ -101,8 +104,10 @@ const TareasTable = ({
   dia = null,
   sinSecciones = false,
   luego = null,
-  /** `luego` se cuenta desde hoy: su primer grupo es «Mañana». */
+  /** Día (YYYY-MM-DD) desde el que se cuenta `luego`, y si es hoy: su primer grupo es «Mañana». */
+  luegoDay = null,
   luegoFromToday = true,
+  luegoCollapsed = false,
   isFetchingLuego = false,
   onSubmit,
   onObjetivosUpdate,
@@ -218,7 +223,6 @@ const TareasTable = ({
 
   const handleCloseActions = () => setActionsMenu(null);
 
-  const desktopHalfScreen = !isMobile && !isArchive;
   const openTarea = !suppressDetailPopup && openTareaId
     ? findTarea(openTareaId)
     : null;
@@ -231,9 +235,6 @@ const TareasTable = ({
           open={!!openTarea}
           onClose={() => setOpenTareaId(null)}
           tarea={openTarea}
-          isMobile={isMobile}
-          agendaView={dia ? 'ahora' : 'luego'}
-          desktopHalfScreen={desktopHalfScreen}
           objetivos={objetivos}
           onSubmit={onSubmit}
           onObjetivosUpdate={onObjetivosUpdate}
@@ -295,8 +296,8 @@ const TareasTable = ({
     height: '100%',
   };
 
-  const renderSeccion = ({ key, title, items, rowProps, abierta = false, showStatus }) => {
-    const expanded = seccionesAbiertas[key] ?? abierta;
+  const renderSeccion = ({ key, title, items, rowProps }) => {
+    const expanded = seccionesAbiertas[key];
     return (
       <TaskStatusSection
         title={title}
@@ -305,7 +306,6 @@ const TareasTable = ({
         expanded={expanded}
         onToggle={() => setSeccionesAbiertas((prev) => ({ ...prev, [key]: !expanded }))}
         rowProps={rowProps}
-        showStatus={showStatus}
       />
     );
   };
@@ -380,7 +380,7 @@ const TareasTable = ({
     );
   }
 
-  /** Eventos, retrasadas, pendientes y completadas, en ese orden. */
+  /** Eventos, retrasadas, pendientes, completadas y canceladas, en ese orden. */
   const renderDia = () => {
     const secciones = [
       { key: 'eventos', title: 'Eventos', items: dia.eventos },
@@ -392,6 +392,7 @@ const TareasTable = ({
       },
       { key: 'pendientes', title: 'Pendientes', items: dia.pendientes },
       { key: 'completadas', title: 'Completadas', items: dia.completadas },
+      { key: 'canceladas', title: 'Canceladas', items: dia.canceladas },
     ];
     const todas = secciones.flatMap(({ items }) => items);
     if (sinSecciones && todas.length > 0) {
@@ -404,16 +405,33 @@ const TareasTable = ({
     return renderSecciones(secciones, isFetching ? renderCargando() : renderVacio('Sin tareas ni eventos este día'));
   };
 
-  /** Lo que viene después: agrupado, el tramo más cercano arranca abierto. */
-  const renderLuego = () => renderSecciones(
-    luego.map(({ key, tareas: items }, index) => ({
-      key,
-      title: getUpcomingGroupCopy(key, { fromToday: luegoFromToday }),
-      items,
-      abierta: index === 0,
-      showStatus: false,
-    })),
-    isFetchingLuego ? renderCargando() : renderVacio('Nada para más adelante'),
+  /** Lo que viene después, siempre en subsecciones plegables. */
+  const renderLuego = () => (
+    <Box sx={listScrollSx}>
+      {luego.length === 0
+        ? (isFetchingLuego ? renderCargando() : renderVacio('Nada para más adelante'))
+        : null}
+      <Stack spacing={stackTokens.spacing} sx={{ pb: stackTokens.pb }}>
+        {luego.map(({ key, tareas: items }) => {
+          const title = getUpcomingGroupCopy(key, { fromToday: luegoFromToday });
+          const expanded = seccionesAbiertas[key] ?? !luegoCollapsed;
+          const sectionDay = key === 'siguiente' && luegoDay ? addDays(parseAPIDate(luegoDay), 1) : undefined;
+          return (
+            <TaskGroupSection
+              key={key}
+              title={title}
+              count={items.length}
+              isMobile={isMobile}
+              collapsible
+              expanded={expanded}
+              onToggle={() => setSeccionesAbiertas((prev) => ({ ...prev, [key]: !expanded }))}
+            >
+              <TaskList floating label={title} tareas={items} rowProps={{ ...commonRowProps, sectionDay }} />
+            </TaskGroupSection>
+          );
+        })}
+      </Stack>
+    </Box>
   );
 
   const renderContenido = () => {

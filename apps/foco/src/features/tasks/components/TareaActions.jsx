@@ -4,21 +4,17 @@ import { DeleteConfirmDialog } from '@shared/components/common/SystemButtons';
 import { taskFormActionButtonSx } from '@shared/components/forms/tareaFormUi';
 import { getTareaActions } from './tareaActionList';
 
-/** Barra de acciones de una tarea: todos los iconos del mismo tamaño, repartidos en el ancho. */
+/** Barra de acciones de una tarea: todos los iconos del mismo tamaño. `form`: centrada en el formulario. */
 export default function TareaActions({ variant = 'full', ...props }) {
   const [confirming, setConfirming] = useState(null);
   const actions = getTareaActions(props);
-  const spread = variant === 'full' && actions.length > 4;
 
   return (
     <Box
       sx={{
         display: 'flex',
         alignItems: 'center',
-        justifyContent: spread ? 'space-between' : 'center',
-        gap: spread ? 0 : 1,
-        maxWidth: 440,
-        mx: 'auto',
+        ...(variant === 'form' ? { justifyContent: 'center', gap: 1 } : null),
       }}
     >
       {actions.map(({

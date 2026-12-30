@@ -5,7 +5,7 @@ import { addDays, addWeeks, endOfDay, endOfWeek, startOfDay, startOfWeek } from 
 import { es } from 'date-fns/locale';
 import { CADENCIA_WEEK_STARTS_ON } from '@shared/habits';
 import { useSnackbar } from 'notistack';
-import { normalizeTaskList } from '@shared/utils/taskListUtils';
+import { dedupeTasksById, normalizeTaskList } from '@shared/utils/taskListUtils';
 import { getTasksForDay } from '@shared/utils/agendaRules';
 import { getNormalizedToday } from '@shared/utils/dateUtils';
 import { fetchTasksForAgendaRange } from '../api/tasksApi';
@@ -227,8 +227,13 @@ export function useTasksForCalendar(selectedDate, viewMode = 'week') {
 /** Las tareas y eventos del día, sin duplicados de serie. Se deduplica por día: en toda la semana, el
  * ancla de una serie taparía sus otras instancias. */
 function selectDay(docs, day) {
-  const ofDay = new Set(Object.values(getTasksForDay(docs, day)).flat());
-  return getTasksForDay(normalizeTaskList(docs.filter((task) => ofDay.has(task))), day);
+  // Las canceladas van aparte: una no puede ocupar el lugar de otra instancia de su serie
+  const { canceladas, ...activas } = getTasksForDay(docs, day);
+  const ofDay = new Set(Object.values(activas).flat());
+  return {
+    ...getTasksForDay(normalizeTaskList(docs.filter((task) => ofDay.has(task))), day),
+    canceladas: dedupeTasksById(canceladas),
+  };
 }
 
 /**
