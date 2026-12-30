@@ -435,6 +435,29 @@ export const rutinaRoutineGroupPillSx = {
   bgcolor: 'transparent',
 };
 
+/**
+ * Carrusel de Tareas extendido: el mismo outline del pill, estirado en alto.
+ * El radio es la mitad del alto del pill colapsado (58px), para conservar su curva.
+ */
+export const rutinaExpandedPillSx = {
+  ...rutinaRoutineGroupPillSx,
+  width: '100%',
+  borderRadius: '29px',
+  overflow: 'hidden',
+};
+
+/** Cabecera sin tinte ni divisor, con alto suficiente para no caer en la curva. */
+export const rutinaExpandedPillHeaderSx = {
+  flexShrink: 0,
+  height: 44,
+  minHeight: 44,
+  maxHeight: 44,
+  pl: 2.5,
+  pr: 0.75,
+  borderBottom: 0,
+  bgcolor: 'transparent',
+};
+
 /** Alto fijo del título: la mitad queda dentro del pill y el cuerpo la recupera. */
 const ROUTINE_LABEL_HEIGHT_PX = 14;
 

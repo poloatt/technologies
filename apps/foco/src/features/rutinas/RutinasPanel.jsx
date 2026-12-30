@@ -4,7 +4,8 @@ import AddOutlined from '@mui/icons-material/AddOutlined';
 import TuneOutlined from '@mui/icons-material/TuneOutlined';
 import UnfoldLessIcon from '@mui/icons-material/UnfoldLess';
 import { HubSectionHeader } from '@shared/components/hub';
-import { hubHeaderSlotButtonSx, hubSectionShellSx } from '@shared/styles/hubSectionStyles';
+import { hubHeaderSlotButtonSx } from '@shared/styles/hubSectionStyles';
+import { rutinaExpandedPillHeaderSx, rutinaExpandedPillSx } from '@shared/styles/rutinaPageStyles';
 import { dispatchOpenHabitsManager } from '../habits/manager';
 import useEnsureTodayRutina from './hooks/useEnsureTodayRutina';
 import RutinaDayFeed from './views/feed/RutinaDayFeed';
@@ -28,17 +29,16 @@ export default function RutinasPanel({ onCollapse }) {
       component="section"
       aria-label="Rutinas"
       sx={{
-        ...hubSectionShellSx,
+        ...rutinaExpandedPillSx,
         flex: 1,
         minHeight: 0,
-        mb: 0,
         display: 'flex',
         flexDirection: 'column',
       }}
     >
       <HubSectionHeader
         title="Rutinas"
-        headerSx={{ pr: 0.5, flexShrink: 0 }}
+        headerSx={rutinaExpandedPillHeaderSx}
         trailing={(
           <Box sx={{ display: 'flex', flexShrink: 0, color: 'text.secondary' }}>
             <PanelAction label="Personalizar hábitos" onClick={() => dispatchOpenHabitsManager()} Icon={TuneOutlined} />
