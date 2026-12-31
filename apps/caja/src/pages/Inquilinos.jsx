@@ -9,7 +9,6 @@ import ContratoForm from '../propiedades/contratos/ContratoForm';
 import { buildContratoInitialDataForInquilino } from '../propiedades/contratos/buildContratoInitialDataForInquilino';
 import { useFormManager } from '@shared/context/FormContext';
 import useResponsive from '@shared/hooks/useResponsive';
-import { PropiedadesSectionNav } from '../propiedades';
 import { cajaPageLayoutSx } from '../navigation/cajaPageLayoutSx';
 
 export function Inquilinos({ embedded = false } = {}) {
@@ -192,8 +191,6 @@ export function Inquilinos({ embedded = false } = {}) {
         flexDirection: 'column',
         gap: 0,
       }}>
-        {!embedded && <PropiedadesSectionNav variant="strip" />}
-
         {/* Filtros de grupos */}
 
         <Box

@@ -14,13 +14,9 @@ import {
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
   getCajaBranchPages,
-  getFinanzasBranchPages,
-  getInventarioBranchPages,
-  getPropiedadesBranchPages,
   isPathActive,
 } from '@shared/navigation/appNavResolver';
 import { DynamicIcon } from '@shared/components/common/DynamicIcon';
-import useResponsive from '@shared/hooks/useResponsive';
 import { useCajaSectionStats } from './useCajaSectionStats';
 import {
   hubSectionBodySx,
@@ -44,7 +40,7 @@ function formatCount(count, loading) {
 }
 
 /**
- * Navegación por secciones de una rama Atta (hub o strip), mismo patrón Propiedades/Finanzas.
+ * Tarjetas del hub de una rama Caja (Finanzas, Propiedades, Inventario).
  */
 export default function CajaBranchSectionNav({
   branchId,
@@ -53,45 +49,30 @@ export default function CajaBranchSectionNav({
   hubSectionExtras = {},
   hubSectionCards = {},
   hubExcludePageIds = [],
-  stripPages,
   ariaLabel,
-  variant = 'hub',
 }) {
   const navigate = useNavigate();
   const { pathname } = useLocation();
-  const { isMobile } = useResponsive();
   const { counts, loading } = useCajaSectionStats(statsEndpoints);
 
-  const pages = useMemo(() => {
-    if (variant === 'strip') {
-      if (stripPages) {
-        return typeof stripPages === 'function' ? stripPages() : stripPages;
-      }
-      if (branchId === 'propiedades') return getPropiedadesBranchPages();
-      if (branchId === 'inventario') return getInventarioBranchPages();
-      return getFinanzasBranchPages();
-    }
-    return getCajaBranchPages(branchId);
-  }, [branchId, variant, stripPages]);
+  const pages = useMemo(() => getCajaBranchPages(branchId), [branchId]);
 
   const activeId = useMemo(
     () => resolveActiveSectionId(pathname, pages),
     [pathname, pages],
   );
 
-  const isStrip = variant === 'strip';
-
   const hubPages = useMemo(() => {
-    if (isStrip || !hubExcludePageIds?.length) return pages;
+    if (!hubExcludePageIds?.length) return pages;
     const exclude = new Set(hubExcludePageIds);
     return pages.filter((page) => !exclude.has(page.id));
-  }, [pages, isStrip, hubExcludePageIds]);
+  }, [pages, hubExcludePageIds]);
 
-  const usesHubCardLayout = !isStrip && (
+  const usesHubCardLayout = (
     branchId === 'finanzas' || branchId === 'propiedades' || branchId === 'inventario'
   );
   // Página principal (Finanzas): en desktop las secciones van en columna, a ancho completo.
-  const stackHubSections = !isStrip && branchId === 'finanzas';
+  const stackHubSections = branchId === 'finanzas';
 
   const hubStackSx = {
     display: 'flex',
@@ -199,8 +180,8 @@ export default function CajaBranchSectionNav({
     const isActive = page.id === activeId;
     const disabled = page.isUnderConstruction;
     const countLabel = formatCount(counts[page.id], loading);
-    const HubCard = !isStrip ? hubSectionCards[page.id] : null;
-    const HubExtra = !isStrip && !HubCard ? hubSectionExtras[page.id] : null;
+    const HubCard = hubSectionCards[page.id];
+    const HubExtra = !HubCard ? hubSectionExtras[page.id] : null;
 
     if (HubCard) {
       const HubCardComponent = HubCard;
@@ -255,13 +236,12 @@ export default function CajaBranchSectionNav({
             onClick={() => handleNavigate(page)}
             disabled={disabled}
             sx={
-              isFinanzasHub && !isStrip
+              isFinanzasHub
                 ? { ...hubSectionHeaderSx, height: '100%', flex: 1 }
                 : {
                     height: '100%',
-                    flex: isFinanzasHub ? 1 : undefined,
-                    px: isStrip ? 1.25 : 1.5,
-                    py: isStrip ? 1 : 1.5,
+                    px: 1.5,
+                    py: 1.5,
                     display: 'flex',
                     alignItems: 'stretch',
                     justifyContent: 'flex-start',
@@ -273,7 +253,7 @@ export default function CajaBranchSectionNav({
             disabled,
             meta,
             countLabel,
-            compact: isStrip,
+            compact: false,
           })}
           </CardActionArea>
         </Card>
@@ -281,8 +261,6 @@ export default function CajaBranchSectionNav({
     );
   };
 
-  // En mobile las pages viven en BottomNavigation; el strip duplicaría el footer.
-  if (isStrip && isMobile) return null;
   if (pages.length === 0) return null;
 
   const renderSectionGroup = (sectionPages) => {
@@ -322,29 +300,10 @@ export default function CajaBranchSectionNav({
       aria-label={ariaLabel}
       sx={{
         width: '100%',
-        mb: isStrip ? 2 : 3,
+        mb: 3,
       }}
     >
-      {isStrip ? (
-        <Box
-          sx={{
-            display: 'flex',
-            gap: 1,
-            overflowX: 'auto',
-            pb: 0.5,
-            scrollbarWidth: 'none',
-            '&::-webkit-scrollbar': { display: 'none' },
-          }}
-        >
-          {pages.map((page) => (
-            <Box key={page.id} sx={{ minWidth: { xs: 200, sm: 220 }, maxWidth: 280, flex: '0 0 auto' }}>
-              {renderCard(page)}
-            </Box>
-          ))}
-        </Box>
-      ) : (
-        renderSectionGroup(hubPages)
-      )}
+      {renderSectionGroup(hubPages)}
     </Box>
   );
 }

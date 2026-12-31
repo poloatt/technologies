@@ -4,7 +4,7 @@ Módulo de dinero: transacciones, cuentas, monedas, recurrente, inversiones, con
 
 ## Estructura
 
-- `FinanzasSectionNav.jsx` — navegación hub / strip
+- `FinanzasSectionNav.jsx` — tarjetas del hub
 - `finanzasSectionMeta.js`, `finanzasStatsEndpoints.js`, `finanzasDeepLink.js`
 - `hub/` — tarjetas del hub (`*HubSection.jsx`); registradas en `@/hub/config/attaHubBranchConfig`
 - `transacciones/`, `cuentas/`, `monedas/`, `recurrente/`, `conexiones/` — dominio y formularios

@@ -1,4 +1,4 @@
-/** Textos de apoyo para la rama Inventario (hub y strip). */
+/** Textos de apoyo para la rama Inventario (hub). */
 
 export const INVENTARIO_SECTION_META = {
   inventario: {

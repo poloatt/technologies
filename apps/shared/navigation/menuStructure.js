@@ -5,8 +5,8 @@ import { TIEMPO_ICON_KEYS, TIEMPO_MODULE_ICON_KEY } from './tiempoIconKeys.js';
 /**
  * Niveles de navegación:
  * - App (Caja/Pulso/Foco): cambio en sidebar / AppsButton
- * - Branch (solo Caja): Finanzas, Propiedades e Inventario, hermanas
- * - Page: destinos de la rama activa (toolbar centro en desktop, footer en móvil)
+ * - Hub (solo Caja): Finanzas, única raíz; Propiedades e Inventario se abren desde sus tarjetas
+ * - Page: secciones de la app (Pulso/Foco) o destinos de cada hub de Caja
  * - Subpage (opcional): hijos de una page (p. ej. recurrentes bajo Transacciones), fuera del chrome
  */
 export const modulos = [
@@ -63,7 +63,7 @@ export const modulos = [
         title: 'Inventario',
         icon: 'inventario',
         path: '/propiedades/inventario',
-        canAdd: true,
+        // Sin canAdd: el alta necesita saber la ubicación, se elige en las hijas.
         subItems: [
           {
             id: 'inventario-en-propiedades',

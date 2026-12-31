@@ -56,7 +56,7 @@ export default function XxxHubSection() {
 ```
 
 4. **Registro:** `page.id: XxxHubSection` en `hub/config/attaHubBranchConfig.js` → `hubSectionCards`.
-5. **Toolbar:** si la navegación es solo in-page, añadir `page.id` a `*_TOOLBAR_EXCLUDE_PAGE_IDS` en `appNavResolver.js`.
+5. **Sin menús:** Caja no tiene pestañas ni tiras. Finanzas es la raíz y todo se abre desde tarjetas; «atrás» se define en `resolveCajaBranchHubPath` (`appNavResolver.js`). El toolbar centro es solo para popups de Finanzas.
 6. **Stats (opcional):** endpoint en `*StatsEndpoints.js` solo para tarjetas genéricas sin componente custom.
 
 ## Widgets compartidos entre ramas

@@ -1,8 +1,6 @@
 import { lazy, Suspense, useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { Box, Button, CircularProgress, Skeleton, Typography } from '@shared/utils/materialImports';
-import BranchFinanzasSectionNav from '../finanzas/BranchFinanzasSectionNav';
 import { useCajaSetup } from '../atta/useCajaSetup';
-import { useFinanzasBranch } from '../finanzas/useFinanzasBranch';
 import TransaccionTable from '../finanzas/transacciones/TransaccionTable';
 import TransaccionesFlujoVisual from '../finanzas/transacciones/TransaccionesFlujoVisual';
 import { useTransaccionesList } from '../finanzas/transacciones/useTransaccionesList';
@@ -14,6 +12,7 @@ import clienteAxios from '@shared/config/axios';
 import { useSnackbar } from 'notistack';
 import { useValuesVisibility } from '@shared/context/ValuesVisibilityContext';
 import { useLocation, useSearchParams } from 'react-router-dom';
+import { clearHistoryUserState } from '../atta/cajaHistory';
 import { cajaPageLayoutSx } from '../navigation/cajaPageLayoutSx';
 
 const loadTransaccionForm = () => import('../finanzas/transacciones/TransaccionForm');
@@ -75,7 +74,6 @@ export function Transacciones() {
   const { openSetup } = useCajaSetup();
   const [searchParams] = useSearchParams();
   const cuentaFilterId = searchParams.get('cuenta');
-  const { branchId } = useFinanzasBranch();
   const [preset, setPreset] = useState(DEFAULT_PERIOD_PRESET);
   const periodRange = useMemo(() => getPeriodRange(preset), [preset]);
   const sentinelRef = useRef(null);
@@ -214,7 +212,7 @@ export function Transacciones() {
   useEffect(() => {
     if (location.state?.openAdd) {
       handleOpenForm();
-      window.history.replaceState({}, document.title);
+      clearHistoryUserState();
     }
   }, [location.state, handleOpenForm]);
 
@@ -272,7 +270,6 @@ export function Transacciones() {
 
   return (
     <Box sx={{ ...cajaPageLayoutSx, position: 'relative', minHeight: '80vh', bgcolor: 'background.default' }}>
-      <BranchFinanzasSectionNav branchId={branchId} variant="strip" />
       <TransaccionesFlujoVisual
         density="page"
         cuentaId={cuentaFilterId}

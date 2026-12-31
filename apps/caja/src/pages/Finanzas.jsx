@@ -1,5 +1,5 @@
 import React, { lazy, Suspense, useEffect, useState, useCallback } from 'react';
-import { Box } from '@mui/material';
+import { Box, Typography } from '@mui/material';
 import { useNavigate } from 'react-router-dom';
 import { CommonForm } from '@shared/components/common';
 import clienteAxios from '@shared/config/axios';
@@ -8,6 +8,9 @@ import { useAPI } from '@shared/hooks/useAPI';
 import { FinanzasSectionNav } from '../finanzas';
 import { FinanzasHubPeriodProvider } from '../finanzas/hub/finanzasHubPeriod';
 import FinanzasHubPeriodBar from '../finanzas/hub/FinanzasHubPeriodBar';
+import FinanzasPropiedadesHubSection from '../finanzas/hub/FinanzasPropiedadesHubSection';
+import { InventarioHubSection } from '../inventario/hub';
+import { hubEyebrowSx } from '@shared/tipografia';
 import { cajaPageLayoutSx } from '../navigation/cajaPageLayoutSx';
 
 const TransaccionForm = lazy(() => import('../finanzas/transacciones/TransaccionForm'));
@@ -153,8 +156,28 @@ export default function Finanzas() {
 
       <FinanzasHubPeriodProvider>
         <FinanzasHubPeriodBar />
-        <FinanzasSectionNav variant="hub" />
+        <FinanzasSectionNav />
       </FinanzasHubPeriodProvider>
+
+      {/* Fuera del provider: el período no afecta a los bienes. */}
+      <Box
+        component="nav"
+        aria-labelledby="hub-patrimonio"
+        sx={{
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 1.5,
+          width: '100%',
+          '& .hub-section-card': { minHeight: 'auto', height: 'auto' },
+          '& .hub-section-body': { minHeight: 'auto', flex: '0 1 auto' },
+        }}
+      >
+        <Typography id="hub-patrimonio" component="h2" sx={{ ...hubEyebrowSx, mb: 0 }}>
+          Patrimonio
+        </Typography>
+        <FinanzasPropiedadesHubSection />
+        <InventarioHubSection />
+      </Box>
     </Box>
   );
 }
