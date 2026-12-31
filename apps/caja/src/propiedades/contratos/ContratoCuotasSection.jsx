@@ -22,8 +22,7 @@ import {
   StyledCuotasTextField, 
   StyledCuotasChip, 
   StyledCuotasIconButton,
-  StyledCuotasCheckbox,
-  FormSection
+  StyledCuotasCheckbox
 } from '@shared/components/common/CommonFormStyles';
 import { useResponsive } from '@shared/hooks';
 import { calcularAlquilerMensualPromedio, calcularEstadoCuota, generarCuotasMensuales } from './contratoUtils.js';

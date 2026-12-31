@@ -1,9 +1,5 @@
 import React from 'react';
 import {
-  DialogTitle,
-  DialogContent,
-  DialogActions,
-  Button,
   Box,
   Typography,
   Chip,
@@ -12,9 +8,9 @@ import {
   Grid,
   Paper
 } from '@mui/material';
-import { useResponsive } from '@shared/hooks';
 import CommonProgressBar from '@shared/components/common/CommonProgressBar';
-import { GeometricPaper, GeometricModalHeader, EstadoChip, GeometricDialog, EntityDetailSection, EntityDetailGrid, CollapsibleSection, EntityDetailSections } from '@shared/components/common/CommonDetails';
+import { EstadoChip, EntityDetailSection, EntityDetailGrid, CollapsibleSection, EntityDetailSections } from '@shared/components/common/CommonDetails';
+import EmergentWindow from '@shared/components/common/EmergentWindow';
 import CommonActions from '@shared/components/common/CommonActions';
 import {
   Close as CloseIcon,
@@ -60,7 +56,6 @@ const ContratoDetail = ({
   onDelete,
   relatedData = {} 
 }) => {
-  const { isMobile, theme } = useResponsive();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -407,37 +402,31 @@ const ContratoDetail = ({
   ]);
 
   return (
-    <GeometricDialog
+    <EmergentWindow
       open={open}
       onClose={onClose}
       maxWidth="md"
-      fullWidth
-      fullScreen={isMobile}
-      actions={
-        <CommonActions
-          onEdit={onEdit}
-          onDelete={onDelete}
-          itemName={titulo}
-          size="medium"
-          direction="row"
-          showDelete={true}
-          showEdit={true}
-          disabled={false}
-        />
-      }
+      title={titulo}
+      headerActions={(
+        <>
+          <EstadoChip estado={estado} tipo="CONTRATO" />
+          <CommonActions
+            onEdit={onEdit}
+            onDelete={onDelete}
+            itemName={titulo}
+            size="medium"
+            direction="row"
+            showDelete
+            showEdit
+            disabled={false}
+          />
+        </>
+      )}
     >
-      <GeometricModalHeader
-        icon={ContractIcon}
-        title={titulo}
-        chip={<EstadoChip estado={estado} tipo="CONTRATO" />}
-        onClose={onClose}
-      />
-
-      <DialogContent sx={{ p: 2, pt: 1, backgroundColor: theme.palette.collapseHeader.background }}>
+      <Box sx={{ px: 2, py: 1.5 }}>
         <EntityDetailSections sections={getContratoDetailSections()} />
-      </DialogContent>
-
-    </GeometricDialog>
+      </Box>
+    </EmergentWindow>
   );
 };
 

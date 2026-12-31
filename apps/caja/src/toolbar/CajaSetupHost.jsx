@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { AddOutlined, AutorenewOutlined } from '@mui/icons-material';
 import { SystemButtons } from '@shared/components/common/SystemButtons';
+import { TOOLBAR_ICON_BUTTON_SX } from '@shared/components/common/ToolbarAddButton';
 import SetupPageDialog from '../finanzas/SetupPageDialog.jsx';
 import { MercadoPagoSyncDialog } from '../finanzas/conexiones/index.js';
 import {
@@ -9,16 +10,6 @@ import {
 } from './cajaToolbarSetups.jsx';
 import { useCajaSetup } from './useCajaSetup.js';
 import { CAJA_UNDO_SCOPE } from '../undo/cajaUndoPlan.js';
-
-const commonButtonSx = {
-  width: { xs: 32, sm: 26 },
-  height: { xs: 32, sm: 26 },
-  padding: { xs: 0.25, sm: 0.125 },
-  minWidth: { xs: 32, sm: 26 },
-  minHeight: { xs: 32, sm: 26 },
-  '& .MuiSvgIcon-root': { fontSize: { xs: '1.1rem', sm: '1.1rem' } },
-  '&:hover': { backgroundColor: 'action.hover' },
-};
 
 function dispatchSetupAdd(setup) {
   window.dispatchEvent(new CustomEvent('headerAddButtonClicked', {
@@ -51,7 +42,7 @@ export default function CajaSetupHost() {
         tooltip: 'Sincronizar cuenta',
         color: 'primary.main',
         hoverColor: 'primary.main',
-        buttonSx: commonButtonSx,
+        buttonSx: TOOLBAR_ICON_BUTTON_SX,
         onClick: () => setSyncOpen(true),
       });
     }
@@ -63,7 +54,7 @@ export default function CajaSetupHost() {
         tooltip: 'Detectar contactos desde Mercado Pago',
         color: 'primary.main',
         hoverColor: 'primary.main',
-        buttonSx: commonButtonSx,
+        buttonSx: TOOLBAR_ICON_BUTTON_SX,
         onClick: () => window.dispatchEvent(new CustomEvent('contactosBackfillRequested')),
       });
     }
@@ -75,14 +66,14 @@ export default function CajaSetupHost() {
         tooltip: `Nueva ${openSetup.title?.toLowerCase?.() || 'entrada'}`,
         color: 'primary.main',
         hoverColor: 'primary.main',
-        buttonSx: commonButtonSx,
+        buttonSx: TOOLBAR_ICON_BUTTON_SX,
         onClick: () => dispatchSetupAdd(openSetup),
       });
     }
     // El popup tapa la barra: el deshacer también va acá
     return (
       <>
-        <SystemButtons.ScopedUndoButton scope={CAJA_UNDO_SCOPE} buttonSx={commonButtonSx} />
+        <SystemButtons.ScopedUndoButton scope={CAJA_UNDO_SCOPE} buttonSx={TOOLBAR_ICON_BUTTON_SX} />
         {actions.length > 0 && <SystemButtons actions={actions} gap={{ xs: 0.02, sm: 0.1 }} />}
       </>
     );
@@ -104,4 +95,4 @@ export default function CajaSetupHost() {
   );
 }
 
-export { commonButtonSx, dispatchSetupAdd };
+export { dispatchSetupAdd };

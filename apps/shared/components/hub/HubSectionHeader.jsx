@@ -1,6 +1,6 @@
 import React from 'react';
 import { Box, CardActionArea, Typography } from '@mui/material';
-import { ChevronRightOutlined } from '@mui/icons-material';
+import { KeyboardArrowRight } from '@mui/icons-material';
 import { DynamicIcon } from '../common/DynamicIcon';
 import CollapseChevron from '../common/CollapseChevron';
 import {
@@ -32,6 +32,14 @@ export default function HubSectionHeader({
   onToggle,
   'aria-label': ariaLabel,
 }) {
+  // Misma cabecera que las plegables: título a la izquierda, flecha a la derecha
+  const navChevron = (
+    <KeyboardArrowRight
+      fontSize="small"
+      sx={{ flexShrink: 0, color: isActive ? 'primary.main' : 'text.secondary' }}
+    />
+  );
+
   const titleRow = (
     <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, minWidth: 0 }}>
       {iconKey ? (
@@ -49,11 +57,6 @@ export default function HubSectionHeader({
           <Box component="span" sx={hubSectionCountSx}>{count}</Box>
         ) : null}
       </Typography>
-      {onTitleClick ? (
-        <ChevronRightOutlined
-          sx={{ fontSize: 16, color: isActive ? 'primary.main' : 'text.disabled' }}
-        />
-      ) : null}
     </Box>
   );
 
@@ -91,7 +94,7 @@ export default function HubSectionHeader({
           ...mergedHeaderSx,
           position: 'relative',
           width: '100%',
-          justifyContent: 'center',
+          justifyContent: 'flex-start',
           overflow: 'hidden',
         }}
       >
@@ -103,7 +106,8 @@ export default function HubSectionHeader({
               inset: 0,
               display: 'flex',
               alignItems: 'center',
-              justifyContent: 'center',
+              justifyContent: 'flex-start',
+              px: HUB_SECTION.headerPx,
               height: HUB_SECTION.headerHeight,
               minHeight: HUB_SECTION.headerHeight,
               maxHeight: HUB_SECTION.headerHeight,
@@ -136,8 +140,12 @@ export default function HubSectionHeader({
 
   if (onTitleClick) {
     return (
-      <CardActionArea onClick={onTitleClick} sx={mergedHeaderSx}>
+      <CardActionArea
+        onClick={onTitleClick}
+        sx={{ ...hubSectionHeaderSx, justifyContent: 'space-between', ...headerSx }}
+      >
         {titleRow}
+        {navChevron}
       </CardActionArea>
     );
   }

@@ -1,15 +1,10 @@
-import { FONT_FAMILY } from './familias';
 import { FONT_SIZE, FONT_WEIGHT, LETTER_SPACING, LINE_HEIGHT } from './escala';
-import { hingeHeadlineSx } from './hinge';
 
 // ===== TEXTO GENERAL =====
 
-/** Título de página (Movimientos, Dólares, Inversiones…): serif estilo Hinge. */
+/** Título de página o de columna (Ahora, Luego, Movimientos…). Va sobre la variante `subtitle2`. */
 export const pageTitleSx = {
-  ...hingeHeadlineSx,
-  fontFamily: FONT_FAMILY.serif,
-  fontSize: FONT_SIZE['2xl'],
-  color: 'text.primary',
+  fontWeight: FONT_WEIGHT.semibold,
 };
 
 export const sectionTitleSx = {

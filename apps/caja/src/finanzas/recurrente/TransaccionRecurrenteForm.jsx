@@ -1,149 +1,40 @@
 import React, { useState, useEffect } from 'react';
 import {
-  Dialog,
-  DialogTitle,
-  DialogContent,
-  DialogActions,
-  Button,
-  Box,
-  Typography,
-  IconButton,
-  LinearProgress,
-  Fade,
-  ToggleButton,
-  ToggleButtonGroup,
-  TextField,
-  Paper,
-  InputAdornment,
-  Chip,
   Autocomplete,
+  Box,
   FormControl,
+  InputAdornment,
   InputLabel,
-  Select,
   MenuItem,
-  FormControlLabel,
-  Switch
+  Select,
+  TextField,
+  Typography,
 } from '@mui/material';
-import { styled, alpha } from '@shared/utils/materialImports';
-import { FORM_HEIGHTS } from '@shared/config/uiConstants';
 import {
-  Close as CloseIcon,
-  AttachMoney as MoneyIcon,
-  CalendarToday as CalendarIcon,
-  Description as DescriptionIcon,
-  Home as HomeIcon,
-  AccountBalance as BankIcon,
-  Category as CategoryIcon,
-  AutorenewOutlined as RecurrentIcon,
-  Add as AddIcon,
-  Remove as RemoveIcon,
-  CheckCircle as CheckCircleIcon,
-  Pending as PendingIcon,
-  Autorenew as AutorenewIcon,
+  AccountBalanceOutlined as CuentaIcon,
+  AutorenewOutlined as RecurrenteIcon,
+  CalendarTodayOutlined as FechaIcon,
+  HomeOutlined as PropiedadIcon,
+  PaymentsOutlined as MontoIcon,
 } from '@mui/icons-material';
+import {
+  FormWindow,
+  TareaFormRow,
+  TareaFormSwitch,
+  TareaFormTipoSelector,
+  TareaFormTitleField,
+} from '@shared/components/forms/tareaFormUi';
 import { CommonDate } from '@shared/components/common/CommonDate';
 import clienteAxios from '@shared/config/axios';
+import CategoriaPicker from '../transacciones/CategoriaPicker';
 import { getCategoriasPorTipo } from '../transacciones/categoriasConstants';
 
-const StyledDialog = styled(Dialog)(({ theme }) => ({
-  '& .MuiDialog-paper': {
-    borderRadius: 0,
-    backgroundColor: theme.palette.background.default,
-    backgroundImage: 'none',
-    [theme.breakpoints.down('sm')]: {
-      margin: 0,
-      maxHeight: '100%',
-      height: '100%',
-      width: '100%',
-      maxWidth: '100%'
-    },
-    [theme.breakpoints.up('sm')]: {
-      minWidth: '600px',
-      maxWidth: '800px'
-    }
-  }
-}));
-
-const StyledTextField = styled(TextField)(({ theme }) => ({
-  '& .MuiOutlinedInput-root': {
-    borderRadius: 0,
-    height: FORM_HEIGHTS.input,
-    backgroundColor: theme.palette.background.default,
-    '& fieldset': {
-      borderColor: theme.palette.divider
-    }
-  },
-  '& .MuiInputLabel-root': {
-    transform: 'translate(14px, -9px) scale(0.75)',
-    '&.Mui-focused, &.MuiFormLabel-filled': {
-      transform: 'translate(14px, -9px) scale(0.75)'
-    }
-  },
-  '& .MuiInputLabel-shrink': {
-    transform: 'translate(14px, -9px) scale(0.75)'
-  }
-}));
-
-const StyledToggleButton = styled(ToggleButton)(({ theme }) => ({
-  borderRadius: 0,
-  padding: theme.spacing(1),
-  flex: 1,
-  display: 'flex',
-  flexDirection: 'row',
-  alignItems: 'center',
-  gap: theme.spacing(1),
-  backgroundColor: theme.palette.background.paper,
-  borderColor: theme.palette.divider,
-  color: theme.palette.text.secondary,
-  height: FORM_HEIGHTS.input,
-  '& .MuiSvgIcon-root': {
-    fontSize: 18
-  },
-  '&.Mui-selected': {
-    backgroundColor: props => {
-      if (props.value === 'INGRESO') return 'rgba(90, 155, 95, 0.15)';
-      if (props.value === 'EGRESO') return alpha(theme.palette.error.main, 0.15);
-      return 'inherit';
-    },
-    color: props => {
-      if (props.value === 'INGRESO') return '#5a9b5f';
-      if (props.value === 'EGRESO') return theme.palette.error.main;
-      return 'inherit';
-    },
-    '&:hover': {
-      backgroundColor: props => {
-        if (props.value === 'INGRESO') return 'rgba(90, 155, 95, 0.25)';
-        if (props.value === 'EGRESO') return alpha(theme.palette.error.main, 0.25);
-        return 'inherit';
-      }
-    }
-  },
-  '&:hover': {
-    backgroundColor: theme.palette.action.hover
-  }
-}));
+const TIPO_OPTIONS = [
+  { value: 'INGRESO', label: 'Ingreso' },
+  { value: 'EGRESO', label: 'Egreso' },
+];
 
 const CATEGORIAS = getCategoriasPorTipo('EGRESO');
-
-const CategoryChip = styled(Chip)(({ theme }) => ({
-  borderRadius: 0,
-  height: FORM_HEIGHTS.input,
-  width: '100%',
-  transition: 'all 0.2s ease',
-  backgroundColor: 'transparent',
-  border: 'none',
-  '& .MuiChip-icon': {
-    margin: 0,
-    fontSize: 18,
-    transition: 'color 0.2s ease'
-  },
-  '& .MuiChip-label': {
-    display: 'none'
-  },
-  '&:hover': {
-    backgroundColor: 'transparent'
-  }
-}));
 
 const TransaccionRecurrenteForm = ({
   open,
@@ -278,355 +169,144 @@ const TransaccionRecurrenteForm = ({
   };
 
   return (
-    <StyledDialog
+    <FormWindow
       open={open}
-      onClose={!isSaving ? onClose : undefined}
-      maxWidth="md"
-      fullWidth
+      onClose={onClose}
+      onSubmit={handleSubmit}
+      title={isEditing ? 'Editar transacción recurrente' : 'Nueva transacción recurrente'}
+      saveLabel={isEditing ? 'Actualizar' : 'Guardar'}
+      saving={isSaving}
+      bodySx={{ gap: 0.5 }}
     >
-      <Box sx={{ position: 'relative' }}>
-        <DialogTitle sx={{ px: 3, py: 2 }}>
-          <Box sx={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between'
-          }}>
-            <Typography variant="h6" sx={{ 
-              color: isSaving ? 'text.secondary' : 'text.primary' 
-            }}>
-              {isEditing ? 'Editar Transacción Recurrente' : 'Nueva Transacción Recurrente'}
-            </Typography>
-            <IconButton
-              onClick={onClose}
-              size="small"
-              sx={{ 
-                color: 'text.secondary',
-                borderRadius: 0
-              }}
-              disabled={isSaving}
-            >
-              <CloseIcon sx={{ fontSize: 18 }} />
-            </IconButton>
-          </Box>
-        </DialogTitle>
+      <TareaFormTipoSelector
+        value={formData.tipo}
+        options={TIPO_OPTIONS}
+        onChange={(value) => handleChange('tipo', value)}
+        sx={{ mb: 1 }}
+      />
 
-        <Fade in={isSaving}>
-          <LinearProgress 
-            sx={{ 
-              position: 'absolute', 
-              bottom: 0, 
-              left: 0, 
-              right: 0,
-              height: 2
-            }} 
-          />
-        </Fade>
-      </Box>
+      <TareaFormTitleField
+        value={formData.descripcion}
+        onChange={(e) => handleChange('descripcion', e.target.value)}
+        placeholder="Agregar descripción"
+        error={!!errors.descripcion}
+        helperText={errors.descripcion}
+        inputProps={{ 'aria-label': 'Descripción' }}
+      />
 
-      <DialogContent sx={{ px: 3, py: 2 }}>
-        <Box component="form" onSubmit={handleSubmit}>
-          {/* Tipo de Transacción */}
-          <Box sx={{ mb: 2 }}>
-            <ToggleButtonGroup
-              value={formData.tipo}
-              exclusive
-              onChange={(_, value) => value && handleChange('tipo', value)}
-              fullWidth
-              sx={{ 
-                height: FORM_HEIGHTS.input,
-                '& .MuiToggleButton-root': {
-                  flex: 1
-                }
-              }}
-            >
-              <StyledToggleButton value="INGRESO">
-                <AddIcon sx={{ fontSize: 18 }} />
-                <Typography variant="subtitle2">Ingreso</Typography>
-              </StyledToggleButton>
-              <StyledToggleButton value="EGRESO">
-                <RemoveIcon sx={{ fontSize: 18 }} />
-                <Typography variant="subtitle2">Egreso</Typography>
-              </StyledToggleButton>
-            </ToggleButtonGroup>
-          </Box>
+      <TareaFormRow icon={MontoIcon}>
+        <TextField
+          fullWidth
+          label="Monto"
+          value={formData.monto}
+          onChange={(e) => handleChange('monto', e.target.value)}
+          error={!!errors.monto}
+          helperText={errors.monto}
+          inputProps={{ inputMode: 'decimal' }}
+          InputProps={{
+            startAdornment: selectedCuenta?.moneda && (
+              <InputAdornment position="start">{selectedCuenta.moneda.simbolo}</InputAdornment>
+            ),
+          }}
+        />
+      </TareaFormRow>
 
-          {/* Monto y Frecuencia */}
-          <Box sx={{ 
-            display: 'flex', 
-            gap: 2, 
-            mb: 2,
-            alignItems: 'flex-start'
-          }}>
-            <StyledTextField
-              fullWidth
-              label="Monto"
-              value={formData.monto}
-              onChange={(e) => handleChange('monto', e.target.value)}
-              error={!!errors.monto}
-              helperText={errors.monto}
-              InputProps={{
-                startAdornment: selectedCuenta?.moneda && (
-                  <InputAdornment position="start">
-                    {selectedCuenta.moneda.simbolo}
-                  </InputAdornment>
-                )
-              }}
-            />
-            <FormControl sx={{ minWidth: 200 }}>
-              <InputLabel>Frecuencia</InputLabel>
-              <Select
-                value={formData.frecuencia}
-                onChange={(e) => handleChange('frecuencia', e.target.value)}
-                label="Frecuencia"
-                error={!!errors.frecuencia}
-                sx={{ height: FORM_HEIGHTS.input, borderRadius: 0 }}
-              >
-                <MenuItem value="MENSUAL">Mensual</MenuItem>
-                <MenuItem value="TRIMESTRAL">Trimestral</MenuItem>
-                <MenuItem value="SEMESTRAL">Semestral</MenuItem>
-                <MenuItem value="ANUAL">Anual</MenuItem>
-              </Select>
-            </FormControl>
-          </Box>
-
-          {/* Descripción */}
-          <StyledTextField
-            fullWidth
-            label="Descripción"
-            value={formData.descripcion}
-            onChange={(e) => handleChange('descripcion', e.target.value)}
-            error={!!errors.descripcion}
-            helperText={errors.descripcion}
-            sx={{ mb: 2 }}
-          />
-
-          {/* Cuenta */}
-          <Autocomplete
-            value={selectedCuenta}
-            onChange={(_, newValue) => {
-              setSelectedCuenta(newValue);
-              handleChange('cuenta', newValue?._id || newValue?.id || '');
-            }}
-            options={relatedData?.cuentas || []}
-            getOptionLabel={(option) => `${option?.nombre || ''} - ${option?.tipo || ''}`}
-            renderInput={(params) => (
-              <StyledTextField
-                {...params}
-                label="Cuenta"
-                error={!!errors.cuenta}
-                helperText={errors.cuenta}
-              />
-            )}
-            sx={{ mb: 2 }}
-          />
-
-          {/* Categorías */}
-          <Box sx={{ mt: 2 }}>
-            <Box sx={{ 
-              display: 'flex', 
-              alignItems: 'center', 
-              mb: 1,
-              gap: 1
-            }}>
-              <Typography variant="subtitle2">
-                Categoría
-              </Typography>
-              {formData.categoria && (
-                <Typography variant="caption" color="text.secondary">
-                  {formData.categoria}
-                </Typography>
-              )}
-            </Box>
-            <Box sx={{ 
-              display: 'grid',
-              gridTemplateColumns: {
-                xs: 'repeat(4, 1fr)',
-                sm: 'repeat(8, 1fr)'
-              },
-              gap: 1
-            }}>
-              {CATEGORIAS.map((categoria) => {
-                const CatIcon = categoria.Icon;
-                return (
-                <CategoryChip
-                  key={categoria.valor}
-                  icon={<CatIcon sx={{ fontSize: 18 }} />}
-                  onClick={() => handleChange('categoria', categoria.valor)}
-                  sx={{ 
-                    '& .MuiChip-icon': {
-                      color: formData.categoria === categoria.valor ? 
-                        categoria.color : 
-                        'text.secondary'
-                    },
-                    '&:hover': {
-                      '& .MuiChip-icon': {
-                        color: categoria.color
-                      }
-                    }
-                  }}
-                />
-                );
-              })}
-            </Box>
-          </Box>
-
-          {/* Switch Recurrente */}
-          <Box sx={{ 
-            mt: 2,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'flex-end',
-            gap: 1,
-            borderTop: t => `1px solid ${t.palette.divider}`,
-            pt: 2,
-            mb: 2
-          }}>
-            <Typography variant="body2" color="text.secondary">
-              Configuración de recurrencia
-            </Typography>
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-              <FormControlLabel
-                control={
-                  <Switch
-                    checked={true}
-                    onChange={handleSwitchToSimple}
-                    size="small"
-                  />
-                }
-                label={
-                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-                    <AutorenewIcon sx={{ fontSize: 18, color: 'primary.main' }} />
-                    <Typography variant="caption" color="primary">Activa</Typography>
-                  </Box>
-                }
-                sx={{ 
-                  m: 0,
-                  '& .MuiFormControlLabel-label': {
-                    color: 'text.secondary'
-                  }
-                }}
-              />
-            </Box>
-          </Box>
-
-          {/* Campos específicos de recurrencia */}
-          <Paper sx={{ 
-            p: 2, 
-            bgcolor: 'background.default',
-            border: '1px solid',
-            borderColor: 'divider'
-          }}>
-            <Typography variant="subtitle2" sx={{ mb: 2 }}>
-              Configuración de repetición
-            </Typography>
-            
-            <Box sx={{ 
-              display: 'flex', 
-              gap: 2, 
-              mb: 2
-            }}>
-              <FormControl sx={{ minWidth: 200 }}>
-                <InputLabel>Frecuencia</InputLabel>
-                <Select
-                  value={formData.frecuencia}
-                  onChange={(e) => handleChange('frecuencia', e.target.value)}
-                  label="Frecuencia"
-                  error={!!errors.frecuencia}
-                  sx={{ height: FORM_HEIGHTS.input, borderRadius: 0 }}
-                >
-                  <MenuItem value="MENSUAL">Mensual</MenuItem>
-                  <MenuItem value="TRIMESTRAL">Trimestral</MenuItem>
-                  <MenuItem value="SEMESTRAL">Semestral</MenuItem>
-                  <MenuItem value="ANUAL">Anual</MenuItem>
-                </Select>
-              </FormControl>
-
-              <StyledTextField
-                label="Día del mes"
-                type="number"
-                value={formData.diaDelMes}
-                onChange={(e) => handleChange('diaDelMes', e.target.value)}
-                error={!!errors.diaDelMes}
-                helperText={errors.diaDelMes}
-                inputProps={{ min: 1, max: 31 }}
-                sx={{ width: 120 }}
-              />
-            </Box>
-
-            <Box sx={{ 
-              display: 'flex', 
-              gap: 2
-            }}>
-              <CommonDate
-                fullWidth
-                label="Fecha de inicio"
-                value={formData.fechaInicio ? new Date(formData.fechaInicio) : null}
-                onChange={(newValue) => handleChange('fechaInicio', newValue?.toISOString().split('T')[0])}
-                error={!!errors.fechaInicio}
-                helperText={errors.fechaInicio}
-              />
-              <CommonDate
-                fullWidth
-                label="Fecha de fin (opcional)"
-                value={formData.fechaFin ? new Date(formData.fechaFin) : null}
-                onChange={(newValue) => handleChange('fechaFin', newValue?.toISOString().split('T')[0])}
-                minDate={formData.fechaInicio ? new Date(formData.fechaInicio) : null}
-              />
-            </Box>
-          </Paper>
-
-          {/* Propiedad (opcional) */}
-          {relatedData?.propiedades?.length > 0 && (
-            <Box sx={{ mt: 2 }}>
-              <Autocomplete
-                value={selectedPropiedad}
-                onChange={(_, newValue) => {
-                  setSelectedPropiedad(newValue);
-                  handleChange('propiedad', newValue?._id || newValue?.id || '');
-                }}
-                options={relatedData.propiedades}
-                getOptionLabel={(option) => option?.titulo || ''}
-                renderInput={(params) => (
-                  <StyledTextField
-                    {...params}
-                    label="Propiedad (opcional)"
-                  />
-                )}
-              />
-            </Box>
+      <TareaFormRow icon={CuentaIcon}>
+        <Autocomplete
+          value={selectedCuenta}
+          onChange={(_, newValue) => {
+            setSelectedCuenta(newValue);
+            handleChange('cuenta', newValue?._id || newValue?.id || '');
+          }}
+          options={relatedData?.cuentas || []}
+          getOptionLabel={(option) => `${option?.nombre || ''} - ${option?.tipo || ''}`}
+          renderInput={(params) => (
+            <TextField {...params} label="Cuenta" error={!!errors.cuenta} helperText={errors.cuenta} />
           )}
-        </Box>
-      </DialogContent>
+        />
+      </TareaFormRow>
 
-      <DialogActions sx={{ 
-        px: 3, 
-        py: 2,
-        borderTop: t => `1px solid ${t.palette.divider}`,
-        gap: 1
-      }}>
-        <Button 
-          onClick={onClose} 
-          disabled={isSaving}
-          sx={{ 
-            borderRadius: 0,
-            height: FORM_HEIGHTS.button
-          }}
-        >
-          Cancelar
-        </Button>
-        <Button
-          onClick={handleSubmit}
-          variant="contained"
-          disabled={isSaving}
-          sx={{ 
-            borderRadius: 0,
-            height: FORM_HEIGHTS.button
-          }}
-        >
-          {isSaving ? 'Guardando...' : isEditing ? 'Actualizar' : 'Guardar'}
-        </Button>
-      </DialogActions>
-    </StyledDialog>
+      <CategoriaPicker
+        categorias={CATEGORIAS}
+        value={formData.categoria}
+        onChange={(valor) => handleChange('categoria', valor)}
+        error={errors.categoria}
+      />
+
+      {onSwitchToSimple && (
+        <TareaFormRow icon={RecurrenteIcon} align="center">
+          <TareaFormSwitch
+            checked
+            onChange={handleSwitchToSimple}
+            label="Recurrente"
+            sx={{ width: '100%', justifyContent: 'space-between' }}
+          />
+        </TareaFormRow>
+      )}
+
+      <TareaFormRow icon={onSwitchToSimple ? null : RecurrenteIcon}>
+        <Box sx={{ display: 'flex', gap: 2 }}>
+          <FormControl fullWidth error={!!errors.frecuencia}>
+            <InputLabel id="recurrente-frecuencia">Frecuencia</InputLabel>
+            <Select
+              labelId="recurrente-frecuencia"
+              value={formData.frecuencia}
+              onChange={(e) => handleChange('frecuencia', e.target.value)}
+            >
+              <MenuItem value="MENSUAL">Mensual</MenuItem>
+              <MenuItem value="TRIMESTRAL">Trimestral</MenuItem>
+              <MenuItem value="SEMESTRAL">Semestral</MenuItem>
+              <MenuItem value="ANUAL">Anual</MenuItem>
+            </Select>
+          </FormControl>
+          <TextField
+            fullWidth
+            label="Día del mes"
+            type="number"
+            value={formData.diaDelMes}
+            onChange={(e) => handleChange('diaDelMes', e.target.value)}
+            error={!!errors.diaDelMes}
+            helperText={errors.diaDelMes}
+            inputProps={{ min: 1, max: 31 }}
+          />
+        </Box>
+      </TareaFormRow>
+
+      <TareaFormRow icon={FechaIcon}>
+        <Box sx={{ display: 'flex', gap: 2 }}>
+          <CommonDate
+            label="Fecha de inicio"
+            value={formData.fechaInicio ? new Date(formData.fechaInicio) : null}
+            onChange={(newValue) => handleChange('fechaInicio', newValue?.toISOString().split('T')[0])}
+            error={!!errors.fechaInicio}
+            helperText={errors.fechaInicio}
+          />
+          <CommonDate
+            label="Fecha de fin (opcional)"
+            value={formData.fechaFin ? new Date(formData.fechaFin) : null}
+            onChange={(newValue) => handleChange('fechaFin', newValue?.toISOString().split('T')[0])}
+            minDate={formData.fechaInicio ? new Date(formData.fechaInicio) : null}
+          />
+        </Box>
+      </TareaFormRow>
+
+      {relatedData?.propiedades?.length > 0 && (
+        <TareaFormRow icon={PropiedadIcon}>
+          <Autocomplete
+            value={selectedPropiedad}
+            onChange={(_, newValue) => {
+              setSelectedPropiedad(newValue);
+              handleChange('propiedad', newValue?._id || newValue?.id || '');
+            }}
+            options={relatedData.propiedades}
+            getOptionLabel={(option) => option?.titulo || ''}
+            renderInput={(params) => <TextField {...params} label="Propiedad (opcional)" />}
+          />
+        </TareaFormRow>
+      )}
+
+      {errors.submit ? <Typography variant="caption" color="error">{errors.submit}</Typography> : null}
+    </FormWindow>
   );
 };
 

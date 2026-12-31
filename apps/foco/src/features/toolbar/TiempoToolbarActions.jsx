@@ -6,7 +6,7 @@ import {
   Google as GoogleIcon,
 } from '@mui/icons-material';
 import { SystemButtons } from '@shared/components/common/SystemButtons';
-import { ToolbarAddButton } from '@shared/components/common/ToolbarAddButton';
+import { TOOLBAR_ACTION_BUTTON_SX, ToolbarAddButton } from '@shared/components/common/ToolbarAddButton';
 import { useActionHistory } from '@shared/context/ActionHistoryContext';
 import { useUndoScope } from '@shared/hooks/useScopedUndo';
 import { getIconByKey } from '@shared/navigation/menuIcons';
@@ -42,28 +42,12 @@ export default function TiempoToolbarActions({ section: sectionProp, dense = fal
     return () => window.removeEventListener('selectionChanged', handleSelectionChange);
   }, []);
 
-  const commonButtonSx = useMemo(() => ({
-    width: dense ? { xs: 32, sm: 26 } : { xs: 32, sm: 26 },
-    height: dense ? { xs: 32, sm: 26 } : { xs: 32, sm: 26 },
-    padding: { xs: 0.25, sm: 0.125 },
-    minWidth: { xs: 32, sm: 26 },
-    minHeight: { xs: 32, sm: 26 },
-    color: 'text.secondary',
-    '& .MuiSvgIcon-root': {
-      fontSize: { xs: '1.1rem', sm: '1.1rem' },
-    },
-    '&:hover': {
-      backgroundColor: 'action.hover',
-      color: 'text.primary',
-    },
-  }), [dense]);
-
   const undoAction = useMemo(() => (showUndo ? {
     key: 'undo',
-    icon: <ScopedUndoButton buttonSx={commonButtonSx} scope={undoScope} />,
+    icon: <ScopedUndoButton buttonSx={TOOLBAR_ACTION_BUTTON_SX} scope={undoScope} />,
     label: 'Deshacer última acción',
     tooltip: `Deshacer última acción (${undoCount})`,
-  } : null), [commonButtonSx, showUndo, undoCount, undoScope]);
+  } : null), [showUndo, undoCount, undoScope]);
 
   const actions = useMemo(() => {
     if (section === 'archivo') {
@@ -80,10 +64,10 @@ export default function TiempoToolbarActions({ section: sectionProp, dense = fal
         color: '#fff',
         hoverColor: '#fff',
         buttonSx: {
-          ...commonButtonSx,
+          ...TOOLBAR_ACTION_BUTTON_SX,
           color: '#fff',
           '& .MuiSvgIcon-root': {
-            ...(commonButtonSx['& .MuiSvgIcon-root'] || {}),
+            ...(TOOLBAR_ACTION_BUTTON_SX['& .MuiSvgIcon-root'] || {}),
             color: '#fff',
           },
           '&:hover': {
@@ -105,7 +89,7 @@ export default function TiempoToolbarActions({ section: sectionProp, dense = fal
         color: isTareasAgendaView ? 'primary.main' : 'text.secondary',
         hoverColor: 'primary.main',
         buttonSx: {
-          ...commonButtonSx,
+          ...TOOLBAR_ACTION_BUTTON_SX,
           ...(isTareasAgendaView && {
             bgcolor: 'action.selected',
             '&:hover': { bgcolor: 'action.selected' },
@@ -119,7 +103,7 @@ export default function TiempoToolbarActions({ section: sectionProp, dense = fal
         tooltip: 'Objetivos',
         color: 'text.secondary',
         hoverColor: 'primary.main',
-        buttonSx: commonButtonSx,
+        buttonSx: TOOLBAR_ACTION_BUTTON_SX,
         onClick: () => window.dispatchEvent(new CustomEvent('openObjetivos')),
       }] : []),
       {
@@ -129,7 +113,7 @@ export default function TiempoToolbarActions({ section: sectionProp, dense = fal
         tooltip: 'Eliminar seleccionadas',
         color: 'error.main',
         hoverColor: 'error.main',
-        buttonSx: commonButtonSx,
+        buttonSx: TOOLBAR_ACTION_BUTTON_SX,
         show: hasSelectedItems,
         onClick: () => window.dispatchEvent(new CustomEvent('deleteSelectedTasks')),
       },
@@ -139,7 +123,7 @@ export default function TiempoToolbarActions({ section: sectionProp, dense = fal
       key: 'add',
       icon: (
         <ToolbarAddButton
-          buttonSx={commonButtonSx}
+          buttonSx={TOOLBAR_ACTION_BUTTON_SX}
           aria-label="Nueva tarea"
           onClick={() => window.dispatchEvent(new CustomEvent('addTask'))}
         />
@@ -148,7 +132,7 @@ export default function TiempoToolbarActions({ section: sectionProp, dense = fal
     });
 
     return list;
-  }, [commonButtonSx, hasSelectedItems, isTareasAgendaView, section, tareasPageView, undoAction]);
+  }, [hasSelectedItems, isTareasAgendaView, section, tareasPageView, undoAction]);
 
   if (!section) return null;
   if (actions.length === 0) return null;

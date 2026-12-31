@@ -7,11 +7,10 @@ import {
   IconButton
 } from '@mui/material';
 import { useResponsive } from '@shared/hooks';
+import CollapseChevron from '@shared/components/common/CollapseChevron';
 import CommonProgressBar from '@shared/components/common/CommonProgressBar';
 import {
   MonetizationOnOutlined as MoneyIcon,
-  ExpandMore as ExpandMoreIcon,
-  ExpandLess as ExpandLessIcon,
   CheckCircle as CheckCircleIcon,
   Cancel as CancelIcon,
   Payment as PaymentIcon,
@@ -318,7 +317,7 @@ const EstadoFinanzasContrato = ({
                 setShowCuotas((prev) => !prev);
               }}
             >
-              {showCuotas ? <ExpandLessIcon sx={{ fontSize: '0.75rem' }} /> : <ExpandMoreIcon sx={{ fontSize: '0.75rem' }} />}
+              <CollapseChevron expanded={showCuotas} fontSize="inherit" sx={{ fontSize: '0.75rem' }} />
             </StyledCuotasIconButton>
           </Box>
         </Box>
@@ -401,7 +400,7 @@ const EstadoFinanzasContrato = ({
                     setShowCuotas((prev) => !prev);
                   }}
                 >
-                  {showCuotas ? <ExpandLessIcon sx={{ fontSize: '0.75rem' }} /> : <ExpandMoreIcon sx={{ fontSize: '0.75rem' }} />}
+                  <CollapseChevron expanded={showCuotas} fontSize="inherit" sx={{ fontSize: '0.75rem' }} />
                 </StyledCuotasIconButton>
               </Box>
             </Box>

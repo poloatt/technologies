@@ -3,14 +3,9 @@ import {
   Box,
   Typography,
   Chip,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogContentText,
-  DialogTitle,
-  Button,
 } from '@mui/material';
 import { CommonForm, CommonActions } from '@shared/components/common';
+import { FormWindow } from '@shared/components/forms/tareaFormUi';
 import { AccountListGroup, AccountListRow } from '../hub/AccountListCard.jsx';
 import { 
   AccountBalanceOutlined as BankIcon,
@@ -849,25 +844,19 @@ export function CuentasSetup() {
       {!selectedCuenta && cuentasList}
 
       {/* Diálogo de confirmación para eliminar */}
-      <Dialog
+      <FormWindow
         open={confirmDialogOpen}
+        compact
+        maxWidth="xs"
+        title="Eliminar cuenta"
         onClose={() => setConfirmDialogOpen(false)}
+        onSubmit={confirmDelete}
+        saveLabel="Eliminar"
       >
-        <DialogTitle>Confirmar eliminación</DialogTitle>
-        <DialogContent>
-          <DialogContentText>
-            ¿Está seguro que desea eliminar esta cuenta? Esta acción no se puede deshacer.
-          </DialogContentText>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setConfirmDialogOpen(false)} color="primary">
-            Cancelar
-          </Button>
-          <Button onClick={confirmDelete} color="error" autoFocus>
-            Eliminar
-          </Button>
-        </DialogActions>
-      </Dialog>
+        <Typography variant="body2" color="text.secondary">
+          ¿Eliminar esta cuenta? No se puede deshacer.
+        </Typography>
+      </FormWindow>
 
     </Box>
   );

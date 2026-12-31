@@ -21,3 +21,4 @@ export * from './keyboardAwareFooterSx';
 export { default as TareaFormAttachmentsSection } from './TareaFormAttachmentsSection';
 export { useTareaFormAttachments } from './useTareaFormAttachments';
 export { default as TareaFormPillSelectRenameRow } from './TareaFormPillSelectRenameRow';
+export { default as FormWindow, FormFieldsProvider } from './FormWindow';

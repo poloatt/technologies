@@ -2,38 +2,13 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   Autocomplete,
   Box,
-  Button,
   Checkbox,
   Chip,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
   FormControlLabel,
-  IconButton,
-  Paper,
   TextField,
   Typography,
 } from '@mui/material';
-import { CloseOutlined } from '@mui/icons-material';
-import { FONT_SIZE, FONT_WEIGHT, hubEyebrowSx } from '@shared/tipografia';
-
-function FlatAutocompletePaper(props) {
-  return (
-    <Paper
-      {...props}
-      elevation={0}
-      sx={{
-        borderRadius: 0,
-        border: '1px solid',
-        borderColor: 'divider',
-        bgcolor: 'background.default',
-        backgroundImage: 'none',
-        boxShadow: 'none',
-      }}
-    />
-  );
-}
+import { FormWindow } from '@shared/components/forms/tareaFormUi';
 
 export default function ContactoMergeDialog({
   open,
@@ -82,74 +57,35 @@ export default function ContactoMergeDialog({
   };
 
   return (
-    <Dialog
+    <FormWindow
       open={open}
-      onClose={saving ? undefined : onClose}
+      compact
       maxWidth="xs"
-      fullWidth
-      PaperProps={{
-        elevation: 0,
-        sx: {
-          borderRadius: 0,
-          border: '1px solid',
-          borderColor: 'divider',
-          bgcolor: 'background.default',
-          backgroundImage: 'none',
-          boxShadow: 'none',
-        },
-      }}
+      title="Fusionar contactos"
+      subtitle={`Destino: ${targetContacto?.nombre || ''}`}
+      onClose={onClose}
+      onSubmit={handleConfirm}
+      saveLabel="Fusionar"
+      savingLabel="Fusionando…"
+      saving={saving}
+      disabled={!selectedSources.length}
     >
-      <DialogTitle
-        sx={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          py: 1.25,
-          px: 2,
-          borderBottom: '1px solid',
-          borderColor: 'divider',
-        }}
-      >
-        <Box sx={{ minWidth: 0 }}>
-          <Typography sx={{ ...hubEyebrowSx, color: 'text.secondary' }}>
-            Fusionar contactos
-          </Typography>
-          <Typography
-            noWrap
-            sx={{ fontSize: FONT_SIZE.md, fontWeight: FONT_WEIGHT.semibold, color: 'text.primary' }}
-          >
-            Destino: {targetContacto?.nombre}
-          </Typography>
-        </Box>
-        <IconButton
-          size="small"
-          onClick={onClose}
-          disabled={saving}
-          sx={{ borderRadius: 0, color: 'text.secondary' }}
-        >
-          <CloseOutlined sx={{ fontSize: 16 }} />
-        </IconButton>
-      </DialogTitle>
-
-      <DialogContent sx={{ px: 2, py: 2, display: 'flex', flexDirection: 'column', gap: 1.5 }}>
-        <Typography variant="caption" color="text.secondary" sx={{ fontSize: FONT_SIZE.xs }}>
+        <Typography variant="caption" color="text.secondary">
           Los aliases, identificadores de Mercado Pago y movimientos de los contactos seleccionados
           pasarán a «{targetContacto?.nombre}» y los duplicados se eliminarán.
         </Typography>
 
         {error && (
-          <Typography variant="caption" color="error" sx={{ fontSize: FONT_SIZE.xs }}>
+          <Typography variant="caption" color="error">
             {error}
           </Typography>
         )}
 
         <Autocomplete
           multiple
-          size="small"
           options={options}
           value={selectedSources}
           onChange={(_, value) => setSelectedSources(value)}
-          PaperComponent={FlatAutocompletePaper}
           getOptionLabel={(opt) =>
             `${opt.nombre}${opt.transaccionesCount ? ` (${opt.transaccionesCount})` : ''}`
           }
@@ -164,12 +100,6 @@ export default function ContactoMergeDialog({
                   size="small"
                   variant="outlined"
                   label={opt.nombre}
-                  sx={{
-                    borderRadius: 0,
-                    height: 22,
-                    fontSize: FONT_SIZE.xs,
-                    borderColor: 'divider',
-                  }}
                 />
               );
             })
@@ -179,12 +109,6 @@ export default function ContactoMergeDialog({
               {...params}
               label="Contactos duplicados a absorber"
               placeholder="Buscar contacto..."
-              sx={{
-                '& .MuiOutlinedInput-root': {
-                  borderRadius: 0,
-                  fontSize: FONT_SIZE.sm,
-                },
-              }}
             />
           )}
         />
@@ -205,7 +129,7 @@ export default function ContactoMergeDialog({
                 />
               }
               label={
-                <Typography variant="caption" sx={{ fontSize: FONT_SIZE.xs, color: 'text.secondary' }}>
+                <Typography variant="caption" color="text.secondary">
                   Aplicar la categoría de «{targetContacto?.nombre}» a los movimientos absorbidos
                 </Typography>
               }
@@ -213,33 +137,6 @@ export default function ContactoMergeDialog({
             />
           </Box>
         )}
-      </DialogContent>
-
-      <DialogActions sx={{ px: 2, py: 1.25, borderTop: '1px solid', borderColor: 'divider' }}>
-        <Button
-          onClick={onClose}
-          disabled={saving}
-          color="inherit"
-          size="small"
-          sx={{ borderRadius: 0, fontSize: FONT_SIZE.xs, color: 'text.secondary' }}
-        >
-          Cancelar
-        </Button>
-        <Button
-          onClick={handleConfirm}
-          variant="contained"
-          disabled={saving || !selectedSources.length}
-          size="small"
-          sx={{
-            borderRadius: 0,
-            fontSize: FONT_SIZE.xs,
-            boxShadow: 'none',
-            '&:hover': { boxShadow: 'none' },
-          }}
-        >
-          {saving ? 'Fusionando...' : 'Fusionar'}
-        </Button>
-      </DialogActions>
-    </Dialog>
+    </FormWindow>
   );
 }

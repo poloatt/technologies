@@ -42,6 +42,7 @@ export function TareaFormTipoSelector({
   value,
   onChange,
   options = TASK_FORM_TIPO_EVENTO_TAREA,
+  label = 'Tipo',
   readOnly = false,
   disabled = false,
   sx,
@@ -56,7 +57,7 @@ export function TareaFormTipoSelector({
     return (
       <Typography
         component="span"
-        aria-label={`Tipo: ${selectedOption?.label || ''}`}
+        aria-label={`${label}: ${selectedOption?.label || ''}`}
         sx={{
           ...taskFormTipoFloatingLabelSx,
           ...(disabled ? { opacity: 0.45 } : null),
@@ -71,7 +72,7 @@ export function TareaFormTipoSelector({
   return (
     <Box
       role="group"
-      aria-label="Tipo"
+      aria-label={label}
       sx={{
         display: 'flex',
         flexDirection: 'row',

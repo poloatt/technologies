@@ -1,5 +1,3 @@
-import { APP_GRAY } from '@shared/config/uiConstants';
-import { isCuentaMultimoneda } from './cuentaConstants';
 
 /**
  * Bloques del desglose de saldos según el tipo de cuenta.
@@ -48,29 +46,6 @@ const BLOQUES_POR_TIPO = {
 /** Tipos sin bloque propio usan el desglose genérico. */
 export function getBloquesSaldos(tipoCuenta) {
   return BLOQUES_POR_TIPO[tipoCuenta] || BLOQUES_GENERICOS;
-}
-
-export const COLOR_SALDO_POSITIVO_BASE = APP_GRAY;
-
-/**
- * Cantidad de monedas que incluye una cuenta en el hub: Mercado Pago muestra pesos y USD,
- * las multimoneda tantas como monedas habilitadas, el resto una. Sin cuenta, null.
- */
-export function cantidadMonedasCuenta(cuenta) {
-  if (!cuenta) return null;
-  if (cuenta.tipo === 'MERCADO_PAGO') return 2;
-  if (isCuentaMultimoneda(cuenta)) {
-    return Math.max(1, Array.isArray(cuenta.monedas) ? cuenta.monedas.length : 1);
-  }
-  return 1;
-}
-
-/**
- * Color de lo positivo en los gráficos del hub: con una sola moneda respeta el color que
- * el usuario eligió para ella; con varias va en el gris estándar de la app.
- */
-export function colorSaldoPositivo(cantidadMonedas, colorMoneda, fallbackColor = COLOR_SALDO_POSITIVO_BASE) {
-  return cantidadMonedas === 1 && colorMoneda ? colorMoneda : fallbackColor;
 }
 
 /**

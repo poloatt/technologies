@@ -1,10 +1,9 @@
 import React, { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { addDays } from 'date-fns';
-import { Box, Typography } from '@mui/material';
+import { Box } from '@mui/material';
 import { TASK_HORIZON_COPY } from '@shared/copy/agendaTerminology';
-import { hubSectionTitleSx } from '@shared/styles/hubSectionStyles';
-import { SplitScreen } from '@shared/components/common';
+import { PageTitle, SplitScreen } from '@shared/components/common';
 import { useRutinas } from '../../rutinas/context/RutinasContext.jsx';
 import { getUpcomingItems } from '@shared/utils/recurringTurns';
 import ObjetivosDialogHost from '../../objetivos/ObjetivosDialogHost';
@@ -24,9 +23,7 @@ const TareaDetailPopup = React.lazy(() => import('./TareaDetailPopup'));
 function TaskHorizonColumnHeader({ label }) {
   return (
     <Box sx={{ mb: 1, px: { xs: 0.5, sm: 0 }, flexShrink: 0 }}>
-      <Typography variant="subtitle2" sx={{ ...hubSectionTitleSx, mb: 0 }}>
-        {label}
-      </Typography>
+      <PageTitle component="h6">{label}</PageTitle>
     </Box>
   );
 }

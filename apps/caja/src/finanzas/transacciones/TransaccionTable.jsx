@@ -13,6 +13,13 @@ import {
   Typography,
 } from '@mui/material';
 import { useResponsive } from '@shared/hooks';
+import { ListRow } from '@shared/components/common';
+import {
+  getTaskRowScheduleSx,
+  getTaskRowSx,
+  getTaskRowTitleSx,
+  getTaskSurfaceTokens,
+} from '@shared/styles/taskListStyles';
 import { formatFinanzasMonto, formatFinanzasMontoCompact } from '../formatFinanzasMonto.js';
 import {
   buildTransactionListMeta,
@@ -22,7 +29,6 @@ import {
   getCounterparty,
   getOrigenMetadata,
   hasNetoDistinct,
-  isMercadoPagoOrigen,
   isMpInternalAccountMovement,
   isNeutralLedgerRow,
   isYieldLedgerRow,
@@ -42,17 +48,8 @@ import {
   PendingOutlined as PendingOutlinedIcon,
   AccountBalanceOutlined as AccountIcon,
   PersonOutline as PersonIcon,
-  Receipt,
-  Fastfood,
-  HealthAndSafety,
-  Checkroom as Shirt,
-  LocalBar as Cocktail,
-  DirectionsBus,
-  Devices,
-  MoreHoriz,
   SouthWestRounded,
   NorthEastRounded,
-  AccountBalanceWalletOutlined,
   SwapHorizRounded,
 } from '@mui/icons-material';
 import { FONT_SIZE } from '@shared/tipografia';
@@ -134,19 +131,18 @@ const TransaccionTable = ({
 }) => {
   const [expandedRow, setExpandedRow] = useState(null);
   const { isMobile, theme } = useResponsive();
-  const isAccountDetail = variant === 'accountDetail';
+  const { surfaceBg, hoverBg, layoutDividerColor } = getTaskSurfaceTokens(theme);
   const ledgerRows = variant === 'ledger';
 
   const handleRowClick = (id) => {
     setExpandedRow(expandedRow === id ? null : id);
   };
 
-  const getMontoColor = (transaccion, { internal = false } = {}) => {
-    if (internal) return 'text.disabled';
-    return transaccion.tipo === 'INGRESO'
+  const getMontoColor = (transaccion) => (
+    transaccion.tipo === 'INGRESO'
       ? (transaccion.cuenta?.moneda?.color || 'success.main')
-      : 'error.main';
-  };
+      : 'error.main'
+  );
 
   const formatMonto = (monto, compact = true) => {
     if (!showValues) return '****';
@@ -154,6 +150,12 @@ const TransaccionTable = ({
     return compact
       ? formatFinanzasMontoCompact(monto, { simbolo })
       : formatFinanzasMonto(monto, { simbolo });
+  };
+
+  const formatFechaCorta = (fecha) => {
+    const date = new Date(fecha);
+    if (Number.isNaN(date.getTime())) return '';
+    return date.toLocaleDateString('es-AR', { day: 'numeric', month: 'short' });
   };
 
   const formatFechaFull = (fecha) => {
@@ -186,82 +188,18 @@ const TransaccionTable = ({
   };
 
   const getRowIcon = (transaccion, { internal = false } = {}) => {
-    const common = { sx: { fontSize: 18 } };
-
-    if (internal) {
-      return (
-        <SwapHorizRounded
-          sx={{ ...common.sx, color: 'text.disabled', fontSize: 14 }}
-        />
-      );
-    }
-
-    const mp = isMercadoPagoOrigen(transaccion.origen);
-    if (mp) {
-      return (
-        <AccountBalanceWalletOutlined
-          sx={{
-            ...common.sx,
-            color: transaccion.tipo === 'INGRESO' ? 'success.main' : 'text.secondary',
-          }}
-        />
-      );
-    }
-
-    if (transaccion.tipo === 'INGRESO') {
-      return <SouthWestRounded sx={{ ...common.sx, color: 'success.main' }} />;
-    }
-    if (transaccion.tipo === 'EGRESO') {
-      return <NorthEastRounded sx={{ ...common.sx, color: 'error.main' }} />;
-    }
-
-    const iconProps = { sx: { fontSize: 18, color: 'text.secondary' } };
-    switch (transaccion.categoria) {
-      case 'Contabilidad y Facturas':
-        return <Receipt {...iconProps} />;
-      case 'Comida y Mercado':
-        return <Fastfood {...iconProps} />;
-      case 'Salud y Belleza':
-        return <HealthAndSafety {...iconProps} />;
-      case 'Ropa':
-        return <Shirt {...iconProps} />;
-      case 'Fiesta':
-        return <Cocktail {...iconProps} />;
-      case 'Transporte':
-        return <DirectionsBus {...iconProps} />;
-      case 'Tecnología':
-        return <Devices {...iconProps} />;
-      default:
-        return <MoreHoriz {...iconProps} />;
-    }
+    const iconSx = { flexShrink: 0 };
+    if (internal) return <SwapHorizRounded sx={{ ...iconSx, color: 'text.disabled' }} />;
+    return transaccion.tipo === 'INGRESO'
+      ? <SouthWestRounded titleAccess="Ingreso" sx={{ ...iconSx, color: 'success.main' }} />
+      : <NorthEastRounded titleAccess="Egreso" sx={{ ...iconSx, color: 'text.secondary' }} />;
   };
 
   const simbolo = (t) => t.cuenta?.moneda?.simbolo || '$';
 
   return (
-    <TableContainer
-      sx={{
-        width: '100%',
-        overflowX: 'hidden',
-        backgroundColor: 'transparent',
-        '& .MuiTableCell-root': {
-          border: 'none',
-          py: isAccountDetail ? 1.25 : 1,
-          px: isMobile ? 0.5 : 1.5,
-          fontSize: FONT_SIZE.base,
-          lineHeight: 1.25,
-          whiteSpace: 'normal',
-        },
-        '& .MuiTableRow-root': {
-          borderBottom: '1px solid',
-          borderColor: 'divider',
-        },
-        '& .MuiTableRow-root:last-of-type': {
-          borderBottom: 'none',
-        },
-      }}
-    >
-      <Table size="small" sx={{ width: '100%', tableLayout: 'fixed' }}>
+    <TableContainer sx={{ width: '100%', overflow: 'hidden' }}>
+      <Table size="small" sx={{ width: '100%' }}>
         <TableBody>
           {transacciones.map((transaccion) => {
             const rowId = transaccion.id || transaccion._id;
@@ -291,9 +229,8 @@ const TransaccionTable = ({
                   : titled;
             const counterparty = internal ? null : getCounterparty(transaccion);
             const metaLine = buildTransactionListMeta(transaccion, {
-              includeDate: true,
+              includeDate: false,
             });
-            const mpOrigen = isMercadoPagoOrigen(transaccion.origen);
             const comisionesTotal = getComisionesTotal(transaccion);
             const showNeto = !internal && hasNetoDistinct(transaccion);
             const methodLabel = formatPaymentMethodLabel(
@@ -309,269 +246,85 @@ const TransaccionTable = ({
                   ? 'Pago Mercado Pago'
                   : null;
 
+            const cancelada = transaccion.estado === 'CANCELADA' || transaccion.estado === 'CANCELADO';
+            // Reservas, aportes y otros pasos internos: no son plata que entra o sale.
+            const muted = internal && !yieldRow && dolarNeto == null;
+            const montoColor = cancelada
+              ? 'text.disabled'
+              : (dolarColor || (muted ? 'text.disabled' : getMontoColor(transaccion)));
+            const rowMeta = [
+              cancelada && 'Cancelada',
+              transaccion.estado === 'PENDIENTE' && 'Pendiente',
+              !compactLabel && metaLine,
+            ].filter(Boolean).join(' · ');
+
             return (
               <React.Fragment key={rowId}>
-                <TableRow
+                <ListRow
+                  isMobile={isMobile}
+                  trailingWidth="1%"
                   onClick={() => handleRowClick(rowId)}
                   sx={{
-                    cursor: 'pointer',
-                    transition: 'background-color 0.15s ease',
-                    bgcolor: expanded ? 'action.hover' : 'transparent',
-                    opacity: internal && !yieldRow && dolarNeto == null ? 0.72 : 1,
-                    '&:hover': { bgcolor: 'action.hover', opacity: internal && !yieldRow && dolarNeto == null ? 0.9 : 1 },
+                    ...getTaskRowSx({
+                      theme, isMobile, surfaceBg, hoverBg, layoutDividerColor,
+                    }),
+                    ...(expanded ? { bgcolor: hoverBg } : null),
                   }}
-                >
-                  <TableCell
-                    sx={{
-                      width: '100%',
-                      py: internal ? 0.25 : undefined,
-                    }}
-                  >
-                    {internal ? (
-                      <Box
+                  leading={getRowIcon(transaccion, { internal })}
+                  trailing={(
+                    <Box sx={{ display: 'flex', alignItems: 'baseline', justifyContent: 'flex-end', gap: 1 }}>
+                      <Typography component="span" sx={getTaskRowScheduleSx(isMobile)}>
+                        {formatFechaCorta(transaccion.fecha)}
+                      </Typography>
+                      <Typography
+                        component="span"
                         sx={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: 0.75,
-                          minHeight: 20,
-                        }}
-                      >
-                        <Box
-                          sx={{
-                            width: 16,
-                            height: 16,
-                            borderRadius: 0.5,
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            flexShrink: 0,
-                            bgcolor: 'transparent',
-                          }}
-                        >
-                          {getRowIcon(transaccion, { internal: true })}
-                        </Box>
-                        <Box
-                          sx={{
-                            minWidth: 0,
-                            flex: 1,
-                            display: 'flex',
-                            alignItems: 'baseline',
-                            gap: 0.65,
-                            flexWrap: 'nowrap',
-                            overflow: 'hidden',
-                          }}
-                        >
-                          <Typography
-                            sx={{
-                              fontWeight: 450,
-                              fontSize: FONT_SIZE.sm,
-                              color: 'text.secondary',
-                              lineHeight: 1.15,
-                              whiteSpace: 'nowrap',
-                              overflow: 'hidden',
-                              textOverflow: 'ellipsis',
-                              minWidth: 0,
-                              flex: '0 1 auto',
-                            }}
-                          >
-                            {title}
-                          </Typography>
-                          {!compactLabel && metaLine && (
-                            <Typography
-                              variant="caption"
-                              sx={{
-                                color: 'text.disabled',
-                                fontSize: FONT_SIZE.xs,
-                                lineHeight: 1.15,
-                                overflow: 'hidden',
-                                textOverflow: 'ellipsis',
-                                whiteSpace: 'nowrap',
-                                minWidth: 0,
-                                flex: '0 999 auto',
-                              }}
-                            >
-                              {metaLine}
-                            </Typography>
-                          )}
-                        </Box>
-                        <Typography
-                          sx={{
-                            fontWeight: yieldRow ? 650 : 500,
-                            fontSize: FONT_SIZE.sm,
-                            color: dolarColor || (yieldRow ? getMontoColor(transaccion) : 'text.disabled'),
-                            fontVariantNumeric: 'tabular-nums',
-                            lineHeight: 1.15,
-                            whiteSpace: 'nowrap',
-                            flexShrink: 0,
-                          }}
-                        >
-                          {dolarNeto == null
-                            ? `${amountSign}${simbolo(transaccion)} ${formatMonto(transaccion.monto)}`
-                            : formatUsdList(dolarNeto, showValues)}
-                        </Typography>
-                      </Box>
-                    ) : (
-                    <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.25 }}>
-                      <Box
-                        sx={{
-                          width: 32,
-                          height: 32,
-                          borderRadius: 1,
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
+                          ...getTaskRowTitleSx(isMobile, false, cancelada),
                           flexShrink: 0,
-                          bgcolor: 'action.hover',
-                          mt: 0.15,
+                          minWidth: isMobile ? 72 : 96,
+                          fontWeight: muted ? 400 : 600,
+                          fontVariantNumeric: 'tabular-nums',
+                          color: montoColor,
                         }}
                       >
-                        {getRowIcon(transaccion)}
-                      </Box>
-
-                      <Box sx={{ minWidth: 0, flex: 1 }}>
-                        <Box
-                          sx={{
-                            display: 'flex',
-                            alignItems: 'flex-start',
-                            justifyContent: 'space-between',
-                            gap: 1.5,
-                          }}
-                        >
-                          <Box sx={{ minWidth: 0, flex: 1 }}>
-                            {counterparty?.label && counterparty?.name && (
-                              <Typography
-                                variant="caption"
-                                color="text.secondary"
-                                sx={{ display: 'block', lineHeight: 1.2, mb: 0.15 }}
-                              >
-                                {counterparty.label}
-                              </Typography>
-                            )}
-                            <Typography
-                              sx={{
-                                fontWeight: 560,
-                                fontSize: FONT_SIZE.base,
-                                color: 'text.primary',
-                                lineHeight: 1.3,
-                                overflow: 'hidden',
-                                textOverflow: 'ellipsis',
-                                display: '-webkit-box',
-                                WebkitLineClamp: 2,
-                                WebkitBoxOrient: 'vertical',
-                              }}
-                            >
-                              {title}
-                            </Typography>
-                          </Box>
-
-                          <Box sx={{ textAlign: 'right', flexShrink: 0, minWidth: 88 }}>
-                            <Typography
-                              sx={{
-                                fontWeight: 650,
-                                fontSize: FONT_SIZE.base,
-                                color: getMontoColor(transaccion),
-                                fontVariantNumeric: 'tabular-nums',
-                                whiteSpace: 'nowrap',
-                              }}
-                            >
-                              {transaccion.tipo === 'EGRESO' ? '−' : '+'}
-                              {simbolo(transaccion)} {formatMonto(transaccion.monto)}
-                            </Typography>
-                            {showNeto && (
-                              <Typography
-                                variant="caption"
-                                color="text.secondary"
-                                sx={{ display: 'block', fontVariantNumeric: 'tabular-nums' }}
-                              >
-                                neto {simbolo(transaccion)} {formatMonto(transaccion.montoNeto)}
-                              </Typography>
-                            )}
-                          </Box>
-                        </Box>
-
-                        <Box
-                          sx={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            flexWrap: 'wrap',
-                            gap: 0.75,
-                            mt: 0.5,
-                          }}
-                        >
-                          <Chip
-                            size="small"
-                            label={transaccion.tipo === 'INGRESO' ? 'Ingreso' : 'Egreso'}
-                            sx={{
-                              height: 20,
-                              fontSize: FONT_SIZE.xs,
-                              fontWeight: 600,
-                              borderRadius: 1,
-                              bgcolor:
-                                transaccion.tipo === 'INGRESO'
-                                  ? 'success.main'
-                                  : 'error.main',
-                              color: 'common.white',
-                              opacity: 0.9,
-                              '& .MuiChip-label': { px: 0.75 },
-                            }}
-                          />
-                          {(transaccion.estado === 'PENDIENTE' || transaccion.estado === 'CANCELADA') && (
-                            <Chip
-                              size="small"
-                              label={transaccion.estado === 'PENDIENTE' ? 'Pendiente' : 'Cancelada'}
-                              variant="outlined"
-                              sx={{
-                                height: 20,
-                                fontSize: FONT_SIZE.xs,
-                                fontWeight: 600,
-                                borderRadius: 1,
-                                borderColor: 'divider',
-                                color: 'text.secondary',
-                                '& .MuiChip-label': { px: 0.75 },
-                              }}
-                            />
-                          )}
-                          {mpOrigen && (
-                            <Chip
-                              size="small"
-                              label="MP"
-                              variant="outlined"
-                              sx={{
-                                height: 20,
-                                fontSize: FONT_SIZE.xs,
-                                fontWeight: 600,
-                                borderRadius: 1,
-                                borderColor: 'divider',
-                                color: 'text.secondary',
-                                '& .MuiChip-label': { px: 0.75 },
-                              }}
-                            />
-                          )}
-                          {metaLine && (
-                            <Typography
-                              variant="caption"
-                              color="text.secondary"
-                              sx={{
-                                lineHeight: 1.2,
-                                overflow: 'hidden',
-                                textOverflow: 'ellipsis',
-                                whiteSpace: 'nowrap',
-                                maxWidth: { xs: '58vw', sm: 360 },
-                              }}
-                            >
-                              {metaLine}
-                            </Typography>
-                          )}
-                        </Box>
-                      </Box>
+                        {dolarNeto == null
+                          ? `${amountSign}${simbolo(transaccion)} ${formatMonto(transaccion.monto)}`
+                          : formatUsdList(dolarNeto, showValues)}
+                      </Typography>
                     </Box>
+                  )}
+                >
+                  <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 1, minWidth: 0 }}>
+                    <Typography
+                      component="span"
+                      sx={{
+                        ...getTaskRowTitleSx(isMobile, false, cancelada),
+                        ...(muted && !cancelada ? { color: 'text.secondary' } : null),
+                      }}
+                    >
+                      {title}
+                    </Typography>
+                    {/* El detalle cede el ancho antes que el título */}
+                    {rowMeta && (
+                      <Typography
+                        component="span"
+                        sx={{
+                          ...getTaskRowScheduleSx(isMobile, cancelada),
+                          flex: '0 999 auto',
+                          minWidth: 0,
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                        }}
+                      >
+                        {rowMeta}
+                      </Typography>
                     )}
-                  </TableCell>
-                </TableRow>
+                  </Box>
+                </ListRow>
 
                 {expanded && (
                 <TableRow>
-                  <TableCell sx={{ p: 0 }}>
+                  <TableCell colSpan={2} sx={{ p: 0, borderBottom: 'none' }}>
                       <Box
                         sx={{
                           mx: 1.5,

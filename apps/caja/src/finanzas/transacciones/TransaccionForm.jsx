@@ -1,42 +1,27 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import { Autocomplete, Box, InputAdornment, TextField, Typography } from '@mui/material';
 import {
-  Dialog,
-  DialogTitle,
-  DialogContent,
-  DialogActions,
-  Button,
-  Box,
-  Typography,
-  IconButton,
-  LinearProgress,
-  Fade,
-  ToggleButton,
-  ToggleButtonGroup,
-  TextField,
-  Paper,
-  InputAdornment,
-  Chip,
-  Autocomplete,
-  Switch,
-  FormControlLabel
-} from '@shared/utils/materialImports';
-import { styled } from '@shared/utils/materialImports';
-import { FORM_HEIGHTS } from '@shared/config/uiConstants';
-import CloseIcon from '@mui/icons-material/Close';
-import AddIcon from '@mui/icons-material/Add';
-import RemoveIcon from '@mui/icons-material/Remove';
-import CheckCircleIcon from '@mui/icons-material/CheckCircle';
-import PendingIcon from '@mui/icons-material/Pending';
-import AutorenewIcon from '@mui/icons-material/Autorenew';
+  AccountBalanceOutlined as CuentaIcon,
+  AutorenewOutlined as RecurrenteIcon,
+  CalendarTodayOutlined as FechaIcon,
+  CheckCircleOutlined as EstadoIcon,
+  PaymentsOutlined as MontoIcon,
+  PersonOutlined as ContactoIcon,
+} from '@mui/icons-material';
+import {
+  FormWindow,
+  TareaFormRow,
+  TareaFormSwitch,
+  TareaFormTipoSelector,
+  TareaFormTitleField,
+} from '@shared/components/forms/tareaFormUi';
 import { useSnackbar } from 'notistack';
 import { useRelationalData } from '@shared/hooks/useRelationalData';
 import { CATEGORIAS } from './categoriasConstants';
+import CategoriaPicker from './CategoriaPicker';
 import { TransaccionRecurrenteForm } from '../recurrente';
 import clienteAxios from '@shared/config/axios';
-import { getEstadoColor } from '@shared/components/common/StatusSystem';
-import { alpha } from '@mui/material/styles';
 import { getMonedasFromCuenta, isCuentaMultimoneda } from '../cuentas/cuentaConstants';
-import { FONT_SIZE } from '@shared/tipografia';
 
 const AR_TZ = 'America/Argentina/Buenos_Aires';
 const MONTO_MAX = 1_000_000_000_000;
@@ -80,127 +65,16 @@ const buildInitialFormData = (initialData = {}) => ({
   contacto: getId(initialData.contacto) || ''
 });
 
-const StyledDialog = styled(Dialog)(({ theme }) => ({
-  '& .MuiDialog-paper': {
-    borderRadius: 0,
-    backgroundColor: theme.palette.background.default,
-    backgroundImage: 'none',
-    [theme.breakpoints.down('sm')]: {
-      margin: 0,
-      maxHeight: '100%',
-      height: '100%',
-      width: '100%',
-      maxWidth: '100%'
-    },
-    [theme.breakpoints.up('sm')]: {
-      minWidth: '600px',
-      maxWidth: '800px'
-    }
-  }
-}));
+const TIPO_OPTIONS = [
+  { value: 'INGRESO', label: 'Ingreso' },
+  { value: 'EGRESO', label: 'Egreso' },
+];
 
-// Helper para obtener colores de estados desde StatusSystem
-const getEstadoColorForToggle = (estado) => {
-  if (estado === 'PAGADO') {
-    return getEstadoColor('COMPLETADA', 'TRANSACCION');
-  }
-  if (estado === 'PENDIENTE') {
-    return getEstadoColor('PENDIENTE', 'TRANSACCION');
-  }
-  return null;
-};
-
-const StyledToggleButton = styled(ToggleButton)(({ theme }) => ({
-  borderRadius: 0,
-  padding: theme.spacing(1),
-  flex: 1,
-  display: 'flex',
-  flexDirection: 'row',
-  alignItems: 'center',
-  gap: theme.spacing(1),
-  backgroundColor: theme.palette.background.paper,
-  borderColor: theme.palette.divider,
-  color: theme.palette.text.secondary,
-  height: FORM_HEIGHTS.input,
-  '& .MuiSvgIcon-root': {
-    fontSize: 18
-  },
-  '&.Mui-selected': {
-    backgroundColor: props => {
-      if (props.value === 'INGRESO') return 'rgba(90, 155, 95, 0.15)';
-      if (props.value === 'EGRESO') return alpha(theme.palette.error.main, 0.15);
-      const estadoColor = getEstadoColorForToggle(props.value);
-      if (estadoColor) return alpha(estadoColor, 0.15);
-      return 'inherit';
-    },
-    color: props => {
-      if (props.value === 'INGRESO') return '#5a9b5f';
-      if (props.value === 'EGRESO') return theme.palette.error.main;
-      const estadoColor = getEstadoColorForToggle(props.value);
-      if (estadoColor) return estadoColor;
-      return 'inherit';
-    },
-    '&:hover': {
-      backgroundColor: props => {
-        if (props.value === 'INGRESO') return 'rgba(90, 155, 95, 0.25)';
-        if (props.value === 'EGRESO') return alpha(theme.palette.error.main, 0.25);
-        const estadoColor = getEstadoColorForToggle(props.value);
-        if (estadoColor) return alpha(estadoColor, 0.25);
-        return 'inherit';
-      }
-    }
-  },
-  '&:hover': {
-    backgroundColor: theme.palette.action.hover
-  }
-}));
-
-const CategoryGroup = styled(Paper)(({ theme }) => ({
-  padding: theme.spacing(2),
-  marginBottom: theme.spacing(2),
-  borderRadius: 0,
-  backgroundColor: theme.palette.background.paper
-}));
-
-const CategoryChip = styled(Chip)(({ theme }) => ({
-  borderRadius: 0,
-  height: FORM_HEIGHTS.input,
-  width: '100%',
-  transition: 'all 0.2s ease',
-  backgroundColor: 'transparent',
-  border: 'none',
-  '& .MuiChip-icon': {
-    margin: 0,
-    fontSize: 18,
-    transition: 'color 0.2s ease'
-  },
-  '& .MuiChip-label': {
-    display: 'none'
-  },
-  '&:hover': {
-    backgroundColor: 'transparent'
-  }
-}));
-
-const StyledTextField = styled(TextField)(({ theme }) => ({
-  '& .MuiOutlinedInput-root': {
-    borderRadius: 0,
-    height: FORM_HEIGHTS.input,
-    backgroundColor: theme.palette.background.default,
-    '& fieldset': {
-      borderColor: theme.palette.divider
-    }
-  },
-  '& .MuiInputLabel-root': {
-    transform: 'translate(14px, -9px) scale(0.75)',
-    '&.Mui-focused, &.MuiFormLabel-filled': {
-      transform: 'translate(14px, -9px) scale(0.75)'
-    }
-  },
-  '& .MuiInputLabel-shrink': {
-    transform: 'translate(14px, -9px) scale(0.75)'
-  }
-}));
+const ESTADO_OPTIONS = [
+  { value: 'PAGADO', label: 'Pago' },
+  { value: 'PENDIENTE', label: 'Pendiente' },
+];
+const ESTADO_CANCELADA_OPTION = { value: 'CANCELADA', label: 'Cancelada' };
 
 const RELATED_FIELDS = [
   {
@@ -462,170 +336,75 @@ const TransaccionForm = ({
   }
 
   return (
-    <StyledDialog
+    <FormWindow
       open={open}
-      onClose={!isSaving ? onClose : undefined}
-      maxWidth="md"
-      fullWidth
+      onClose={onClose}
+      onSubmit={handleSubmit}
+      title={isEditing ? 'Editar transacción' : 'Nueva transacción'}
+      saveLabel={isEditing ? 'Actualizar' : 'Guardar'}
+      saving={isSaving}
+      bodySx={{ gap: 0.5 }}
     >
-      <Box sx={{ position: 'relative' }}>
-        <DialogTitle sx={{ px: 3, py: 2 }}>
-          <Box sx={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between'
-          }}>
-            <Typography variant="h6" sx={{ 
-              color: isSaving ? 'text.secondary' : 'text.primary' 
-            }}>
-              {isEditing ? 'Editar Transacción' : 'Nueva Transacción'}
-            </Typography>
-            <IconButton
-              onClick={onClose}
-              size="small"
-              sx={{ 
-                color: 'text.secondary',
-                borderRadius: 0
-              }}
-              disabled={isSaving}
-            >
-              <CloseIcon sx={{ fontSize: 18 }} />
-            </IconButton>
-          </Box>
-        </DialogTitle>
-        <Fade in={isSaving}>
-          <LinearProgress 
-            sx={{ 
-              position: 'absolute', 
-              bottom: 0, 
-              left: 0, 
-              right: 0,
-              height: 2
-            }} 
-          />
-        </Fade>
-      </Box>
+      <TareaFormTipoSelector
+        value={formData.tipo}
+        options={TIPO_OPTIONS}
+        onChange={(value) => handleChange('tipo', value)}
+        sx={{ mb: 1 }}
+      />
 
-      <DialogContent sx={{ px: 3, py: 2 }}>
-        <Box component="form" onSubmit={handleSubmit}>
-          {/* Tipo de Transacción */}
-          <Box sx={{ mb: 2 }}>
-            <ToggleButtonGroup
-              value={formData.tipo}
-              exclusive
-              onChange={(_, value) => value && handleChange('tipo', value)}
-              fullWidth
-              sx={{ 
-                height: FORM_HEIGHTS.input,
-                '& .MuiToggleButton-root': {
-                  flex: 1
-                }
-              }}
-            >
-              <StyledToggleButton value="INGRESO">
-                <AddIcon sx={{ fontSize: 18 }} />
-                <Typography variant="subtitle2">Ingreso</Typography>
-              </StyledToggleButton>
-              <StyledToggleButton value="EGRESO">
-                <RemoveIcon sx={{ fontSize: 18 }} />
-                <Typography variant="subtitle2">Egreso</Typography>
-              </StyledToggleButton>
-            </ToggleButtonGroup>
-          </Box>
+      <TareaFormTitleField
+        value={formData.descripcion}
+        onChange={(e) => handleChange('descripcion', e.target.value)}
+        placeholder="Agregar descripción"
+        error={!!errors.descripcion}
+        helperText={errors.descripcion}
+        inputProps={{ 'aria-label': 'Descripción' }}
+        autoFocus={!isEditing}
+      />
 
-          {/* Monto y Estado */}
-          <Box sx={{ 
-            display: 'flex', 
-            gap: 2, 
-            mb: 2,
-            alignItems: 'flex-start'
-          }}>
-            <StyledTextField
-              fullWidth
-              label="Monto"
-              value={formData.monto || ''}
-              onChange={handleMontoChange}
-              error={!!errors.monto}
-              helperText={errors.monto}
-              InputProps={{
-                startAdornment: monedaSeleccionada?.simbolo && (
-                  <InputAdornment position="start">
-                    <Box
-                      component="span"
-                      sx={{
-                        color: monedaSeleccionada.color || 'inherit',
-                        fontWeight: 600,
-                      }}
-                    >
-                      {monedaSeleccionada.simbolo}
-                    </Box>
-                  </InputAdornment>
-                )
-              }}
-            />
-            <ToggleButtonGroup
-              value={formData.estado}
-              exclusive
-              onChange={(_, value) => value && handleChange('estado', value)}
-              sx={{
-                minWidth: 'fit-content',
-                height: FORM_HEIGHTS.input,
-                '& .MuiToggleButton-root': {
-                  px: 2,
-                  borderRadius: 0
-                }
-              }}
-            >
-              <ToggleButton value="PAGADO">
-                <CheckCircleIcon sx={{ fontSize: 18 }} />
-                <Typography variant="caption" sx={{ ml: 1, whiteSpace: 'nowrap' }}>
-                  Pago
-                </Typography>
-              </ToggleButton>
-              <ToggleButton value="PENDIENTE">
-                <PendingIcon sx={{ fontSize: 18 }} />
-                <Typography variant="caption" sx={{ ml: 1, whiteSpace: 'nowrap' }}>
-                  Pendiente
-                </Typography>
-              </ToggleButton>
-              {formData.estado === 'CANCELADA' && (
-                <ToggleButton value="CANCELADA">
-                  <Typography variant="caption" sx={{ whiteSpace: 'nowrap' }}>
-                    Cancelada
-                  </Typography>
-                </ToggleButton>
-              )}
-            </ToggleButtonGroup>
-          </Box>
+      <TareaFormRow icon={MontoIcon}>
+        <TextField
+          fullWidth
+          label="Monto"
+          value={formData.monto || ''}
+          onChange={handleMontoChange}
+          error={!!errors.monto}
+          helperText={errors.monto}
+          inputProps={{ inputMode: 'decimal' }}
+          InputProps={{
+            startAdornment: monedaSeleccionada?.simbolo && (
+              <InputAdornment position="start">
+                <Box component="span" sx={{ color: monedaSeleccionada.color || 'inherit', fontWeight: 600 }}>
+                  {monedaSeleccionada.simbolo}
+                </Box>
+              </InputAdornment>
+            ),
+          }}
+        />
+      </TareaFormRow>
 
-          {/* Descripción y Fecha */}
-          <Box sx={{ display: 'flex', gap: 2, mb: 2, flexDirection: { xs: 'column', sm: 'row' } }}>
-            <StyledTextField
-              fullWidth
-              label="Descripción"
-              value={formData.descripcion || ''}
-              onChange={(e) => handleChange('descripcion', e.target.value)}
-              error={!!errors.descripcion}
-              helperText={errors.descripcion}
-              InputLabelProps={{
-                shrink: true
-              }}
-            />
-            <StyledTextField
-              type="date"
-              label="Fecha"
-              value={formData.fecha || ''}
-              onChange={(e) => handleChange('fecha', e.target.value)}
-              error={!!errors.fecha}
-              helperText={errors.fecha}
-              sx={{ minWidth: { sm: 170 } }}
-              InputLabelProps={{
-                shrink: true
-              }}
-            />
-          </Box>
+      <TareaFormRow icon={EstadoIcon} align="center">
+        <TareaFormTipoSelector
+          label="Estado"
+          value={formData.estado}
+          options={formData.estado === 'CANCELADA' ? [...ESTADO_OPTIONS, ESTADO_CANCELADA_OPTION] : ESTADO_OPTIONS}
+          onChange={(value) => handleChange('estado', value)}
+        />
+      </TareaFormRow>
 
-          {/* Cuenta */}
+      <TareaFormRow icon={FechaIcon}>
+        <TextField
+          fullWidth
+          type="date"
+          label="Fecha"
+          value={formData.fecha || ''}
+          onChange={(e) => handleChange('fecha', e.target.value)}
+          error={!!errors.fecha}
+          helperText={errors.fecha}
+        />
+      </TareaFormRow>
+
+      <TareaFormRow icon={CuentaIcon}>
           <Autocomplete
             key={`cuenta-${open}-${selectedCuenta?.id || 'new'}`}
             value={selectedCuenta}
@@ -657,7 +436,7 @@ const TransaccionForm = ({
             getOptionLabel={(option) => `${option?.nombre || ''} - ${option?.tipo || ''}`}
             loading={isLoadingRelated}
             renderInput={(params) => (
-              <StyledTextField
+              <TextField
                 {...params}
                 label="Cuenta"
                 error={!!errors.cuenta}
@@ -700,59 +479,23 @@ const TransaccionForm = ({
               );
             }}
           />
+        {/* Cuentas con varias monedas (p. ej. Efectivo) */}
+        {isSelectedMultimoneda && monedasCuenta.length > 0 && (
+          <TareaFormTipoSelector
+            label="Moneda"
+            value={String(formData.moneda)}
+            options={monedasCuenta.map((moneda) => ({
+              value: moneda.id,
+              label: `${moneda.simbolo} ${moneda.codigo}`,
+            }))}
+            onChange={(value) => handleChange('moneda', value)}
+            sx={{ mt: 1.5 }}
+          />
+        )}
+      </TareaFormRow>
 
-          {/* Selector de Moneda para cuentas multimoneda (p. ej. Efectivo) */}
-          {isSelectedMultimoneda && monedasCuenta.length > 0 && (
-            <Box sx={{ mt: 2 }}>
-              <Typography variant="subtitle2" sx={{ mb: 1 }}>
-                Moneda
-              </Typography>
-              <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
-                {monedasCuenta.map((moneda) => {
-                  const selected = String(formData.moneda) === moneda.id;
-                  return (
-                    <Box
-                      key={moneda.id}
-                      component="button"
-                      type="button"
-                      onClick={() => handleChange('moneda', moneda.id)}
-                      aria-pressed={selected}
-                      sx={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: 0.75,
-                        px: 1.25,
-                        py: 0.625,
-                        border: '1px solid',
-                        borderColor: selected ? moneda.color : 'divider',
-                        bgcolor: selected ? alpha(moneda.color || '#75AADB', 0.14) : 'background.paper',
-                        color: selected ? moneda.color : 'text.primary',
-                        cursor: 'pointer',
-                        font: 'inherit',
-                        fontSize: FONT_SIZE.md,
-                        fontWeight: selected ? 700 : 500,
-                      }}
-                    >
-                      <Box
-                        sx={{
-                          width: 8,
-                          height: 8,
-                          borderRadius: '50%',
-                          bgcolor: moneda.color || '#75AADB',
-                          flexShrink: 0,
-                        }}
-                      />
-                      <span>{moneda.simbolo}</span>
-                      <span>{moneda.codigo}</span>
-                    </Box>
-                  );
-                })}
-              </Box>
-            </Box>
-          )}
-
-          {/* Selector opcional de Contacto */}
-          {(relatedData?.contacto?.length > 0 || formData.contacto) && (
+      {(relatedData?.contacto?.length > 0 || formData.contacto) && (
+        <TareaFormRow icon={ContactoIcon}>
             <Autocomplete
               options={relatedData?.contacto || []}
               value={
@@ -778,11 +521,10 @@ const TransaccionForm = ({
               getOptionLabel={(option) => option?.nombre || ''}
               isOptionEqualToValue={(option, value) => getId(option) === getId(value)}
               renderInput={(params) => (
-                <StyledTextField
+                <TextField
                   {...params}
                   label="Contacto (opcional)"
                   placeholder="Sin contacto"
-                  sx={{ mt: 2 }}
                 />
               )}
               renderOption={(props, option) => {
@@ -801,134 +543,28 @@ const TransaccionForm = ({
                 );
               }}
             />
-          )}
+        </TareaFormRow>
+      )}
 
-          {/* Categorías */}
-          <Box sx={{ mt: 2 }}>
-            <Box sx={{ 
-              display: 'flex', 
-              alignItems: 'center', 
-              mb: 1,
-              gap: 1
-            }}>
-              <Typography variant="subtitle2">
-                Categoría
-              </Typography>
-              {formData.categoria && (
-                <Typography variant="caption" color="text.secondary">
-                  {formData.categoria}
-                </Typography>
-              )}
-              {errors.categoria && (
-                <Typography variant="caption" color="error">
-                  {errors.categoria}
-                </Typography>
-              )}
-            </Box>
-            <Box sx={{ 
-              display: 'grid',
-              gridTemplateColumns: {
-                xs: 'repeat(4, 1fr)',
-                sm: 'repeat(8, 1fr)'
-              },
-              gap: 1
-            }}>
-              {categoriasDisponibles.map((categoria) => {
-                const CatIcon = categoria.Icon;
-                return (
-                <CategoryChip
-                  key={categoria.valor}
-                  icon={<CatIcon sx={{ fontSize: 18 }} />}
-                  title={categoria.valor}
-                  aria-label={categoria.valor}
-                  onClick={() => handleChange('categoria', categoria.valor)}
-                  sx={{ 
-                    '& .MuiChip-icon': {
-                      color: formData.categoria === categoria.valor ? 
-                        categoria.color : 
-                        'text.secondary'
-                    },
-                    '&:hover': {
-                      '& .MuiChip-icon': {
-                        color: categoria.color
-                      }
-                    }
-                  }}
-                />
-                );
-              })}
-            </Box>
-          </Box>
+      <CategoriaPicker
+        categorias={categoriasDisponibles}
+        value={formData.categoria}
+        onChange={(valor) => handleChange('categoria', valor)}
+        error={errors.categoria}
+      />
 
-          {/* Switch Recurrente: solo al crear (editar no modifica reglas recurrentes) */}
-          {!isEditing && (
-          <Box sx={{ 
-            mt: 2,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'flex-end',
-            gap: 1,
-            borderTop: t => `1px solid ${t.palette.divider}`,
-            pt: 2
-          }}>
-            <Typography variant="body2" color="text.secondary">
-              ¿Es una transacción recurrente?
-            </Typography>
-            <FormControlLabel
-              control={
-                <Switch
-                  checked={isRecurrente}
-                  onChange={handleRecurrenteToggle}
-                  size="small"
-                />
-              }
-              label={
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-                  <AutorenewIcon sx={{ fontSize: 18 }} />
-                  <Typography variant="caption">Recurrente</Typography>
-                </Box>
-              }
-              sx={{ 
-                m: 0,
-                '& .MuiFormControlLabel-label': {
-                  color: 'text.secondary'
-                }
-              }}
-            />
-          </Box>
-          )}
-        </Box>
-      </DialogContent>
-
-      <DialogActions sx={{ 
-        px: 3, 
-        py: 2,
-        borderTop: t => `1px solid ${t.palette.divider}`,
-        gap: 1
-      }}>
-        <Button 
-          onClick={onClose} 
-          disabled={isSaving}
-          sx={{ 
-            borderRadius: 0,
-            height: FORM_HEIGHTS.button
-          }}
-        >
-          Cancelar
-        </Button>
-        <Button
-          onClick={handleSubmit}
-          variant="contained"
-          disabled={isSaving}
-          sx={{ 
-            borderRadius: 0,
-            height: FORM_HEIGHTS.button
-          }}
-        >
-          {isSaving ? 'Guardando...' : isEditing ? 'Actualizar' : 'Guardar'}
-        </Button>
-      </DialogActions>
-    </StyledDialog>
+      {/* Solo al crear: editar no modifica reglas recurrentes */}
+      {!isEditing && (
+        <TareaFormRow icon={RecurrenteIcon} align="center">
+          <TareaFormSwitch
+            checked={isRecurrente}
+            onChange={handleRecurrenteToggle}
+            label="Recurrente"
+            sx={{ width: '100%', justifyContent: 'space-between' }}
+          />
+        </TareaFormRow>
+      )}
+    </FormWindow>
   );
 };
 

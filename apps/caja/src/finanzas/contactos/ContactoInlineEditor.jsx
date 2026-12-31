@@ -17,9 +17,9 @@ import { alpha } from '@mui/material/styles';
 import {
   AddOutlined,
   CloseOutlined,
-  ExpandMoreRounded,
   MergeTypeOutlined,
 } from '@mui/icons-material';
+import CollapseChevron from '@shared/components/common/CollapseChevron';
 import { CATEGORIAS, getCategoriaMeta, getCategoriasPorTipo } from '../transacciones/categoriasConstants';
 import { TIPOS_CONTACTO } from './contactoConstants';
 import { collapseInlineToggleSx, collapsePanelProps } from '@shared/styles/collapseSectionStyles';
@@ -382,13 +382,7 @@ export default function ContactoInlineEditor({
             borderRadius: 0,
           }}
         >
-          <ExpandMoreRounded
-            sx={{
-              fontSize: 15,
-              transform: showDirectionOverrides ? 'rotate(180deg)' : 'rotate(0deg)',
-              transition: 'transform 160ms ease',
-            }}
-          />
+          <CollapseChevron expanded={showDirectionOverrides} />
           <Typography component="span" sx={{ fontSize: FONT_SIZE.xs }}>
             Diferenciar Ingreso / Egreso
           </Typography>
@@ -532,13 +526,7 @@ export default function ContactoInlineEditor({
             borderRadius: 0,
           }}
         >
-          <ExpandMoreRounded
-            sx={{
-              fontSize: 15,
-              transform: showMetaSection ? 'rotate(180deg)' : 'rotate(0deg)',
-              transition: 'transform 160ms ease',
-            }}
-          />
+          <CollapseChevron expanded={showMetaSection} />
           <Typography component="span" sx={hubEyebrowSx}>
             Aliases MP y datos
           </Typography>

@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react';
 import { useLocation } from 'react-router-dom';
 import { SystemButtons } from '@shared/components/common/SystemButtons';
-import { ToolbarAddButton } from '@shared/components/common/ToolbarAddButton';
+import { TOOLBAR_ICON_BUTTON_SX, ToolbarAddButton } from '@shared/components/common/ToolbarAddButton';
 import { useActionHistory } from '@shared/context/ActionHistoryContext';
 import { useUndoScope } from '@shared/hooks/useScopedUndo';
 import { matchPulsoSection } from './pulsoToolbarPaths';
@@ -16,16 +16,6 @@ export default function PulsoToolbarCenter() {
   const { getUndoCountForScope } = useActionHistory();
   const undoCount = undoScope ? getUndoCountForScope(undoScope) : 0;
 
-  const commonButtonSx = useMemo(() => ({
-    width: { xs: 32, sm: 26 },
-    height: { xs: 32, sm: 26 },
-    padding: { xs: 0.25, sm: 0.125 },
-    minWidth: { xs: 32, sm: 26 },
-    minHeight: { xs: 32, sm: 26 },
-    '& .MuiSvgIcon-root': { fontSize: { xs: '1.1rem', sm: '1.1rem' } },
-    '&:hover': { backgroundColor: 'action.hover' },
-  }), []);
-
   const actions = useMemo(() => {
     const addBySection = {
       data: { type: 'salud-item', tooltip: 'Nuevo ítem de salud' },
@@ -34,7 +24,7 @@ export default function PulsoToolbarCenter() {
     const add = addBySection[section];
     const undo = undoCount > 0 ? {
       key: 'undo',
-      icon: <ScopedUndoButton buttonSx={commonButtonSx} scope={undoScope} />,
+      icon: <ScopedUndoButton buttonSx={TOOLBAR_ICON_BUTTON_SX} scope={undoScope} />,
       label: 'Deshacer última acción',
       tooltip: `Deshacer última acción (${undoCount})`,
     } : null;
@@ -46,7 +36,7 @@ export default function PulsoToolbarCenter() {
         key: 'add',
         icon: (
           <ToolbarAddButton
-            buttonSx={commonButtonSx}
+            buttonSx={TOOLBAR_ICON_BUTTON_SX}
             aria-label={add.tooltip}
             onClick={() => {
               window.dispatchEvent(new CustomEvent('headerAddButtonClicked', {
@@ -58,7 +48,7 @@ export default function PulsoToolbarCenter() {
         label: add.tooltip,
       }] : []),
     ];
-  }, [commonButtonSx, section, undoCount, undoScope]);
+  }, [section, undoCount, undoScope]);
 
   if (actions.length === 0) return null;
 

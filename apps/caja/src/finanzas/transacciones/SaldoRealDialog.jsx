@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { Button, Dialog, DialogActions, DialogContent, DialogTitle, InputAdornment, TextField } from '@mui/material';
+import { InputAdornment, TextField } from '@mui/material';
+import { FormWindow } from '@shared/components/forms/tareaFormUi';
 import clienteAxios from '@shared/config/axios';
-import { FONT_SIZE, FONT_WEIGHT } from '@shared/tipografia';
 import { efectoSaldoReal, urlSaldoReal } from './estadoCarga';
 import { parseMontoAr } from './prestamoTotal';
 
@@ -20,8 +20,7 @@ export default function SaldoRealDialog({ conexionId, saldos, formatear, onClose
   else if (Number.isNaN(dinero) || Number.isNaN(reservado)) ayuda = 'Revisá el monto';
   else if (valido) ayuda = efectoSaldoReal({ dinero, reservado }, saldos, formatear);
 
-  const guardar = async (event) => {
-    event.preventDefault();
+  const guardar = async () => {
     if (!valido) return;
     setSaving(true);
     setError('');
@@ -38,8 +37,6 @@ export default function SaldoRealDialog({ conexionId, saldos, formatear, onClose
   const campo = (label, value, onChange, extra = {}) => (
     <TextField
       fullWidth
-      size="small"
-      margin="dense"
       label={label}
       value={value}
       onChange={(event) => { onChange(event.target.value); setError(''); }}
@@ -50,27 +47,18 @@ export default function SaldoRealDialog({ conexionId, saldos, formatear, onClose
   );
 
   return (
-    <Dialog
+    <FormWindow
       open
-      onClose={saving ? undefined : onClose}
+      compact
       maxWidth="xs"
-      fullWidth
-      PaperProps={{
-        component: 'form',
-        onSubmit: guardar,
-        elevation: 0,
-        sx: { borderRadius: 0, border: '1px solid', borderColor: 'divider', bgcolor: 'background.default', backgroundImage: 'none' },
-      }}
+      title="¿Cuánto tenés?"
+      onClose={onClose}
+      onSubmit={guardar}
+      saving={saving}
+      disabled={!valido}
     >
-      <DialogTitle sx={{ fontSize: FONT_SIZE.md, fontWeight: FONT_WEIGHT.semibold, pb: 1 }}>¿Cuánto tenés?</DialogTitle>
-      <DialogContent>
         {campo('Pesos', pesos, setPesos, { autoFocus: true })}
         {campo('Reservas', reservas, setReservas, { helperText: ayuda, error: Boolean(error) })}
-      </DialogContent>
-      <DialogActions>
-        <Button onClick={onClose} disabled={saving} color="inherit">Cancelar</Button>
-        <Button type="submit" disabled={saving || !valido}>Guardar</Button>
-      </DialogActions>
-    </Dialog>
+    </FormWindow>
   );
 }

@@ -15,6 +15,13 @@ export const TOOLBAR_ICON_BUTTON_SX = {
   '&:hover': { backgroundColor: 'action.hover' },
 };
 
+/** Botón de acción (deshacer, «+»): gris, y claro al pasar el cursor. */
+export const TOOLBAR_ACTION_BUTTON_SX = {
+  ...TOOLBAR_ICON_BUTTON_SX,
+  color: 'text.secondary',
+  '&:hover': { backgroundColor: 'action.hover', color: 'text.primary' },
+};
+
 function mergeToolbarAddSx(buttonSx = {}, isActive = false) {
   const { '&:hover': hoverOverride, ...rest } = buttonSx;
   return {

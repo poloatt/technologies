@@ -1,15 +1,9 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
-  Dialog,
-  DialogTitle,
-  DialogContent,
-  DialogActions,
   Button,
   Box,
   Typography,
   IconButton,
-  LinearProgress,
-  Fade,
   FormControl,
   InputLabel,
   Select,
@@ -25,14 +19,13 @@ import {
   Paper,
   Alert,
   Checkbox,
-  OutlinedInput,
 } from '@mui/material';
 import {
-  Close as CloseIcon,
   Add as AddIcon,
   Delete as DeleteIcon,
 } from '@mui/icons-material';
 import { useSnackbar } from 'notistack';
+import { FormWindow } from '@shared/components/forms/tareaFormUi';
 import {
   HABITACION_TIPO_OPTIONS,
   buildHabitacionPayload,
@@ -40,29 +33,6 @@ import {
   normalizePropiedadesList,
 } from './habitacionConstants';
 import { getHabitacionTipoMuiIcon } from './getHabitacionTipoMuiIcon';
-
-const DialogHeader = ({ title, onClose, isLoading }) => (
-  <Box sx={{ position: 'relative' }}>
-    <DialogTitle sx={{ px: 3, py: 2 }}>
-      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-        <Typography variant="h6" sx={{ color: isLoading ? 'text.secondary' : 'text.primary' }}>
-          {title}
-        </Typography>
-        <IconButton
-          onClick={onClose}
-          size="small"
-          sx={{ color: 'text.secondary', borderRadius: 0 }}
-          disabled={isLoading}
-        >
-          <CloseIcon />
-        </IconButton>
-      </Box>
-    </DialogTitle>
-    <Fade in={isLoading}>
-      <LinearProgress sx={{ position: 'absolute', bottom: 0, left: 0, right: 0, height: 2 }} />
-    </Fade>
-  </Box>
-);
 
 function HabitacionItem({ habitacion, onDelete, index }) {
   return (
@@ -208,26 +178,18 @@ const HabitacionesForm = ({
   );
 
   return (
-    <Dialog
+    <FormWindow
       open={open}
-      onClose={!isSaving ? onClose : undefined}
-      maxWidth="md"
-      fullWidth
-      PaperProps={{
-        sx: {
-          bgcolor: 'background.default',
-          backgroundImage: 'none',
-          borderRadius: 0,
-        },
-      }}
+      onClose={onClose}
+      onSubmit={handleSubmit}
+      title="Agregar habitaciones"
+      saveLabel={`Guardar ${habitaciones.length} ${habitaciones.length === 1 ? 'habitación' : 'habitaciones'}`}
+      saving={isSaving}
+      disabled={habitaciones.length === 0 || !propiedadId}
     >
-      <DialogHeader title="Agregar habitaciones" onClose={onClose} isLoading={isSaving} />
-
-      <DialogContent sx={{ px: 3, py: 2 }}>
-        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
           {!lockPropiedad && (
             <>
-              <FormControl fullWidth size="small" error={!propiedadId && !!errors.propiedad}>
+              <FormControl fullWidth error={!propiedadId && !!errors.propiedad}>
                 <InputLabel required>Propiedad</InputLabel>
                 <Select
                   value={propiedadId}
@@ -264,7 +226,7 @@ const HabitacionesForm = ({
               Tipos de habitación (selección múltiple)
             </Typography>
             <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-              <FormControl fullWidth size="small" error={!!errors.tipos}>
+              <FormControl fullWidth error={!!errors.tipos}>
                 <InputLabel>Tipos</InputLabel>
                 <Select
                   multiple
@@ -274,7 +236,6 @@ const HabitacionesForm = ({
                     setSelectedTipos(value);
                     if (errors.tipos) setErrors((prev) => ({ ...prev, tipos: null }));
                   }}
-                  input={<OutlinedInput label="Tipos" />}
                   renderValue={renderTiposValue}
                   disabled={isSaving}
                 >
@@ -343,23 +304,7 @@ const HabitacionesForm = ({
               Elegí uno o más tipos y pulsá «Agregar seleccionadas».
             </Alert>
           )}
-        </Box>
-      </DialogContent>
-
-      <DialogActions sx={{ px: 3, py: 2 }}>
-        <Button onClick={onClose} disabled={isSaving} sx={{ borderRadius: 0 }}>
-          Cancelar
-        </Button>
-        <Button
-          onClick={handleSubmit}
-          variant="contained"
-          disabled={isSaving || habitaciones.length === 0 || !propiedadId}
-          sx={{ borderRadius: 0 }}
-        >
-          {isSaving ? 'Guardando…' : `Guardar ${habitaciones.length} habitación(es)`}
-        </Button>
-      </DialogActions>
-    </Dialog>
+    </FormWindow>
   );
 };
 

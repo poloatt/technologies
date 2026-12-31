@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { SystemButtons } from '@shared/components/common/SystemButtons';
+import { TOOLBAR_ICON_BUTTON_SX } from '@shared/components/common/ToolbarAddButton';
 import { getIconByKey } from '@shared/navigation/menuIcons';
 import { getTiempoNavTargets, TIEMPO_NAV_ORDER } from '@shared/navigation/tiempoNavConfig';
 import useResponsive from '@shared/hooks/useResponsive';
@@ -12,18 +13,6 @@ export default function TiempoToolbarRight() {
   const { pathname } = useLocation();
   const { isMobile } = useResponsive();
   const section = matchTiempoSection(pathname);
-
-  const commonButtonSx = useMemo(() => ({
-    width: { xs: 32, sm: 26 },
-    height: { xs: 32, sm: 26 },
-    padding: { xs: 0.25, sm: 0.125 },
-    minWidth: { xs: 32, sm: 26 },
-    minHeight: { xs: 32, sm: 26 },
-    '& .MuiSvgIcon-root': {
-      fontSize: { xs: '1.1rem', sm: '1.1rem' },
-    },
-    '&:hover': { backgroundColor: 'action.hover' },
-  }), []);
 
   const navActions = useMemo(() => {
     if (isMobile || !section) return [];
@@ -44,7 +33,7 @@ export default function TiempoToolbarRight() {
         color: isActive ? 'primary.main' : 'text.secondary',
         hoverColor: 'primary.main',
         buttonSx: {
-          ...commonButtonSx,
+          ...TOOLBAR_ICON_BUTTON_SX,
           ...(isActive && {
             bgcolor: 'action.selected',
             '&:hover': { bgcolor: 'action.selected' },
@@ -59,7 +48,7 @@ export default function TiempoToolbarRight() {
     return TIEMPO_NAV_ORDER
       .map((targetKey) => navButton(`nav${targetKey}`, targetKey))
       .filter(Boolean);
-  }, [commonButtonSx, isMobile, navigate, section]);
+  }, [isMobile, navigate, section]);
 
   if (navActions.length === 0) return null;
 

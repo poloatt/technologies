@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { Button, Dialog, DialogActions, DialogContent, DialogTitle, InputAdornment, TextField } from '@mui/material';
+import { InputAdornment, TextField } from '@mui/material';
+import { FormWindow } from '@shared/components/forms/tareaFormUi';
 import clienteAxios from '@shared/config/axios';
-import { FONT_SIZE, FONT_WEIGHT } from '@shared/tipografia';
 import { parseMontoAr } from './prestamoTotal';
 
 /** Carga el total a devolver de un préstamo: Mercado Pago no informa el interés. */
@@ -17,8 +17,7 @@ export default function PrestamoTotalDialog({ prestamo, titulo, simbolo = '$', f
   else if (total !== null && !valido) ayuda = `Mínimo ${formatear(prestamo.capital)}`;
   else if (total !== null) ayuda = `Interés ${formatear(total - prestamo.capital)}`;
 
-  const guardar = async (event) => {
-    event.preventDefault();
+  const guardar = async () => {
     if (!valido) return;
     setSaving(true);
     setError('');
@@ -33,25 +32,19 @@ export default function PrestamoTotalDialog({ prestamo, titulo, simbolo = '$', f
   };
 
   return (
-    <Dialog
+    <FormWindow
       open
-      onClose={saving ? undefined : onClose}
+      compact
       maxWidth="xs"
-      fullWidth
-      PaperProps={{
-        component: 'form',
-        onSubmit: guardar,
-        elevation: 0,
-        sx: { borderRadius: 0, border: '1px solid', borderColor: 'divider', bgcolor: 'background.default', backgroundImage: 'none' },
-      }}
+      title={titulo}
+      onClose={onClose}
+      onSubmit={guardar}
+      saving={saving}
+      disabled={!valido}
     >
-      <DialogTitle sx={{ fontSize: FONT_SIZE.md, fontWeight: FONT_WEIGHT.semibold, pb: 1 }}>{titulo}</DialogTitle>
-      <DialogContent>
         <TextField
           autoFocus
           fullWidth
-          size="small"
-          margin="dense"
           label="Total a devolver"
           value={texto}
           onChange={(event) => { setTexto(event.target.value); setError(''); }}
@@ -60,11 +53,6 @@ export default function PrestamoTotalDialog({ prestamo, titulo, simbolo = '$', f
           inputProps={{ inputMode: 'decimal' }}
           InputProps={{ startAdornment: <InputAdornment position="start">{simbolo}</InputAdornment> }}
         />
-      </DialogContent>
-      <DialogActions>
-        <Button onClick={onClose} disabled={saving} color="inherit">Cancelar</Button>
-        <Button type="submit" disabled={saving || !valido}>Guardar</Button>
-      </DialogActions>
-    </Dialog>
+    </FormWindow>
   );
 }

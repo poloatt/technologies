@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Box, Collapse, Typography } from '@mui/material';
-import { KeyboardArrowDown as ChevronDownIcon } from '@mui/icons-material';
+import CollapseChevron from '@shared/components/common/CollapseChevron';
 import {
   TareaFormSecondaryLine,
   tareaFormRowIconSx,
@@ -66,16 +66,7 @@ export default function PropiedadDetailSections({ sections = [] }) {
                   <TareaFormSecondaryLine>{section.summary}</TareaFormSecondaryLine>
                 ) : null}
               </Box>
-              <ChevronDownIcon
-                sx={{
-                  fontSize: 20,
-                  color: 'text.secondary',
-                  flexShrink: 0,
-                  mt: 0.25,
-                  transition: 'transform 0.2s ease',
-                  transform: expanded ? 'rotate(180deg)' : 'rotate(0deg)',
-                }}
-              />
+              <CollapseChevron expanded={expanded} sx={{ mt: 0.25 }} />
             </Box>
             <Collapse in={expanded} timeout="auto" unmountOnExit>
               <Box

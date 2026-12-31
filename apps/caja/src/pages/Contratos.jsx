@@ -3,10 +3,6 @@ import {
   Box,
   Typography,
   Button,
-  Dialog,
-  DialogTitle,
-  DialogContent,
-  DialogActions,
 } from '@mui/material';
 import {
   DescriptionOutlined as DescriptionIcon,
@@ -18,7 +14,7 @@ import { ContratoForm, ContratoDetail } from '../propiedades/contratos';
 // import { ContratoWizard } from '../propiedades/contratos'; // Eliminado porque ya no existe
 import { useSnackbar } from 'notistack';
 import clienteAxios from '@shared/config/axios';
-import { EmptyState } from '@shared/components/common';
+import { EmergentWindow, EmptyState } from '@shared/components/common';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useFormManager } from '@shared/context/FormContext';
 import ContratoCard from '../propiedades/contratos/ContratoCard';
@@ -406,69 +402,54 @@ export function Contratos({ embedded = false } = {}) {
         )}
 
         {/* Diálogo para seleccionar tipo de formulario */}
-        <Dialog
+        <EmergentWindow
           open={openFormChoice}
           onClose={() => closeForm('contratoFormChoice')}
-          maxWidth="sm"
-          fullWidth
-          PaperProps={{
-            sx: { borderRadius: 0 }
-          }}
+          title="Nuevo contrato"
+          compact
         >
-          <DialogTitle sx={{ borderBottom: 1, borderColor: 'divider' }}>
-            Seleccionar método de creación
-          </DialogTitle>
-          <DialogContent sx={{ pt: 2 }}>
-            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-              <Button
-                variant="outlined"
-                startIcon={<WizardIcon />}
-                onClick={() => handleSelectFormType(true)}
-                sx={{ 
-                  justifyContent: 'flex-start', 
-                  p: 2, 
-                  borderRadius: 0,
-                  borderWidth: 2
-                }}
-              >
-                <Box sx={{ textAlign: 'left' }}>
-                  <Typography variant="h6" sx={{ fontWeight: 600 }}>
-                    Wizard Asistido
-                  </Typography>
-                  <Typography variant="body2" color="text.secondary">
-                    Flujo paso a paso guiado para crear contratos de forma sencilla
-                  </Typography>
-                </Box>
-              </Button>
-              
-              <Button
-                variant="outlined"
-                startIcon={<EditIcon />}
-                onClick={() => handleSelectFormType(false)}
-                sx={{ 
-                  justifyContent: 'flex-start', 
-                  p: 2, 
-                  borderRadius: 0,
-                  borderWidth: 2
-                }}
-              >
-                <Box sx={{ textAlign: 'left' }}>
-                  <Typography variant="h6" sx={{ fontWeight: 600 }}>
-                    Formulario Completo
-                  </Typography>
-                  <Typography variant="body2" color="text.secondary">
-                    Formulario tradicional con todas las opciones disponibles
-                  </Typography>
-                </Box>
-              </Button>
-            </Box>
-          </DialogContent>
-          <DialogActions sx={{ borderTop: 1, borderColor: 'divider' }}>
-            <Button onClick={() => closeForm('contratoFormChoice')} sx={{ borderRadius: 0 }}>
-              Cancelar
+          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, p: 2 }}>
+            <Button
+              variant="outlined"
+              startIcon={<WizardIcon />}
+              onClick={() => handleSelectFormType(true)}
+              sx={{ 
+                justifyContent: 'flex-start', 
+                p: 2, 
+                borderRadius: 1
+              }}
+            >
+              <Box sx={{ textAlign: 'left' }}>
+                <Typography variant="h6" sx={{ fontWeight: 600 }}>
+                  Wizard Asistido
+                </Typography>
+                <Typography variant="body2" color="text.secondary">
+                  Flujo paso a paso guiado para crear contratos de forma sencilla
+                </Typography>
+              </Box>
             </Button>
-          </DialogActions>
-        </Dialog>
+            
+            <Button
+              variant="outlined"
+              startIcon={<EditIcon />}
+              onClick={() => handleSelectFormType(false)}
+              sx={{ 
+                justifyContent: 'flex-start', 
+                p: 2, 
+                borderRadius: 1
+              }}
+            >
+              <Box sx={{ textAlign: 'left' }}>
+                <Typography variant="h6" sx={{ fontWeight: 600 }}>
+                  Formulario Completo
+                </Typography>
+                <Typography variant="body2" color="text.secondary">
+                  Formulario tradicional con todas las opciones disponibles
+                </Typography>
+              </Box>
+            </Button>
+          </Box>
+        </EmergentWindow>
 
         {/* Modal de detalle de contrato (solo mobile) */}
         {!isDesktop && selectedContrato && (

@@ -1,12 +1,10 @@
 import React, { useId, useState, useEffect, useRef } from 'react';
 import {
-  TableRow,
-  TableCell,
-  Box,
   Typography,
   Checkbox,
   Chip,
 } from '@mui/material';
+import ListRow from '@shared/components/common/ListRow.jsx';
 import { useResponsive } from '@shared/hooks/index.js';
 import { useValuesVisibility } from '@shared/context/ValuesVisibilityContext.jsx';
 import {
@@ -23,7 +21,6 @@ import {
   getTaskRowTitleSx,
   getTaskRowScheduleSx,
   getTaskRowObjetivoChipSx,
-  getTaskRowCellPadding,
 } from '@shared/styles/taskListStyles.js';
 import { TaskRecurrenceDates, TaskRecurrenceLabel } from './TaskRecurrence.jsx';
 import TaskStatusIcon from './TaskStatusIcon.jsx';
@@ -139,7 +136,6 @@ export function TaskRow({
   const selectionAccent = theme.palette.info.main;
   const { hoverBg, layoutDividerColor, surfaceBg } = getTaskSurfaceTokens(theme);
   const objetivoNombre = showObjetivo ? tarea.objetivo?.nombre : null;
-  const cellPad = getTaskRowCellPadding(isMobile);
   const getScheduleLines = () => {
     if (completed) return [formatTaskCompletion(tarea)];
     const delay = showDelay && formatTaskDelay(tarea);
@@ -148,8 +144,9 @@ export function TaskRow({
   };
 
   return (
-    <TableRow
+    <ListRow
       ref={dragRef}
+      isMobile={isMobile}
       data-task-dragging={isDragging || undefined}
       sx={{ ...(isMobileOrTablet ? { userSelect: 'none', WebkitTouchCallout: 'none' } : null), ...getTaskRowSx({
         theme,
@@ -171,10 +168,8 @@ export function TaskRow({
         touchStartRef.current = e.timeStamp;
         dragListeners?.onTouchStart?.(e);
       }}
-    >
-      {/* maxWidth 0: un título largo se recorta en vez de empujar la fecha fuera de la pantalla */}
-      <TableCell sx={{ ...cellPad, width: '100%', maxWidth: 0 }}>
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, minHeight: 0 }}>
+      leading={(
+        <>
           {hasSelections && !readOnly && (
             <Checkbox
               checked={isSelected}
@@ -208,23 +203,10 @@ export function TaskRow({
               !
             </Typography>
           )}
-          <Box sx={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
-            <Typography sx={{ ...getTaskRowTitleSx(isMobile, completed, cancelled), ...(planned ? { color: 'text.secondary' } : null) }}>
-              {showValues ? tarea.titulo : maskText(tarea.titulo)}
-            </Typography>
-            {showNextDates && repeticion?.siguientes.length > 0 ? (
-              <TaskRecurrenceDates
-                id={nextDatesId}
-                siguientes={repeticion.siguientes}
-                isMobile={isMobile}
-                onOpen={hasSelections ? undefined : onToggleOpen}
-              />
-            ) : null}
-          </Box>
-        </Box>
-      </TableCell>
-      <TableCell align="right" sx={{ ...cellPad, width: isMobile ? 84 : 120 }}>
-        {objetivoNombre ? (
+        </>
+      )}
+      trailing={(
+        objetivoNombre ? (
           <Chip
             size="small"
             label={showValues ? objetivoNombre : maskText(objetivoNombre)}
@@ -244,9 +226,21 @@ export function TaskRow({
           getScheduleLines().map((line) => (
             <Typography key={line} sx={getTaskRowScheduleSx(isMobile, cancelled)}>{line}</Typography>
           ))
-        )}
-      </TableCell>
-    </TableRow>
+        )
+      )}
+    >
+      <Typography sx={{ ...getTaskRowTitleSx(isMobile, completed, cancelled), ...(planned ? { color: 'text.secondary' } : null) }}>
+        {showValues ? tarea.titulo : maskText(tarea.titulo)}
+      </Typography>
+      {showNextDates && repeticion?.siguientes.length > 0 ? (
+        <TaskRecurrenceDates
+          id={nextDatesId}
+          siguientes={repeticion.siguientes}
+          isMobile={isMobile}
+          onOpen={hasSelections ? undefined : onToggleOpen}
+        />
+      ) : null}
+    </ListRow>
   );
 }
 

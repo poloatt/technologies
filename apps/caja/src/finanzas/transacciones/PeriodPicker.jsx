@@ -3,8 +3,6 @@ import { Box, MenuItem, Select, alpha, useTheme } from '@mui/material';
 import { useValuesVisibility } from '@shared/context/ValuesVisibilityContext';
 import { useAPI } from '@shared/hooks/useAPI';
 import { hubLabelSx } from '../../hub';
-import { useCuentaMostrada } from '../cuentas/useCuentaMostrada';
-import { cantidadMonedasCuenta, colorSaldoPositivo } from '../cuentas/tiposCuentaSaldos';
 import {
   formatDateKey,
   formatMonto,
@@ -34,7 +32,6 @@ const MODE_OPTIONS = [
 ];
 
 const BAR_AREA = 44;
-const DEFAULT_ACCENT = '#4CAF50';
 /** Alturas relativas del esqueleto mientras carga (12 columnas como máximo). */
 const SKELETON_HEIGHTS = [0.5, 0.8, 0.35, 0.65, 0.9, 0.45, 0.7, 0.3, 0.6, 0.85, 0.4, 0.55];
 /** Ancho máximo por columna: las barras se reparten el ancho sin estirarse de más. */
@@ -171,16 +168,14 @@ function useBucketNetos(buckets, cuentaId, ledger, kinds, yieldSide) {
         loading: false,
         netos: buckets.map(() => 0),
         moneda: null,
-        monedasConMovimiento: ledger === 'dolares' ? 1 : 0,
       };
     }
-    if (!matches) return { loading: !error, netos: null, moneda: null, monedasConMovimiento: 0 };
+    if (!matches) return { loading: !error, netos: null, moneda: null };
     if (ledger === 'dolares') {
       return {
         loading: false,
         netos: sumBucketsNeto(data.porDiaUsd, buckets),
         moneda: null,
-        monedasConMovimiento: 1,
       };
     }
     // La moneda con más movimiento, la misma que muestra el resumen por defecto.
@@ -190,23 +185,21 @@ function useBucketNetos(buckets, cuentaId, ledger, kinds, yieldSide) {
       loading: false,
       netos: sumBucketsNeto(moneda?.porDia, buckets),
       moneda,
-      monedasConMovimiento: data.porMoneda?.length ?? 0,
     };
   }, [skipRequest, matches, data, buckets, error, ledger]);
 }
 
-function PeriodBars({ mode, year, preset, onChange, cuentaId, positiveColor, ledger, kinds, yieldSide }) {
+function PeriodBars({ mode, year, preset, onChange, cuentaId, ledger, kinds, yieldSide }) {
   const theme = useTheme();
   const { showValues } = useValuesVisibility();
   const buckets = useMemo(() => getPeriodBuckets(mode, year), [mode, year]);
-  const { loading, netos, moneda, monedasConMovimiento } = useBucketNetos(
+  const { loading, netos, moneda } = useBucketNetos(
     buckets,
     cuentaId,
     ledger,
     kinds,
     yieldSide,
   );
-  const { cuenta } = useCuentaMostrada(cuentaId);
 
   const selectedId = selectedBucketId(preset);
   const range = ledger === 'creditos' ? getCreditosPeriodRange(preset) : getPeriodRange(preset);
@@ -224,19 +217,9 @@ function PeriodBars({ mode, year, preset, onChange, cuentaId, positiveColor, led
   const scale = total > 0 ? BAR_AREA / total : 0;
   const zeroY = maxNeg * scale;
   const simbolo = moneda?.simbolo || '$';
-  // Positivo en el gris de la app; si hay una sola moneda, en el color que el usuario eligió para ella.
-  // Con `ledger` (p. ej. inversiones) las monedas son las que tiene ese libro. Sin libro, las
-  // de la cuenta si se conoce, o las que tienen movimientos. Un `positiveColor` explícito
-  // (p. ej. la página de dólares) tiene prioridad. Negativo en rojo.
-  const cuentaDelGrafico = cuentaId && cuenta && String(cuenta.id || cuenta._id) === String(cuentaId)
-    ? cuenta
-    : null;
-  const cantidadMonedas = ledger
-    ? monedasConMovimiento
-    : (cantidadMonedasCuenta(cuentaDelGrafico) ?? monedasConMovimiento);
-  const monedaColor = (!ledger && cuentaDelGrafico?.moneda?.color) || moneda?.color || DEFAULT_ACCENT;
-  const positive = positiveColor || colorSaldoPositivo(cantidadMonedas, monedaColor, theme.palette.text.secondary);
-  const negative = theme.palette.error.main;
+  // Positivo en blanco, negativo en gris: el signo también se lee por el lado del eje.
+  const positive = theme.palette.common.white;
+  const negative = alpha(theme.palette.text.secondary, 0.55);
   const baseline = alpha(theme.palette.text.secondary, 0.3);
   const groupLabel = { year: 'Años', quarter: 'Trimestres', month: 'Meses' }[mode] || 'Meses';
   const columnMax = COLUMN_MAX[mode] || COLUMN_MAX.month;
@@ -390,7 +373,6 @@ export default function PeriodPicker({
   trailing = null,
   modes = null,
   cuentaId,
-  positiveColor,
   ledger = null,
   kinds = null,
   yieldSide = null,
@@ -488,7 +470,6 @@ export default function PeriodPicker({
         preset={preset}
         onChange={onChange}
         cuentaId={cuentaId}
-        positiveColor={positiveColor}
         ledger={ledger}
         kinds={kinds}
         yieldSide={yieldSide}

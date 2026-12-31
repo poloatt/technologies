@@ -1,9 +1,7 @@
 import React from 'react';
-import { Box, Typography, Paper, IconButton, Dialog, Button, Accordion, AccordionSummary } from '@mui/material';
+import { Box, Typography, Paper, Accordion, AccordionSummary } from '@mui/material';
 import { getStatusIconComponent, getEstadoColor, getEstadoText } from './StatusSystem';
 import { styled } from '@mui/material/styles';
-import useResponsive from '../../hooks/useResponsive';
-import CloseIcon from '@mui/icons-material/Close';
 import CommonActions from './CommonActions';
 import { CollapseIconButton } from './SystemButtons';
 import { FONT_SIZE } from '../../tipografia';
@@ -44,79 +42,6 @@ export const GeometricPaper = styled(Paper)(({ theme }) => ({
     backgroundColor: theme.palette.collapseHeader.background,
   }
 }));
-
-// Header geométrico para modales
-export const GeometricModalHeader = ({
-  icon: Icon,
-  title,
-  chip,
-  onClose,
-  children
-}) => {
-  const { theme } = useResponsive();
-  return (
-    <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 0, mt: 0, backgroundColor: theme.palette.collapseHeader.background, p: 2, pb: 1, borderBottom: `1px solid ${theme.palette.divider}` }}>
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-        {Icon && <Icon sx={{ fontSize: 32, color: 'primary.main' }} />}
-        <Box>
-          <Typography variant="h6" sx={{ fontWeight: 500, fontSize: FONT_SIZE.lg, color: theme.palette.text.primary }}>
-            {title}
-          </Typography>
-          {children}
-        </Box>
-      </Box>
-      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-        {chip}
-        {onClose && (
-          <IconButton onClick={onClose} sx={{ color: 'text.secondary' }}>
-            <CloseIcon />
-          </IconButton>
-        )}
-      </Box>
-    </Box>
-  );
-};
-
-// Dialog geométrico reutilizable
-export const GeometricDialog = ({
-  open,
-  onClose,
-  fullScreen = false,
-  maxWidth = 'md',
-  fullWidth = true,
-  actions = null, // acciones para el footer (ej: <CommonActions ... />)
-  children,
-  ...rest
-}) => {
-  const { theme } = useResponsive();
-  return (
-    <Dialog
-      open={open}
-      onClose={onClose}
-      maxWidth={maxWidth}
-      fullWidth={fullWidth}
-      fullScreen={fullScreen}
-      PaperProps={{
-        sx: {
-          borderRadius: 0,
-          backgroundColor: theme.palette.background.default,
-          minHeight: fullScreen ? '100vh' : 'auto',
-          color: theme.palette.text.primary,
-        }
-      }}
-      {...rest}
-    >
-      {children}
-      {/* Footer modular: acciones a la izquierda, cerrar a la derecha */}
-      <Box sx={{ p: 2, pt: 1, borderTop: `1px solid ${theme.palette.divider}`, backgroundColor: theme.palette.background.default, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <Box>{actions}</Box>
-        <Button onClick={onClose} variant="outlined" sx={{ borderRadius: 0 }}>
-          Cerrar
-        </Button>
-      </Box>
-    </Dialog>
-  );
-};
 
 export { styled };
 export { CommonActions };

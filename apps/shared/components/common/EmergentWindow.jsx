@@ -29,6 +29,8 @@ export default function EmergentWindow({
   /** Qué hace la X, si no es cerrar (p. ej. cancelar una selección). */
   closeLabel = 'Cerrar',
   halfScreen = false,
+  /** Ventana chica: mide lo que mide su contenido, también en mobile. */
+  compact = false,
   /** Dentro de la página, ocupando su contenedor, en lugar de encima. */
   embedded = false,
   /** Ancho máximo en desktop. */
@@ -84,13 +86,13 @@ export default function EmergentWindow({
     <Dialog
       open={open}
       onClose={onClose}
-      fullScreen={isMobile}
+      fullScreen={isMobile && !compact}
       maxWidth={useHalf ? false : maxWidth}
       fullWidth={!useHalf}
       PaperProps={{
         sx: useHalf
           ? { ...emergentWindowPaperSx, ...emergentWindowHalfPaperSx }
-          : emergentWindowPaperSx,
+          : { ...emergentWindowPaperSx, ...(compact ? { minHeight: 0 } : null) },
       }}
       sx={{
         ...(zIndex ? { zIndex } : null),

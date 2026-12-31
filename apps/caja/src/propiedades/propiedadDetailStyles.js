@@ -71,14 +71,6 @@ export const propiedadDetailSectionIconSx = {
   flexShrink: 0,
 };
 
-export const propiedadDetailSectionChevronSx = (expanded) => ({
-  fontSize: 20,
-  color: 'text.secondary',
-  flexShrink: 0,
-  transition: 'transform 0.2s ease',
-  transform: expanded ? 'rotate(180deg)' : 'rotate(0deg)',
-});
-
 export const propiedadDetailSectionBodySx = {
   px: PROPIEDAD_DETAIL.bodyPx,
   pb: PROPIEDAD_DETAIL.bodyPy,

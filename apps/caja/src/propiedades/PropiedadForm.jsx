@@ -3,10 +3,9 @@ import { Box, Typography } from '@mui/material';
 import { snackbar } from '@shared/components/common';
 import { useRelationalData } from '@shared/hooks/useRelationalData';
 import { useAuth } from '@shared/context/AuthContext';
-import { useResponsive } from '@shared/hooks';
+import EmergentWindow from '@shared/components/common/EmergentWindow';
 import clienteAxios from '@shared/config/axios';
 import { TareaFormFooter } from '@shared/components/forms/tareaFormUi';
-import PropiedadDialogShell from './PropiedadDialogShell';
 import PropiedadPanelHeader from './PropiedadPanelHeader';
 import PropiedadCoreFields from './PropiedadCoreFields';
 import { getDocumentId, buildPropiedadFormState, resolveCuentaId } from './propiedadFormUtils';
@@ -19,7 +18,6 @@ const PropiedadForm = ({
   isEditing = false,
 }) => {
   const { user } = useAuth();
-  const { isMobile } = useResponsive();
   const propiedadId = getDocumentId(initialData);
 
   const [formData, setFormData] = useState(() => buildPropiedadFormState(initialData));
@@ -169,11 +167,19 @@ const PropiedadForm = ({
   };
 
   return (
-    <PropiedadDialogShell
+    <EmergentWindow
       open={open}
-      onClose={onClose}
-      isMobile={isMobile}
-      disableBackdropClose={isSaving}
+      onClose={isSaving ? undefined : onClose}
+      title={isEditing ? 'Editar propiedad' : 'Nueva propiedad'}
+      footer={(
+        <TareaFormFooter
+          pinned
+          onSave={handleSubmit}
+          saveLabel={isSaving ? 'Guardando...' : isEditing ? 'Actualizar' : 'Guardar'}
+          saving={isSaving}
+          disabled={isSaving}
+        />
+      )}
     >
       <PropiedadPanelHeader
         mode="edit"
@@ -181,8 +187,6 @@ const PropiedadForm = ({
         errors={errors}
         onTipoChange={(value) => handleChange('tipo', value)}
         onAliasChange={(event) => handleChange('alias', event.target.value)}
-        onClose={onClose}
-        disableClose={isSaving}
       />
 
       <Box sx={{ px: 2 }}>
@@ -201,14 +205,7 @@ const PropiedadForm = ({
           </Typography>
         ) : null}
       </Box>
-
-      <TareaFormFooter
-        onSave={handleSubmit}
-        saveLabel={isSaving ? 'Guardando...' : isEditing ? 'Actualizar' : 'Guardar'}
-        saving={isSaving}
-        disabled={isSaving}
-      />
-    </PropiedadDialogShell>
+    </EmergentWindow>
   );
 };
 

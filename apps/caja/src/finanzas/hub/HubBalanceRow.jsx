@@ -1,10 +1,8 @@
 import { Box, ButtonBase, Typography } from '@mui/material';
-import { ExpandMoreRounded } from '@mui/icons-material';
+import CollapseChevron from '@shared/components/common/CollapseChevron';
 import { HUB_HERO_AMOUNT,
   getHubHeroAmountSx,
   hubEyebrowSx, FONT_SIZE } from '@shared/tipografia/index.js';
-
-const CHEVRON_SIZE = '1.125rem';
 
 /** Alto de línea del monto, para centrar el eyebrow contra él. */
 function heroLineHeight(dense) {
@@ -46,16 +44,7 @@ export default function HubBalanceRow({
         }}
       >
         {expandable && (
-          <ExpandMoreRounded
-            aria-hidden
-            sx={{
-              flex: '0 0 auto',
-              fontSize: CHEVRON_SIZE,
-              color: prominent ? 'text.primary' : (expanded ? 'text.primary' : 'text.secondary'),
-              transform: expanded ? 'rotate(180deg)' : 'rotate(0deg)',
-              transition: 'transform 160ms ease, color 160ms ease',
-            }}
-          />
+          <CollapseChevron aria-hidden expanded={expanded} />
         )}
         <Typography
           noWrap

@@ -1,9 +1,8 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { Box } from '@mui/material';
-import { useResponsive } from '@shared/hooks';
+import EmergentWindow from '@shared/components/common/EmergentWindow';
 import clienteAxios from '@shared/config/axios';
 import { snackbar } from '@shared/components/common';
-import PropiedadDialogShell from './PropiedadDialogShell';
 import PropiedadPanelHeader from './PropiedadPanelHeader';
 import PropiedadCoreFields from './PropiedadCoreFields';
 import PropiedadDetailExtendedSections from './PropiedadDetailExtendedSections';
@@ -19,7 +18,6 @@ const PropiedadDetail = ({
   propiedades = [],
   initialHabitacionId = null,
 }) => {
-  const { isMobile } = useResponsive();
   const propiedadId = getDocumentId(propiedad);
 
   const [propiedadCompleta, setPropiedadCompleta] = useState(propiedad);
@@ -75,10 +73,10 @@ const PropiedadDetail = ({
   };
 
   return (
-    <PropiedadDialogShell
+    <EmergentWindow
       open={open}
       onClose={onClose}
-      isMobile={isMobile}
+      title={panelData.alias || 'Propiedad'}
       footer={
         <PropiedadDetailFooter
           onEdit={handleEditPropiedad}
@@ -87,7 +85,7 @@ const PropiedadDetail = ({
         />
       }
     >
-      <PropiedadPanelHeader mode="view" data={panelData} onClose={onClose} />
+      <PropiedadPanelHeader mode="view" data={panelData} />
 
       <Box sx={{ px: 2, pb: 2 }}>
         <PropiedadCoreFields mode="view" data={panelData} />
@@ -99,7 +97,7 @@ const PropiedadDetail = ({
           initialHabitacionId={initialHabitacionId}
         />
       </Box>
-    </PropiedadDialogShell>
+    </EmergentWindow>
   );
 };
 

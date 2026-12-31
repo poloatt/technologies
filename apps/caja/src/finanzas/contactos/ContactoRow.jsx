@@ -15,8 +15,8 @@ import { alpha } from '@mui/material/styles';
 import {
   CheckOutlined,
   CloseOutlined,
-  ExpandMoreRounded,
 } from '@mui/icons-material';
+import CollapseChevron from '@shared/components/common/CollapseChevron';
 import { CATEGORIAS, getCategoriaMeta } from '../transacciones/categoriasConstants';
 import { getTipoContactoMeta } from './contactoConstants';
 import { collapsePanelProps } from '@shared/styles/collapseSectionStyles';
@@ -316,14 +316,7 @@ const ContactoRow = memo(function ContactoRow({
             </ButtonBase>
           )}
 
-          <ExpandMoreRounded
-            sx={{
-              fontSize: 16,
-              color: expanded ? 'text.primary' : 'text.disabled',
-              transform: expanded ? 'rotate(180deg)' : 'rotate(0deg)',
-              transition: 'transform 160ms ease, color 160ms ease',
-            }}
-          />
+          <CollapseChevron expanded={expanded} />
         </Box>
       </Box>
 

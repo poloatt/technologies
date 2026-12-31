@@ -3,6 +3,10 @@ import { Box, Divider } from '@mui/material';
 import { VisibilityOffOutlined, VisibilityOutlined } from '@mui/icons-material';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { SystemButtons } from '@shared/components/common/SystemButtons';
+import {
+  TOOLBAR_ACTION_BUTTON_SX,
+  TOOLBAR_ICON_BUTTON_SX,
+} from '@shared/components/common/ToolbarAddButton';
 import { useValuesVisibility } from '@shared/context/ValuesVisibilityContext';
 import { getIconByKey } from '@shared/navigation/menuIcons';
 import { useEntityActions } from '@shared/components/common/CommonActions';
@@ -15,7 +19,6 @@ import {
   CAJA_TOOLBAR_SETUP_PAGES,
   preloadCajaToolbarSetup,
 } from './cajaToolbarSetups.jsx';
-import { commonButtonSx } from './CajaSetupHost.jsx';
 import { useCajaSetup } from './useCajaSetup.js';
 import { CAJA_UNDO_SCOPE } from '../undo/cajaUndoPlan.js';
 
@@ -54,7 +57,7 @@ export default function CajaToolbarCenter() {
         hoverColor: disabled ? 'text.disabled' : 'primary.main',
         disabled,
         buttonSx: {
-          ...commonButtonSx,
+          ...TOOLBAR_ICON_BUTTON_SX,
           opacity: disabled ? 0.45 : 1,
           ...(isActive && !disabled && {
             bgcolor: 'action.selected',
@@ -82,7 +85,7 @@ export default function CajaToolbarCenter() {
       color: showValues ? 'text.secondary' : 'primary.main',
       hoverColor: 'primary.main',
       buttonSx: {
-        ...commonButtonSx,
+        ...TOOLBAR_ICON_BUTTON_SX,
         ...(!showValues && {
           bgcolor: 'action.selected',
           '&:hover': { bgcolor: 'action.selected' },
@@ -121,12 +124,12 @@ export default function CajaToolbarCenter() {
         )}
         {hasUtilities && (
           <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: { xs: 0.02, sm: 0.1 } }}>
-            <SystemButtons.ScopedUndoButton scope={CAJA_UNDO_SCOPE} buttonSx={commonButtonSx} />
+            <SystemButtons.ScopedUndoButton scope={CAJA_UNDO_SCOPE} buttonSx={TOOLBAR_ACTION_BUTTON_SX} />
             {utilityActions.length > 0 && (
               <SystemButtons actions={utilityActions} gap={{ xs: 0.02, sm: 0.1 }} />
             )}
             {showAddButton && entityConfig && (
-              <SystemButtons.AddButton entityConfig={entityConfig} buttonSx={commonButtonSx} />
+              <SystemButtons.AddButton entityConfig={entityConfig} buttonSx={TOOLBAR_ACTION_BUTTON_SX} />
             )}
           </Box>
         )}

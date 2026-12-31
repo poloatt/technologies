@@ -25,7 +25,6 @@ export default function FinanzasPagePeriodHeader({
   span,
   modes = null,
   cuentaId,
-  positiveColor,
   ledger = null,
   kinds = null,
   yieldSide = null,
@@ -38,7 +37,6 @@ export default function FinanzasPagePeriodHeader({
         onChange={onChange}
         modes={modes}
         cuentaId={cuentaId}
-        positiveColor={positiveColor}
         ledger={ledger}
         kinds={kinds}
         yieldSide={yieldSide}
@@ -61,7 +59,7 @@ export default function FinanzasPagePeriodHeader({
       />
       {(title || subtitle || extra) && (
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.25 }}>
-          {title && <PageTitle variant="subtitle1">{title}</PageTitle>}
+          {title && <PageTitle>{title}</PageTitle>}
           {subtitle && (
             <Typography variant="caption" sx={{ ...hubEyebrowSx, mb: 0 }}>
               {subtitle}

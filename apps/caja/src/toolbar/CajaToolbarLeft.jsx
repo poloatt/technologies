@@ -3,6 +3,7 @@ import { Box } from '@mui/material';
 import { ArrowBack } from '@mui/icons-material';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { SystemButtons } from '@shared/components/common/SystemButtons';
+import { TOOLBAR_ICON_BUTTON_SX } from '@shared/components/common/ToolbarAddButton';
 import { matchCajaSection } from './cajaToolbarPaths.js';
 import { cameFrom } from './cajaHistory.js';
 import {
@@ -12,16 +13,6 @@ import {
 
 /** Ancho del slot del botón atrás (debe coincidir con AgendaUnifiedBar). */
 export const CAJA_BACK_SLOT_WIDTH_PX = { xs: 32, sm: 26 };
-
-const commonButtonSx = {
-  width: { xs: CAJA_BACK_SLOT_WIDTH_PX.xs, sm: CAJA_BACK_SLOT_WIDTH_PX.sm },
-  height: { xs: CAJA_BACK_SLOT_WIDTH_PX.xs, sm: CAJA_BACK_SLOT_WIDTH_PX.sm },
-  padding: { xs: 0.25, sm: 0.125 },
-  minWidth: { xs: CAJA_BACK_SLOT_WIDTH_PX.xs, sm: CAJA_BACK_SLOT_WIDTH_PX.sm },
-  minHeight: { xs: CAJA_BACK_SLOT_WIDTH_PX.xs, sm: CAJA_BACK_SLOT_WIDTH_PX.sm },
-  '& .MuiSvgIcon-root': { fontSize: { xs: '1.1rem', sm: '1.1rem' } },
-  '&:hover': { backgroundColor: 'action.hover' },
-};
 
 const backSlotSx = {
   width: { xs: CAJA_BACK_SLOT_WIDTH_PX.xs, sm: CAJA_BACK_SLOT_WIDTH_PX.sm },
@@ -59,7 +50,7 @@ export default function CajaToolbarLeft() {
       tooltip: `Volver a ${branchHubLabel || 'hub'}`,
       color: 'text.secondary',
       hoverColor: 'primary.main',
-      buttonSx: commonButtonSx,
+      buttonSx: TOOLBAR_ICON_BUTTON_SX,
       onClick: () => {
         // Si venimos del hub, retroceder; si no (enlace directo), ocupar su lugar en el historial.
         if (cameFrom(branchHubPath)) navigate(-1);

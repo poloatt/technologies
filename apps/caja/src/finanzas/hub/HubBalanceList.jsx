@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { EditOutlined, ExpandMoreRounded } from '@mui/icons-material';
+import { EditOutlined } from '@mui/icons-material';
 import { Box, Collapse, IconButton, LinearProgress, Skeleton, Typography } from '@mui/material';
+import CollapseChevron from '@shared/components/common/CollapseChevron';
 import { hubEyebrowSx, hubNumericSx, FONT_SIZE, FONT_WEIGHT } from '@shared/tipografia/index.js';
 
 /** Renglón que agrupa otros renglones (p. ej. inversiones: reservado e invertido). */
@@ -101,7 +102,7 @@ function Row({ item, nested = false }) {
       <Typography component="span" noWrap sx={{ flex: '1 1 auto', minWidth: 0, fontSize: nested ? FONT_SIZE.sm : FONT_SIZE.md, color: nested ? 'text.secondary' : 'text.primary' }}>
         {item.label}
         {item.expanded != null && (
-          <ExpandMoreRounded aria-hidden sx={{ ml: 0.5, fontSize: 16, verticalAlign: 'middle', color: 'text.secondary', transition: 'transform 120ms ease', transform: item.expanded ? 'rotate(180deg)' : 'none' }} />
+          <CollapseChevron aria-hidden expanded={item.expanded} sx={{ ml: 0.5, my: -0.5, verticalAlign: 'middle' }} />
         )}
       </Typography>
       {item.gain && !item.expanded && (

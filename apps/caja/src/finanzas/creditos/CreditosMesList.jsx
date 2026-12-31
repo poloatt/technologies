@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Box, Typography } from '@mui/material';
-import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
+import CollapseChevron from '@shared/components/common/CollapseChevron';
 import CreditCardOutlinedIcon from '@mui/icons-material/CreditCardOutlined';
 import { arDateKey, cuotaEnRangoClave, expandirCuotas } from '@shared/utils/cuotasCredito';
 import { formatCardPurchaseTitle } from '../conexiones/mpDisplayUtils.js';
@@ -121,14 +121,7 @@ export default function CreditosMesList({
                 textAlign: 'left',
               }}
             >
-              <ExpandMoreIcon
-                sx={{
-                  fontSize: 20,
-                  color: 'text.secondary',
-                  transform: open ? 'rotate(180deg)' : 'none',
-                  transition: 'transform 120ms ease',
-                }}
-              />
+              <CollapseChevron expanded={open} />
               <Typography sx={{ ...hubLabelSx, flex: 1, color: 'text.primary', fontSize: FONT_SIZE.md }}>
                 {mesLabel(grupo.mes)}
               </Typography>

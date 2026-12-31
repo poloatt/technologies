@@ -1,9 +1,7 @@
-/** Contenedor estándar de páginas Caja (hub y subpáginas). */
+/** Contenedor estándar de páginas Caja (hub y subpáginas): todo el ancho, con los márgenes de Foco. */
 export const cajaPageLayoutSx = {
   width: '100%',
-  maxWidth: 900,
-  mx: 'auto',
-  px: { xs: 1, sm: 2, md: 3 },
+  px: { xs: 1, sm: 3, md: 4 },
   py: 2,
   pb: { xs: 3, sm: 4 },
   boxSizing: 'border-box',

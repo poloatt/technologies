@@ -1,50 +1,17 @@
 import React, { useState, useEffect } from 'react';
-import {
-  Dialog,
-  DialogContent,
-  DialogActions,
-  Button,
-  Box,
-  Typography,
-  IconButton,
-  LinearProgress
-} from '@mui/material';
-import { styled } from '@mui/material/styles';
+import { Box, Typography } from '@mui/material';
 import { useResponsive } from '@shared/hooks';
-import {
-  Close as CloseIcon,
-  Description,
-  Engineering
-} from '@mui/icons-material';
+import { FormWindow, TareaFormTipoSelector } from '@shared/components/forms/tareaFormUi';
 import { ContratoPropiedadSection, ContratoHabitacionSection, ContratoInquilinosSection, ContratoMontosSection } from './ContratosSection';
 import ContratoCuotasSection from './ContratoCuotasSection';
-import { CircularProgress } from '@mui/material';
 import { CuotasProvider } from './CuotasContext.jsx';
 import { CommonDate } from '@shared/components/common/CommonDate';
 import { getDocumentId } from '../habitacionConstants';
-import { FONT_SIZE } from '@shared/tipografia';
 
-const StyledDialog = styled(Dialog)(({ theme }) => ({
-  '& .MuiDialog-paper': {
-    borderRadius: 0,
-    backgroundColor: theme.palette.background.default,
-    [theme.breakpoints.down('sm')]: {
-      margin: 0,
-      maxHeight: '100%',
-      height: '100%',
-      width: '100%',
-      maxWidth: '100%'
-    },
-    [theme.breakpoints.up('sm')]: {
-      minWidth: '500px',
-      maxWidth: '700px'
-    }
-  }
-}));
-
-const FormSection = styled(Box)(({ theme }) => ({
-  marginBottom: theme.spacing(1)
-}));
+const TIPO_CONTRATO_OPTIONS = [
+  { value: 'ALQUILER', label: 'Alquiler' },
+  { value: 'MANTENIMIENTO', label: 'Mantenimiento' },
+];
 
 const ContratoForm = ({
   open = false,
@@ -54,7 +21,7 @@ const ContratoForm = ({
   onClose,
   isSaving = false
 }) => {
-  const { theme, isMobile } = useResponsive();
+  const { theme } = useResponsive();
   
   const safeInitialData = initialData || {};
   
@@ -333,178 +300,86 @@ const ContratoForm = ({
   };
 
   return (
-    <StyledDialog
+    <FormWindow
       open={open}
-      onClose={!isSaving ? onClose : undefined}
+      onClose={onClose}
+      onSubmit={handleSubmit}
+      title={initialData._id ? 'Editar contrato' : 'Nuevo contrato'}
+      saveLabel={initialData._id ? 'Actualizar' : 'Crear'}
+      saving={isSaving}
       maxWidth="md"
-      fullWidth
-      fullScreen={isMobile}
     >
-      <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
-        {/* Header minimal */}
-        <Box sx={{ 
-          display: 'flex', 
-          justifyContent: 'space-between', 
-          alignItems: 'center',
-          p: 1.5,
-          borderBottom: t => `1px solid ${t.palette.divider}`,
-          bgcolor: 'background.paper'
-        }}>
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-            {formData.tipoContrato === 'MANTENIMIENTO' ? (
-              <Engineering sx={{ color: 'warning.main', fontSize: 20 }} />
-            ) : (
-              <Description sx={{ color: 'primary.main', fontSize: 20 }} />
-            )}
-            <Typography variant="h6" sx={{ fontSize: FONT_SIZE.xl }}>
-              {initialData._id ? 'Editar' : 'Nuevo'} Contrato
-            </Typography>
-          </Box>
-          <IconButton 
-            onClick={onClose} 
-            disabled={isSaving} 
-            size="small"
-          >
-            <CloseIcon />
-          </IconButton>
-        </Box>
+      <TareaFormTipoSelector
+        value={formData.tipoContrato}
+        options={TIPO_CONTRATO_OPTIONS}
+        onChange={handleTipoContratoChange}
+      />
 
-        {isSaving && <LinearProgress sx={{ height: 1 }} />}
+      <ContratoPropiedadSection
+        formData={formData}
+        selectedPropiedad={selectedPropiedad}
+        onPropiedadChange={handlePropiedadChange}
+        onTipoAlquilerChange={handleTipoAlquilerChange}
+        relatedData={relatedData}
+        errors={errors}
+      />
 
-        {/* Content minimal */}
-        <DialogContent sx={{ p: 2, bgcolor: 'background.default', flex: 1, overflowY: 'auto' }}>
-          <Box component="form" onSubmit={handleSubmit} id="contrato-form">
-            
-            {/* Tipo de contrato simplificado */}
-            <FormSection>
-              <Box sx={{ display: 'flex', gap: 1, mb: 2 }}>
-                <Button
-                  variant={formData.tipoContrato === 'ALQUILER' ? 'outlined' : 'contained'}
-                  size="small"
-                  onClick={() => handleTipoContratoChange('ALQUILER')}
-                  startIcon={<Description />}
-                  sx={{ 
-                    borderRadius: 0, 
-                    minWidth: 120,
-                    opacity: formData.tipoContrato === 'ALQUILER' ? 1 : 0.6
-                  }}
-                >
-                  Alquiler
-                </Button>
-                <Button
-                  variant={formData.tipoContrato === 'MANTENIMIENTO' ? 'outlined' : 'contained'}
-                  size="small"
-                  onClick={() => handleTipoContratoChange('MANTENIMIENTO')}
-                  startIcon={<Engineering />}
-                  sx={{ 
-                    borderRadius: 0, 
-                    minWidth: 120,
-                    opacity: formData.tipoContrato === 'MANTENIMIENTO' ? 1 : 0.6
-                  }}
-                >
-                  Mantenimiento
-                </Button>
-              </Box>
-            </FormSection>
+      <ContratoHabitacionSection
+        selectedHabitacion={selectedHabitacion}
+        onHabitacionChange={handleHabitacionChange}
+        relatedData={relatedData}
+        formData={formData}
+        errors={errors}
+      />
 
-            <ContratoPropiedadSection
-              formData={formData}
-              selectedPropiedad={selectedPropiedad}
-              onPropiedadChange={handlePropiedadChange}
-              onTipoAlquilerChange={handleTipoAlquilerChange}
-              relatedData={relatedData}
-              errors={errors}
-            />
-
-            <ContratoHabitacionSection
-              selectedHabitacion={selectedHabitacion}
-              onHabitacionChange={handleHabitacionChange}
-              relatedData={relatedData}
-              formData={formData}
-              errors={errors}
-            />
-
-            <Box sx={{ display: 'flex', gap: 2 }}>
-              <CommonDate
-                label="Fecha de Inicio"
-                value={formData.fechaInicio}
-                onChange={(newValue) => handleChange('fechaInicio', newValue)}
-                error={!!errors.fechaInicio}
-                helperText={errors.fechaInicio}
-              />
-              <CommonDate
-                label="Fecha de Fin"
-                value={formData.fechaFin}
-                onChange={(newValue) => handleChange('fechaFin', newValue)}
-                error={!!errors.fechaFin}
-                helperText={errors.fechaFin}
-                minDate={formData.fechaInicio}
-              />
-            </Box>
-
-            {formData.tipoContrato !== 'MANTENIMIENTO' && (
-              <>
-                <ContratoInquilinosSection
-                  selectedInquilinos={selectedInquilinos}
-                  onInquilinosChange={handleInquilinosChange}
-                  relatedData={relatedData}
-                  errors={errors}
-                />
-
-                <ContratoMontosSection
-                  formData={formData}
-                  selectedCuenta={selectedCuenta}
-                  onCuentaChange={handleCuentaChange}
-                  onMontoChange={handleChange}
-                  relatedData={relatedData}
-                  errors={errors}
-                />
-
-                <CuotasProvider contratoId={initialData._id || initialData.id || 'temp-form'} formData={formData}>
-                <ContratoCuotasSection
-                  formData={formData}
-                  onCuotasChange={handleCuotasChange}
-                  errors={errors}
-                  theme={theme}
-                />
-                </CuotasProvider>
-              </>
-            )}
-          </Box>
-        </DialogContent>
-
-        {/* Actions minimal */}
-        <DialogActions sx={{ p: 1.5, bgcolor: 'background.paper', borderTop: t => `1px solid ${t.palette.divider}` }}>
-          <Button 
-            onClick={onClose} 
-            disabled={isSaving}
-            size="small"
-            sx={{ borderRadius: 0, minWidth: 80 }}
-          >
-            Cancelar
-          </Button>
-          <Button
-            type="submit"
-            form="contrato-form"
-            variant="contained"
-            disabled={isSaving}
-            size="small"
-            sx={{ borderRadius: 0, minWidth: 80, position: 'relative' }}
-          >
-            {isSaving ? (
-              <>
-                <CircularProgress size={14} sx={{ position: 'absolute', left: '50%', marginLeft: '-7px' }} />
-                <Box sx={{ opacity: 0 }}>
-                  {initialData._id ? 'Actualizar' : 'Crear'}
-                </Box>
-              </>
-            ) : (
-              initialData._id ? 'Actualizar' : 'Crear'
-            )}
-          </Button>
-        </DialogActions>
+      <Box sx={{ display: 'flex', gap: 2 }}>
+        <CommonDate
+          label="Fecha de Inicio"
+          value={formData.fechaInicio}
+          onChange={(newValue) => handleChange('fechaInicio', newValue)}
+          error={!!errors.fechaInicio}
+          helperText={errors.fechaInicio}
+        />
+        <CommonDate
+          label="Fecha de Fin"
+          value={formData.fechaFin}
+          onChange={(newValue) => handleChange('fechaFin', newValue)}
+          error={!!errors.fechaFin}
+          helperText={errors.fechaFin}
+          minDate={formData.fechaInicio}
+        />
       </Box>
-    </StyledDialog>
+
+      {formData.tipoContrato !== 'MANTENIMIENTO' && (
+        <>
+          <ContratoInquilinosSection
+            selectedInquilinos={selectedInquilinos}
+            onInquilinosChange={handleInquilinosChange}
+            relatedData={relatedData}
+            errors={errors}
+          />
+
+          <ContratoMontosSection
+            formData={formData}
+            selectedCuenta={selectedCuenta}
+            onCuentaChange={handleCuentaChange}
+            onMontoChange={handleChange}
+            relatedData={relatedData}
+            errors={errors}
+          />
+
+          <CuotasProvider contratoId={initialData._id || initialData.id || 'temp-form'} formData={formData}>
+          <ContratoCuotasSection
+            formData={formData}
+            onCuotasChange={handleCuotasChange}
+            errors={errors}
+            theme={theme}
+          />
+          </CuotasProvider>
+        </>
+      )}
+      {errors.submit ? <Typography variant="caption" color="error">{errors.submit}</Typography> : null}
+    </FormWindow>
   );
 };
 

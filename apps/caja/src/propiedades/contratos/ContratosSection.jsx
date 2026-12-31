@@ -1,7 +1,6 @@
 import React, { useEffect } from 'react';
-import { Box, Typography, Autocomplete, Chip, InputAdornment } from '@mui/material';
-import { Person, AttachMoney } from '@mui/icons-material';
-import { StyledTextField, FormSection, StyledToggleButton } from '@shared/components/common/CommonFormStyles';
+import { Box, Typography, Autocomplete, Chip, InputAdornment, TextField } from '@mui/material';
+import { TareaFormTipoSelector } from '@shared/components/forms/tareaFormUi';
 import { getCuentaYMoneda } from './contratoUtils.js';
 import { SeccionUbicacion } from '../SeccionUbicacion';
 import {
@@ -11,7 +10,6 @@ import {
   habitacionMatchesPropiedad,
 } from '../habitacionConstants';
 import { TIPO_ALQUILER } from './tipoAlquiler';
-import { FONT_SIZE } from '@shared/tipografia';
 
 // --- ContratoPropiedadSection ---
 export const ContratoPropiedadSection = ({
@@ -22,17 +20,16 @@ export const ContratoPropiedadSection = ({
   relatedData,
   errors
 }) => (
-  <FormSection>
-    <Box sx={{ display: 'flex', gap: 2, alignItems: 'flex-start' }}>
+  <Box>
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
       <Autocomplete
-        sx={{ flex: 1 }}
         value={selectedPropiedad}
         onChange={(_, newValue) => onPropiedadChange(newValue)}
         options={relatedData.propiedades || []}
         getOptionLabel={(option) => getPropiedadDisplayLabel(option)}
         isOptionEqualToValue={(option, value) => getDocumentId(option) === getDocumentId(value)}
         renderInput={(params) => (
-          <StyledTextField
+          <TextField
             {...params}
             label="Propiedad"
             error={!!errors.propiedad}
@@ -45,39 +42,15 @@ export const ContratoPropiedadSection = ({
         )}
       />
       {!formData.esMantenimiento && (
-        <Box sx={{ display: 'flex', gap: 0.5, alignSelf: 'center', height: '56px', alignItems: 'center' }}>
-          {TIPO_ALQUILER.map((tipo) => {
-            const Icon = tipo.Icon;
-            return (
-              <StyledToggleButton
-                key={String(tipo.valor)}
-                value={tipo.valor}
-                selected={formData.esPorHabitacion === tipo.valor}
-                onClick={() => onTipoAlquilerChange(tipo.valor)}
-                customcolor={tipo.color}
-              >
-                <Icon />
-                <Typography 
-                  variant="body2" 
-                  className={formData.esPorHabitacion === tipo.valor ? 'selected' : ''}
-                  sx={{ 
-                    textTransform: 'capitalize',
-                    fontSize: FONT_SIZE.base,
-                    display: formData.esPorHabitacion === tipo.valor ? 'block' : 'none',
-                    '.MuiButtonBase-root:hover &': {
-                      display: 'block'
-                    }
-                  }}
-                >
-                  {tipo.label.toLowerCase()}
-                </Typography>
-              </StyledToggleButton>
-            );
-          })}
-        </Box>
+        <TareaFormTipoSelector
+          label="Tipo de alquiler"
+          value={formData.esPorHabitacion}
+          options={TIPO_ALQUILER.map((tipo) => ({ value: tipo.valor, label: tipo.label }))}
+          onChange={onTipoAlquilerChange}
+        />
       )}
     </Box>
-  </FormSection>
+  </Box>
 );
 
 // --- ContratoHabitacionSection ---
@@ -90,7 +63,7 @@ export const ContratoHabitacionSection = ({
 }) => {
   if (!formData.esPorHabitacion || formData.esMantenimiento) return null;
   return (
-    <FormSection>
+    <Box>
       <Autocomplete
         value={selectedHabitacion}
         onChange={(_, newValue) => onHabitacionChange(newValue)}
@@ -99,7 +72,7 @@ export const ContratoHabitacionSection = ({
         isOptionEqualToValue={(option, value) => getDocumentId(option) === getDocumentId(value)}
         disabled={!formData.propiedad}
         renderInput={(params) => (
-          <StyledTextField
+          <TextField
             {...params}
             label="Habitación"
             error={!!errors.habitacion}
@@ -111,7 +84,7 @@ export const ContratoHabitacionSection = ({
           />
         )}
       />
-    </FormSection>
+    </Box>
   );
 };
 
@@ -122,7 +95,7 @@ export const ContratoInquilinosSection = ({
   relatedData,
   errors
 }) => (
-  <FormSection>
+  <Box>
     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
       <Autocomplete
         multiple
@@ -135,7 +108,7 @@ export const ContratoInquilinosSection = ({
         }
         isOptionEqualToValue={(option, value) => getDocumentId(option) === getDocumentId(value)}
         renderInput={(params) => (
-          <StyledTextField
+          <TextField
             {...params}
             label="Seleccionar Inquilinos"
             error={!!errors.inquilino}
@@ -149,7 +122,7 @@ export const ContratoInquilinosSection = ({
         renderTags={() => null}
       />
       {selectedInquilinos.length > 0 && (
-        <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, p: 1, bgcolor: 'background.default' }}>
+        <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
           {selectedInquilinos.map((inquilino) => inquilino && (
             <Chip
               key={inquilino._id}
@@ -158,20 +131,14 @@ export const ContratoInquilinosSection = ({
                 const newInquilinos = selectedInquilinos.filter(i => i._id !== inquilino._id);
                 onInquilinosChange(newInquilinos);
               }}
-              sx={{ 
-                borderRadius: 0,
-                bgcolor: 'background.paper',
-                '& .MuiChip-deleteIcon': {
-                  color: 'text.secondary',
-                  '&:hover': { color: 'error.main' }
-                }
-              }}
+              size="small"
+              variant="outlined"
             />
           ))}
         </Box>
       )}
     </Box>
-  </FormSection>
+  </Box>
 );
 
 // --- ContratoMontosSection ---
@@ -203,10 +170,10 @@ export const ContratoMontosSection = ({
   const simboloMoneda = getMonedaSimbolo();
 
   return (
-    <FormSection>
+    <Box>
       <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
         <Box sx={{ display: 'flex', gap: 2 }}>
-          <StyledTextField
+          <TextField
             sx={{ flex: 1 }}
             label="Precio Total del Contrato"
             value={formData.precioTotal}
@@ -225,7 +192,7 @@ export const ContratoMontosSection = ({
               )
             }}
           />
-          <StyledTextField
+          <TextField
             sx={{ flex: 1 }}
             label="Depósito"
             value={formData.deposito}
@@ -259,7 +226,7 @@ export const ContratoMontosSection = ({
             return option._id === value._id || option.id === value.id;
           }}
           renderInput={(params) => (
-            <StyledTextField
+            <TextField
               {...params}
               label="Cuenta"
               error={!!errors.cuenta}
@@ -287,7 +254,7 @@ export const ContratoMontosSection = ({
           }}
         />
       </Box>
-    </FormSection>
+    </Box>
   );
 };
 

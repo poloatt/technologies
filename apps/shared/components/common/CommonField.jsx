@@ -39,12 +39,10 @@ const BaseTextField = memo(({
       value={value || ''}
       onChange={handleChange}
       fullWidth
-      margin="normal"
       required={field.required}
       multiline={field.multiline}
       rows={field.rows}
       type={field.type}
-      size="small"
       error={!!error}
       helperText={error || helperText}
       disabled={isLoading}
@@ -199,9 +197,7 @@ export const CommonField = memo(({
     return (
       <FormControl 
         fullWidth 
-        margin="normal" 
         error={!!error}
-        size="small"
       >
         <InputLabel required={field.required}>{field.label}</InputLabel>
         <Select

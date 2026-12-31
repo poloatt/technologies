@@ -1,7 +1,7 @@
 import React, { lazy, Suspense, useEffect, useState, useCallback } from 'react';
-import { Box, Typography } from '@mui/material';
+import { Box } from '@mui/material';
 import { useNavigate } from 'react-router-dom';
-import { CommonForm } from '@shared/components/common';
+import { CommonForm, PageTitle } from '@shared/components/common';
 import clienteAxios from '@shared/config/axios';
 import { useSnackbar } from 'notistack';
 import { useAPI } from '@shared/hooks/useAPI';
@@ -10,7 +10,6 @@ import { FinanzasHubPeriodProvider } from '../finanzas/hub/finanzasHubPeriod';
 import FinanzasHubPeriodBar from '../finanzas/hub/FinanzasHubPeriodBar';
 import FinanzasPropiedadesHubSection from '../finanzas/hub/FinanzasPropiedadesHubSection';
 import { InventarioHubSection } from '../inventario/hub';
-import { hubEyebrowSx } from '@shared/tipografia';
 import { cajaPageLayoutSx } from '../navigation/cajaPageLayoutSx';
 
 const TransaccionForm = lazy(() => import('../finanzas/transacciones/TransaccionForm'));
@@ -172,9 +171,7 @@ export default function Finanzas() {
           '& .hub-section-body': { minHeight: 'auto', flex: '0 1 auto' },
         }}
       >
-        <Typography id="hub-patrimonio" component="h2" sx={{ ...hubEyebrowSx, mb: 0 }}>
-          Patrimonio
-        </Typography>
+        <PageTitle id="hub-patrimonio" component="h2">Patrimonio</PageTitle>
         <FinanzasPropiedadesHubSection />
         <InventarioHubSection />
       </Box>

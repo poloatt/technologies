@@ -159,7 +159,6 @@ export default function DolaresResumen({
           onChange={changePreset}
           span={span}
           cuentaId={cuentaId}
-          positiveColor={usdColor}
           ledger="dolares"
           kinds={chartKinds}
         />
@@ -180,7 +179,6 @@ export default function DolaresResumen({
                 preset={activePreset}
                 onChange={changePreset}
                 cuentaId={cuentaId}
-                positiveColor={usdColor}
                 ledger="dolares"
                 kinds={chartKinds}
               />

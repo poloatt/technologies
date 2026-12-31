@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { SystemButtons } from '@shared/components/common/SystemButtons';
+import { TOOLBAR_ICON_BUTTON_SX } from '@shared/components/common/ToolbarAddButton';
 import { isUnifiedApp } from '@shared/config/appMode.js';
 import { getIconByKey } from '@shared/navigation/menuIcons';
 import useResponsive from '@shared/hooks/useResponsive';
@@ -13,16 +14,6 @@ export default function PulsoToolbarRight() {
   const { pathname } = useLocation();
   const { isMobile } = useResponsive();
   const section = matchPulsoSection(pathname);
-
-  const commonButtonSx = useMemo(() => ({
-    width: { xs: 32, sm: 26 },
-    height: { xs: 32, sm: 26 },
-    padding: { xs: 0.25, sm: 0.125 },
-    minWidth: { xs: 32, sm: 26 },
-    minHeight: { xs: 32, sm: 26 },
-    '& .MuiSvgIcon-root': { fontSize: { xs: '1.1rem', sm: '1.1rem' } },
-    '&:hover': { backgroundColor: 'action.hover' },
-  }), []);
 
   const navActions = useMemo(() => {
     if ((isMobile && !isUnifiedApp) || !section) return [];
@@ -38,7 +29,7 @@ export default function PulsoToolbarRight() {
         color: isActive ? 'primary.main' : 'text.secondary',
         hoverColor: 'primary.main',
         buttonSx: {
-          ...commonButtonSx,
+          ...TOOLBAR_ICON_BUTTON_SX,
           ...(isActive && {
             bgcolor: 'action.selected',
             '&:hover': { bgcolor: 'action.selected' },
@@ -49,7 +40,7 @@ export default function PulsoToolbarRight() {
         },
       };
     });
-  }, [commonButtonSx, isMobile, navigate, pathname, section]);
+  }, [isMobile, navigate, pathname, section]);
 
   if (navActions.length === 0) return null;
 

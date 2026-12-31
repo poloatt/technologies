@@ -1,42 +1,22 @@
 import { Box, Chip, Typography } from '@mui/material';
+import { CollapseSectionLabel } from '@shared/components/collapse';
+import { HUB_SECTION } from '@shared/styles/hubSectionStyles';
 import { FONT_SIZE } from '@shared/tipografia/index.js';
 
 /**
  * Contenedor único de grupo de cuentas en el listado (/cuentas y setup popup).
- * Mantiene el mismo borde, fondo y cabecera visual para todas las cuentas
- * (Mercado Pago, bancos, Efectivo multimoneda, etc.).
+ * Usa la sección compartida de Foco; las filas van de borde a borde.
  */
 export function AccountListGroup({ title, rightContent, children }) {
   return (
-    <Box
-      sx={{
-        border: 1,
-        borderColor: 'divider',
-        bgcolor: 'background.paper',
-        overflow: 'hidden',
-      }}
+    <CollapseSectionLabel
+      title={title}
+      headerTrailing={rightContent}
+      shellSx={{ mb: 0 }}
+      contentSx={{ px: 0, py: 0 }}
     >
-      <Box
-        sx={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: 1,
-          px: 1.5,
-          py: 0.75,
-          borderBottom: 1,
-          borderColor: 'divider',
-          bgcolor: (theme) =>
-            theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.02)',
-        }}
-      >
-        <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>
-          {title}
-        </Typography>
-        {rightContent}
-      </Box>
-      <Box>{children}</Box>
-    </Box>
+      {children}
+    </CollapseSectionLabel>
   );
 }
 
@@ -65,7 +45,7 @@ export function AccountListRow({
         alignItems: 'center',
         justifyContent: 'space-between',
         gap: 1,
-        px: 1.5,
+        px: HUB_SECTION.headerPx,
         py: 1,
         borderBottom: 1,
         borderColor: 'divider',
