@@ -1,9 +1,10 @@
-import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Box, IconButton, SvgIcon, Typography } from '@mui/material';
 import StyleOutlinedIcon from '@mui/icons-material/StyleOutlined';
-import { CollapseChevron, SplitScreen } from '@shared/components/common';
+import { CollapseChevron, ErrorBoundary, SplitScreen } from '@shared/components/common';
 import { TareaFormTipoSelector } from '@shared/components/forms/tareaFormUi';
 import useResponsive from '@shared/hooks/useResponsive';
+import { lazyWithRetry } from '@shared/utils/lazyWithRetry.jsx';
 import { taskFormHeaderActionIconSx } from '@shared/components/forms/tareaFormTokens';
 import { BODY_ZONES, zoneNeedsAttention } from '@shared/pulso';
 import { groupBones, isNeckBone } from './boneGroups';
@@ -42,9 +43,9 @@ const SKELETON_FRAME = 300;
 const FOCUS_PARTS = new Set(['mano', 'pie', 'cadera', 'cuello', 'dientes']);
 const ZONE_ORDER = ['cabeza', 'pecho', 'brazos', 'piernas'];
 const ZONE_BONES = { pecho: ['pecho', 'abdomen'] };
-const NamedSkeleton = lazy(() => import('./NamedSkeleton'));
-const MuscleAtlas = lazy(() => import('./MuscleAtlas'));
-const OrganAtlas = lazy(() => import('./OrganAtlas'));
+const NamedSkeleton = lazyWithRetry(() => import('./NamedSkeleton'));
+const MuscleAtlas = lazyWithRetry(() => import('./MuscleAtlas'));
+const OrganAtlas = lazyWithRetry(() => import('./OrganAtlas'));
 
 const layerPane = (visible) => ({
   position: 'absolute',
@@ -240,16 +241,10 @@ export default function BodyMap({
 
   const showSidePills = layer === 'huesos' && (boneZone === 'brazos' || boneZone === 'piernas');
 
+  // Los modelos pesan varios MB: cada capa se baja recién al elegirla y después queda montada
   useEffect(() => {
     setSeenLayers((current) => (current[layer] ? current : { ...current, [layer]: true }));
   }, [layer]);
-
-  useEffect(() => {
-    const id = window.setTimeout(() => {
-      setSeenLayers({ huesos: true, musculos: true, organos: true });
-    }, 700);
-    return () => window.clearTimeout(id);
-  }, []);
 
   const layerSelector = (
     <TareaFormTipoSelector
@@ -279,60 +274,66 @@ export default function BodyMap({
       <Box sx={{ position: 'relative', width: '100%', height: SKELETON_FRAME, flexShrink: 0, alignSelf: 'stretch', overflow: 'hidden' }}>
         {seenLayers.musculos && (
           <Box sx={layerPane(layer === 'musculos')} aria-hidden={layer !== 'musculos'}>
-            <Suspense fallback={<Typography variant="caption">Cargando músculos…</Typography>}>
-              <MuscleAtlas
-                active={layer === 'musculos'}
-                height={SKELETON_FRAME}
-                focusZone={layer === 'musculos' ? boneZone : null}
-                focusGroup={layer === 'musculos' ? markedGroup : null}
-                onZoomOut={showFullSkeleton}
-                onZoneClick={(sectionId, muscleId) => {
-                  const section = MUSCLE_SECTIONS.find((item) => item.id === sectionId);
-                  if (!section) return;
-                  if (isDesktop) openSection(section);
-                  else focusSection(section);
-                  if (muscleId) setMarkedGroup(muscleId);
-                }}
-              />
-            </Suspense>
+            <ErrorBoundary compact>
+              <Suspense fallback={<Typography variant="caption">Cargando músculos…</Typography>}>
+                <MuscleAtlas
+                  active={layer === 'musculos'}
+                  height={SKELETON_FRAME}
+                  focusZone={layer === 'musculos' ? boneZone : null}
+                  focusGroup={layer === 'musculos' ? markedGroup : null}
+                  onZoomOut={showFullSkeleton}
+                  onZoneClick={(sectionId, muscleId) => {
+                    const section = MUSCLE_SECTIONS.find((item) => item.id === sectionId);
+                    if (!section) return;
+                    if (isDesktop) openSection(section);
+                    else focusSection(section);
+                    if (muscleId) setMarkedGroup(muscleId);
+                  }}
+                />
+              </Suspense>
+            </ErrorBoundary>
           </Box>
         )}
         {seenLayers.huesos && (
           <Box sx={layerPane(layer === 'huesos')} aria-hidden={layer !== 'huesos'}>
-            <Suspense fallback={<Typography variant="caption">Cargando esqueleto…</Typography>}>
-              <NamedSkeleton
-                active={layer === 'huesos'}
-                height={SKELETON_FRAME}
-                highlights={highlights}
-                activeBone={boneName}
-                focusZone={layer === 'huesos' ? boneZone : null}
-                focusSide={layer === 'huesos' ? side : null}
-                focusPart={layer === 'huesos' ? focusPart : null}
-                focusGroup={layer === 'huesos' ? markedGroup : null}
-                onCatalog={setCatalog}
-                onBoneClick={chooseBone}
-                onZonePick={chooseZone}
-                onZoomOut={showFullSkeleton}
-              />
-            </Suspense>
+            <ErrorBoundary compact>
+              <Suspense fallback={<Typography variant="caption">Cargando esqueleto…</Typography>}>
+                <NamedSkeleton
+                  active={layer === 'huesos'}
+                  height={SKELETON_FRAME}
+                  highlights={highlights}
+                  activeBone={boneName}
+                  focusZone={layer === 'huesos' ? boneZone : null}
+                  focusSide={layer === 'huesos' ? side : null}
+                  focusPart={layer === 'huesos' ? focusPart : null}
+                  focusGroup={layer === 'huesos' ? markedGroup : null}
+                  onCatalog={setCatalog}
+                  onBoneClick={chooseBone}
+                  onZonePick={chooseZone}
+                  onZoomOut={showFullSkeleton}
+                />
+              </Suspense>
+            </ErrorBoundary>
           </Box>
         )}
         {seenLayers.organos && (
           <Box sx={layerPane(layer === 'organos')} aria-hidden={layer !== 'organos'}>
-            <Suspense fallback={<Typography variant="caption">Cargando órganos…</Typography>}>
-              <OrganAtlas
-                active={layer === 'organos'}
-                height={SKELETON_FRAME}
-                focusSystem={layer === 'organos' ? boneZone : null}
-                onZoomOut={showFullSkeleton}
-                onSystemClick={(systemId) => {
-                  const section = ORGAN_SECTIONS.find((item) => item.id === systemId);
-                  if (!section) return;
-                  if (isDesktop) openSection(section);
-                  else focusSection(section);
-                }}
-              />
-            </Suspense>
+            <ErrorBoundary compact>
+              <Suspense fallback={<Typography variant="caption">Cargando órganos…</Typography>}>
+                <OrganAtlas
+                  active={layer === 'organos'}
+                  height={SKELETON_FRAME}
+                  focusSystem={layer === 'organos' ? boneZone : null}
+                  onZoomOut={showFullSkeleton}
+                  onSystemClick={(systemId) => {
+                    const section = ORGAN_SECTIONS.find((item) => item.id === systemId);
+                    if (!section) return;
+                    if (isDesktop) openSection(section);
+                    else focusSection(section);
+                  }}
+                />
+              </Suspense>
+            </ErrorBoundary>
           </Box>
         )}
       </Box>

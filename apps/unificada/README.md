@@ -36,6 +36,7 @@ Shared consulta `isUnifiedApp` (`@shared/config/appMode.js`), que sale de la com
 - **Header:** sin menú de apps. En móvil y tablet hay un acceso directo a Configuración.
 - **Datos de Foco:** hábitos, tareas y la consulta a Google se piden solo en rutas de Foco.
 - **Errores:** si falla una pantalla, el footer y las otras apps siguen funcionando.
+- **Carga:** cada pantalla se baja al abrirla (`lazyWithRetry`, en shared) y las de inicio de las otras dos apps, a los 3 segundos. Si falta un archivo por un deploy nuevo, recarga sola, como máximo una vez por minuto.
 
 ## PWA
 

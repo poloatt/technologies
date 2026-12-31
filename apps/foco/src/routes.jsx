@@ -1,8 +1,9 @@
 import React from 'react';
 import { Navigate, Route } from 'react-router-dom';
+import { lazyWithRetry } from '@shared/utils/lazyWithRetry.jsx';
 
-const Tareas = React.lazy(() => import('./pages/Tareas'));
-const Archivo = React.lazy(() => import('./pages/Archivo'));
+const Tareas = lazyWithRetry(() => import('./pages/Tareas'));
+const Archivo = lazyWithRetry(() => import('./pages/Archivo'));
 
 /** Rutas propias de Foco, con sesión iniciada. Las usan esta app y apps/unificada. */
 export const focoRoutes = (
@@ -18,3 +19,6 @@ export const focoRoutes = (
     <Route path="/archivo" element={<Archivo />} />
   </>
 );
+
+/** Baja la pantalla de inicio antes de abrirla, para apps/unificada. */
+export const preloadFoco = Tareas.preload;

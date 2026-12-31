@@ -9,8 +9,6 @@ let draining = false;
 let canvas;
 let ctx;
 
-loadSkeleton();
-
 function schedule(fn) {
   return new Promise((resolve, reject) => {
     jobs.push({ fn, resolve, reject });
@@ -177,6 +175,7 @@ export function groupThumb(zone, names) {
     return bones.length ? drawFront(bones) : '';
   }));
   cache.set(key, pending);
+  pending.catch(() => cache.delete(key));
   return pending;
 }
 
@@ -187,7 +186,7 @@ export default function BoneGroupThumb({ zone, names }) {
     let cancel = false;
     groupThumb(zone, names).then((url) => {
       if (!cancel) setSrc(url);
-    });
+    }).catch(() => {});
     return () => {
       cancel = true;
     };

@@ -1,10 +1,11 @@
 import React from 'react';
 import { Navigate, Route } from 'react-router-dom';
+import { lazyWithRetry } from '@shared/utils/lazyWithRetry.jsx';
 
-const Data = React.lazy(() => import('./pages/Data'));
-const Nutricion = React.lazy(() => import('./pages/Nutricion'));
-const Lab = React.lazy(() => import('./pages/Lab'));
-const Salud = React.lazy(() => import('./pages/Salud'));
+const Data = lazyWithRetry(() => import('./pages/Data'));
+const Nutricion = lazyWithRetry(() => import('./pages/Nutricion'));
+const Lab = lazyWithRetry(() => import('./pages/Lab'));
+const Salud = lazyWithRetry(() => import('./pages/Salud'));
 
 /** Rutas propias de Pulso, con sesión iniciada. Las usan esta app y apps/unificada. */
 export const pulsoRoutes = (
@@ -17,3 +18,6 @@ export const pulsoRoutes = (
     <Route path="/salud" element={<Salud />} />
   </>
 );
+
+/** Baja la pantalla de inicio antes de abrirla, para apps/unificada. */
+export const preloadPulso = Data.preload;

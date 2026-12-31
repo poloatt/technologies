@@ -50,6 +50,7 @@ export function loadSkeleton() {
         return res.arrayBuffer();
       })
       .then(parseSkeleton);
+    loaded.catch(() => { loaded = null; });
   }
   return loaded;
 }

@@ -9,6 +9,7 @@ export function loadSkin() {
     pending = new Promise((resolve, reject) => {
       new GLTFLoader().load(SKIN_URL, resolve, undefined, reject);
     });
+    pending.catch(() => { pending = null; });
   }
   return pending;
 }

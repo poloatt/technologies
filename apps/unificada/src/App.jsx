@@ -16,24 +16,28 @@ import { NavigationBarProvider } from '@shared/context/NavigationBarContext';
 import { SidebarProvider } from '@shared/context/SidebarContext';
 import { UISettingsProvider } from '@shared/context/UISettingsContext';
 import { ValuesVisibilityProvider } from '@shared/context/ValuesVisibilityContext';
-import { findAppKeyForPath } from '@shared/utils/navigationUtils';
+import { lazyWithRetry } from '@shared/utils/lazyWithRetry.jsx';
+import { findAppKeyForPath, registerAppPreloads } from '@shared/utils/navigationUtils';
 
 import { HabitsProvider } from '@foco/features/habits/context/HabitsContext.jsx';
 import { RutinasProvider } from '@foco/features/rutinas/context/RutinasContext.jsx';
-import { focoRoutes } from '@foco/routes.jsx';
+import { focoRoutes, preloadFoco } from '@foco/routes.jsx';
 import { useFocoSession } from '@foco/useFocoSession.js';
-import { cajaPublicRoutes, cajaRoutes } from '@caja/routes.jsx';
-import { pulsoRoutes } from '@pulso/routes.jsx';
+import { cajaPublicRoutes, cajaRoutes, preloadCaja } from '@caja/routes.jsx';
+import { preloadPulso, pulsoRoutes } from '@pulso/routes.jsx';
 import UnifiedLayout from './UnifiedLayout.jsx';
 
-const Perfil = React.lazy(() => import('@shared/pages/Perfil'));
-const Configuracion = React.lazy(() => import('@shared/pages/Configuracion'));
-const Preferencias = React.lazy(() => import('@shared/pages/Preferencias'));
+const Perfil = lazyWithRetry(() => import('@shared/pages/Perfil'));
+const Configuracion = lazyWithRetry(() => import('@shared/pages/Configuracion'));
+const Preferencias = lazyWithRetry(() => import('@shared/pages/Preferencias'));
 
-/** Un error en una pantalla no tapa el footer ni las otras apps. */
+registerAppPreloads({ foco: preloadFoco, caja: preloadCaja, pulso: preloadPulso });
+
+/** Un error en una pantalla no tapa el footer ni las otras apps. Al navegar, se vuelve a intentar. */
 function AppBoundary() {
+  const { key } = useLocation();
   return (
-    <ErrorBoundary>
+    <ErrorBoundary resetKey={key}>
       <Outlet />
     </ErrorBoundary>
   );
@@ -69,9 +73,11 @@ function AppContent() {
             <Route element={<AppBoundary key="foco" />}>{focoRoutes}</Route>
             <Route element={<AppBoundary key="caja" />}>{cajaRoutes}</Route>
             <Route element={<AppBoundary key="pulso" />}>{pulsoRoutes}</Route>
-            <Route path="/configuracion" element={<Configuracion />} />
-            <Route path="/configuracion/perfil" element={<Perfil />} />
-            <Route path="/configuracion/preferencias" element={<Preferencias />} />
+            <Route element={<AppBoundary key="configuracion" />}>
+              <Route path="/configuracion" element={<Configuracion />} />
+              <Route path="/configuracion/perfil" element={<Perfil />} />
+              <Route path="/configuracion/preferencias" element={<Preferencias />} />
+            </Route>
           </Route>
         </Route>
 

@@ -273,10 +273,30 @@ export function navigateToApp(navigate, appKey, homePath) {
 }
 
 const prefetchedApps = new Set();
+let appPreloads = {};
 
-/** Prefetch index de otra app al hover/focus para acelerar el switch cross-app. */
+/** App única: cómo bajar la pantalla de inicio de cada app. Las registra apps/unificada. */
+export function registerAppPreloads(preloads) {
+  appPreloads = preloads;
+}
+
+/** Con la app ya abierta y sin uso, baja las pantallas de las otras dos. Devuelve cómo cancelarlo. */
+export function preloadOtherApps(delayMs = 3000) {
+  const { saveData, effectiveType } = navigator.connection || {};
+  if (saveData || /2g/.test(effectiveType || '')) return undefined;
+  const id = setTimeout(() => {
+    Object.keys(appPreloads).filter((appKey) => appKey !== getCurrentAppKey()).forEach(prefetchApp);
+  }, delayMs);
+  return () => clearTimeout(id);
+}
+
+/** Al apuntar o tocar otra app: en la única baja su pantalla; si no, adelanta el index del otro sitio. */
 export function prefetchApp(appKey) {
-  if (isUnifiedApp || typeof document === 'undefined' || !appKey) return;
+  if (typeof document === 'undefined' || !appKey) return;
+  if (isUnifiedApp) {
+    appPreloads[appKey]?.();
+    return;
+  }
   if (appKey === getCurrentAppKey()) return;
   if (prefetchedApps.has(appKey)) return;
   prefetchedApps.add(appKey);

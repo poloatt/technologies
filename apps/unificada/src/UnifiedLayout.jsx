@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { Layout } from '@shared/layouts/Layout';
 import { rememberLastAppPath } from '@shared/navigation/lastAppPath.js';
-import { findAppKeyForPath } from '@shared/utils/navigationUtils';
+import { findAppKeyForPath, preloadOtherApps } from '@shared/utils/navigationUtils';
 import CajaSetupHost from '@caja/toolbar/CajaSetupHost.jsx';
 import { useTrackCajaHistory } from '@caja/toolbar/cajaHistory.js';
 import CajaUndoHost from '@caja/undo/CajaUndoHost.jsx';
@@ -18,6 +18,8 @@ export default function UnifiedLayout() {
   useEffect(() => {
     rememberLastAppPath(appKey, `${pathname}${search}`);
   }, [appKey, pathname, search]);
+
+  useEffect(() => preloadOtherApps(), []);
 
   // Al deshacer en Caja, la pantalla se vuelve a montar para leer los datos restaurados
   const [undoVersion, setUndoVersion] = useState(0);

@@ -11,7 +11,7 @@ import {
   IconButton,
 } from '@mui/material';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { getCurrentAppKey, navigateToApp, navigateToAppPath, isRouteActive, prefetchAppForPath } from '../utils/navigationUtils';
+import { navigateToAppPath, isRouteActive, prefetchAppForPath } from '../utils/navigationUtils';
 import { isUnifiedApp } from '../config/appMode.js';
 import { useSidebar } from '../context/SidebarContext';
 import SidebarResizer from './SidebarResizer';
@@ -19,6 +19,7 @@ import { DynamicIcon } from '../components/common/DynamicIcon';
 import { SIDEBAR_CONFIG, TRANSITIONS, UI_COLORS, Z_INDEX, SPACING, getChildPadding } from '../config/uiConstants';
 import { NAV_TYPO } from '../tipografia';
 import { getAppSwitcherItems } from './menuStructure';
+import { useAppSwitch } from './useAppSwitch';
 
 export default function Sidebar({ moduloActivo, nivel1Activo }) {
   const {
@@ -30,6 +31,7 @@ export default function Sidebar({ moduloActivo, nivel1Activo }) {
   } = useSidebar();
   const navigate = useNavigate();
   const location = useLocation();
+  const { activeAppKey, switchApp } = useAppSwitch();
 
   if (!isDesktop && !moduloActivo) return null;
 
@@ -43,12 +45,12 @@ export default function Sidebar({ moduloActivo, nivel1Activo }) {
         <List disablePadding>
           {getAppSwitcherItems().map((app) => {
             const isActive = isUnifiedApp
-              ? app.appKey === getCurrentAppKey()
+              ? app.appKey === activeAppKey
               : isRouteActive(location.pathname, app.activePaths);
             return (
               <ListItem key={app.id} disablePadding sx={{ bgcolor: 'transparent' }}>
                 <ListItemButton
-                  onClick={() => navigateToApp(navigate, app.appKey, app.path)}
+                  onClick={() => switchApp(app.appKey, app.path)}
                   onMouseEnter={() => prefetchAppForPath(app.path)}
                   onFocus={() => prefetchAppForPath(app.path)}
                   selected={isActive}

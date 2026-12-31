@@ -1,12 +1,13 @@
 import React, { forwardRef, useMemo } from 'react';
-import { Box, Paper, Typography } from '@mui/material';
+import { Box, LinearProgress, Paper, Typography } from '@mui/material';
 import { SPACING } from '../config/uiConstants';
 import { NAV_TYPO } from '../tipografia';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { resolveBottomNavItems } from './appNavResolver';
+import { useAppSwitch } from './useAppSwitch';
 import { DynamicIcon } from '../components/common/DynamicIcon';
 import useResponsive from '../hooks/useResponsive';
-import { getCurrentAppKey, isRouteActive, navigateToApp, navigateToAppPath, prefetchAppForPath } from '../utils/navigationUtils';
+import { getCurrentAppKey, isRouteActive, navigateToAppPath, prefetchAppForPath } from '../utils/navigationUtils';
 
 /**
  * Destinos de la barra inferior. Vacío, sin barra, si el único que hay es la página que se ve
@@ -89,6 +90,7 @@ export default function BottomNavigation({ children }) {
   const currentPath = location.pathname;
 
   const navItems = useBottomNavItems();
+  const { pendingAppKey, activeAppKey, switchApp } = useAppSwitch();
 
   if (navItems.length === 0) return null;
 
@@ -112,6 +114,23 @@ export default function BottomNavigation({ children }) {
         minHeight: `calc(${SPACING.bottomNavigationHeight}px + env(safe-area-inset-bottom, 0px))`,
       }}
     >
+      {pendingAppKey && (
+        // Aparece recién si la espera se nota
+        <LinearProgress
+          aria-label="Cargando"
+          sx={{
+            position: 'absolute',
+            top: -2,
+            left: 0,
+            right: 0,
+            height: 2,
+            bgcolor: 'transparent',
+            opacity: 0,
+            animation: 'app-switch-wait 0s linear 250ms forwards',
+            '@keyframes app-switch-wait': { to: { opacity: 1 } },
+          }}
+        />
+      )}
       <Box
         sx={{
           display: 'flex',
@@ -147,7 +166,7 @@ export default function BottomNavigation({ children }) {
           >
           {navItems.map((item) => {
             const isActive = item.navLevel === 'app'
-              ? item.appKey === getCurrentAppKey()
+              ? item.appKey === activeAppKey
               : isRouteActive(currentPath, item.activePaths || item.path);
 
             return (
@@ -159,8 +178,9 @@ export default function BottomNavigation({ children }) {
                 disabled={item.isUnderConstruction}
                 aria-current={isActive ? 'page' : undefined}
                 onClick={() => (item.navLevel === 'app'
-                  ? navigateToApp(navigate, item.appKey, item.path)
+                  ? switchApp(item.appKey, item.path)
                   : navigateToAppPath(navigate, item.path))}
+                onPointerDown={() => prefetchAppForPath(item.path)}
                 onMouseEnter={() => prefetchAppForPath(item.path)}
                 onFocus={() => prefetchAppForPath(item.path)}
               />

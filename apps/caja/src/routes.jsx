@@ -1,19 +1,20 @@
 import React from 'react';
 import { Navigate, Route } from 'react-router-dom';
+import { lazyWithRetry } from '@shared/utils/lazyWithRetry.jsx';
 import LegacySetupRedirect from './toolbar/LegacySetupRedirect.jsx';
 
-const Finanzas = React.lazy(() => import('./pages/Finanzas'));
-const Propiedades = React.lazy(() => import('./pages/Propiedades'));
-const Transacciones = React.lazy(() => import('./pages/Transacciones'));
-const Inquilinos = React.lazy(() => import('./pages/Inquilinos'));
-const Contratos = React.lazy(() => import('./pages/Contratos'));
-const Inventario = React.lazy(() => import('./pages/Inventario'));
-const Recurrente = React.lazy(() => import('./pages/Recurrente'));
-const Inversiones = React.lazy(() => import('./pages/Inversiones'));
-const Dolares = React.lazy(() => import('./pages/Dolares'));
-const Creditos = React.lazy(() => import('./pages/Creditos'));
-const Autos = React.lazy(() => import('./pages/Autos'));
-const MercadoPagoCallbackPage = React.lazy(() =>
+const Finanzas = lazyWithRetry(() => import('./pages/Finanzas'));
+const Propiedades = lazyWithRetry(() => import('./pages/Propiedades'));
+const Transacciones = lazyWithRetry(() => import('./pages/Transacciones'));
+const Inquilinos = lazyWithRetry(() => import('./pages/Inquilinos'));
+const Contratos = lazyWithRetry(() => import('./pages/Contratos'));
+const Inventario = lazyWithRetry(() => import('./pages/Inventario'));
+const Recurrente = lazyWithRetry(() => import('./pages/Recurrente'));
+const Inversiones = lazyWithRetry(() => import('./pages/Inversiones'));
+const Dolares = lazyWithRetry(() => import('./pages/Dolares'));
+const Creditos = lazyWithRetry(() => import('./pages/Creditos'));
+const Autos = lazyWithRetry(() => import('./pages/Autos'));
+const MercadoPagoCallbackPage = lazyWithRetry(() =>
   import('./pages/MercadoPagoCallbackPage.jsx').then((m) => ({ default: m.MercadoPagoCallbackPage }))
 );
 
@@ -54,3 +55,6 @@ export const cajaRoutes = (
     <Route path="/propiedades/autos" element={<Autos />} />
   </>
 );
+
+/** Baja la pantalla de inicio antes de abrirla, para apps/unificada. */
+export const preloadCaja = Finanzas.preload;
