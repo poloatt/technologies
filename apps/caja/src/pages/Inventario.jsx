@@ -50,9 +50,7 @@ export function Inventario({
         flexDirection: 'column',
       }}
     >
-      {!embedded && (
-        <InventarioSectionNav variant={view.mode === 'hub' ? 'hub' : 'strip'} />
-      )}
+      {view.mode === 'hub' && <InventarioSectionNav />}
 
       {view.mode === 'list' && (
         <InventarioListView ubicacion={view.ubicacion} title={view.title} />

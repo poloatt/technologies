@@ -4,6 +4,7 @@ import { ArrowBack } from '@mui/icons-material';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { SystemButtons } from '@shared/components/common/SystemButtons';
 import { matchCajaSection } from './attaToolbarPaths';
+import { cameFrom } from './cajaHistory';
 import {
   resolveCajaBranchHubPath,
   resolveCajaBranchHubLabel,
@@ -32,8 +33,8 @@ const backSlotSx = {
 };
 
 /**
- * Toolbar izquierda Atta: botón «atrás» al hub de rama (Finanzas / Propiedades / Inventario).
- * El slot se reserva siempre; el botón solo se muestra fuera del hub.
+ * Toolbar izquierda Caja: botón «atrás» al nivel superior (subpágina → sección → Finanzas).
+ * El slot se reserva siempre; en Finanzas, la raíz, no hay botón.
  */
 export default function CajaToolbarLeft() {
   const navigate = useNavigate();
@@ -59,7 +60,11 @@ export default function CajaToolbarLeft() {
       color: 'text.secondary',
       hoverColor: 'primary.main',
       buttonSx: commonButtonSx,
-      onClick: () => navigate(branchHubPath),
+      onClick: () => {
+        // Si venimos del hub, retroceder; si no (enlace directo), ocupar su lugar en el historial.
+        if (cameFrom(branchHubPath)) navigate(-1);
+        else navigate(branchHubPath, { replace: true });
+      },
     };
   }, [branchHubPath, branchHubLabel, navigate]);
 

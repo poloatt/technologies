@@ -23,7 +23,6 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { useFormManager } from '@shared/context/FormContext';
 import ContratoCard from '../propiedades/contratos/ContratoCard';
 import useResponsive from '@shared/hooks/useResponsive';
-import { PropiedadesSectionNav } from '../propiedades';
 import { cajaPageLayoutSx } from '../navigation/cajaPageLayoutSx';
 
 export function Contratos({ embedded = false } = {}) {
@@ -340,8 +339,6 @@ export function Contratos({ embedded = false } = {}) {
         flexDirection: 'column',
         gap: 0,
       }}>
-        {!embedded && <PropiedadesSectionNav variant="strip" />}
-
         {/* Mostrar todos los contratos juntos */}
         <Box
           sx={{

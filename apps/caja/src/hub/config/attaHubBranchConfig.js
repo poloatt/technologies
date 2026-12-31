@@ -1,9 +1,4 @@
 import {
-  getFinanzasBranchPages,
-  getInventarioBranchPages,
-  getPropiedadesBranchPages,
-} from '@shared/navigation/appNavResolver';
-import {
   CreditosHubSection,
   DolaresHubSection,
   InversionesHubSection,
@@ -19,7 +14,10 @@ import { INVENTARIO_SECTION_META } from '../../inventario/inventarioSectionMeta'
 import { INVENTARIO_STATS_ENDPOINTS } from '../../inventario/inventarioStatsEndpoints';
 import { PROPIEDADES_SECTION_META } from '../../propiedades/propiedadesSectionMeta';
 import { PROPIEDADES_STATS_ENDPOINTS } from '../../propiedades/propiedadesStatsEndpoints';
-import { InventarioHubSection } from '../../inventario/hub';
+import {
+  InventarioEnPropiedadesHubSection,
+  InventarioSinUbicacionHubSection,
+} from '../../inventario/hub';
 
 /** Registro unificado de hubs Caja por rama. */
 export const CAJA_HUB_BRANCHES = {
@@ -37,7 +35,6 @@ export const CAJA_HUB_BRANCHES = {
     // Cuentas, Monedas y Contactos se abren como popup desde el header, no como sección del hub.
     // 'dolares', 'inversiones' y 'creditos' ocultos temporalmente del hub (quitar de esta lista para volver a mostrarlos).
     hubExcludePageIds: ['cuentas', 'monedas', 'contactos', 'dolares', 'inversiones', 'creditos'],
-    getStripPages: getFinanzasBranchPages,
   },
   propiedades: {
     branchId: 'propiedades',
@@ -50,7 +47,6 @@ export const CAJA_HUB_BRANCHES = {
       contratos: ContratosHubSection,
     },
     hubExcludePageIds: [],
-    getStripPages: getPropiedadesBranchPages,
   },
   inventario: {
     branchId: 'inventario',
@@ -58,14 +54,11 @@ export const CAJA_HUB_BRANCHES = {
     sectionMeta: INVENTARIO_SECTION_META,
     statsEndpoints: INVENTARIO_STATS_ENDPOINTS,
     hubSectionCards: {
-      inventario: InventarioHubSection,
+      'inventario-en-propiedades': InventarioEnPropiedadesHubSection,
+      'inventario-sin-ubicacion': InventarioSinUbicacionHubSection,
     },
-    hubExcludePageIds: [
-      'inventario-en-propiedades',
-      'vehiculos',
-      'inventario-sin-ubicacion',
-    ],
-    getStripPages: getInventarioBranchPages,
+    // 'inventario' es el propio hub; Autos sigue en construcción.
+    hubExcludePageIds: ['inventario', 'vehiculos'],
   },
 };
 

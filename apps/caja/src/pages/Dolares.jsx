@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Box, CircularProgress, Skeleton, Typography } from '@shared/utils/materialImports';
 import { useAPI } from '@shared/hooks/useAPI';
-import { FinanzasSectionNav } from '../finanzas';
 import { cajaPageLayoutSx } from '../navigation/cajaPageLayoutSx';
 import DolaresResumen from '../finanzas/dolares/DolaresResumen';
 import TransaccionTable from '../finanzas/transacciones/TransaccionTable';
@@ -102,7 +101,6 @@ export default function Dolares() {
 
   return (
     <Box sx={{ ...cajaPageLayoutSx, position: 'relative', minHeight: '80vh', bgcolor: 'background.default' }}>
-      <FinanzasSectionNav variant="strip" />
       <DolaresResumen
         cuentaId={cuentaId}
         preset={preset}

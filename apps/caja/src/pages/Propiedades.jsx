@@ -12,6 +12,7 @@ import { InquilinoForm } from '../propiedades/inquilinos';
 import ContratoForm from '../propiedades/contratos/ContratoForm';
 import { useContratoFormLauncher } from '../propiedades/contratos/useContratoFormLauncher';
 import { usePageWithHistory } from '@shared/hooks/useGlobalActionHistory';
+import { clearHistoryUserState } from '../atta/cajaHistory';
 import { cajaPageLayoutSx } from '../navigation/cajaPageLayoutSx';
 
 export function Propiedades() {
@@ -97,7 +98,7 @@ export function Propiedades() {
     if (location.state?.openAdd) {
       setEditingPropiedad(null);
       setIsFormOpen(true);
-      window.history.replaceState({}, document.title);
+      clearHistoryUserState();
     } else if (location.state?.selectedId || location.state?.selectedHabitacionId) {
       setDeepLinkConsumed(false);
     }
@@ -154,7 +155,7 @@ export function Propiedades() {
     setDetailPropiedad(null);
     setFocusHabitacionId(null);
     setDeepLinkConsumed(true);
-    window.history.replaceState({}, document.title);
+    clearHistoryUserState();
   }, []);
 
   useEffect(() => {
@@ -204,7 +205,7 @@ export function Propiedades() {
   return (
     <Box sx={{ px: 0, width: '100%' }}>
       <Box sx={{ ...cajaPageLayoutSx, display: 'flex', flexDirection: 'column', gap: 0 }}>
-        <PropiedadesSectionNav variant="hub" />
+        <PropiedadesSectionNav />
 
         {detailPropiedad && (
           <PropiedadDetail

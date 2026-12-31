@@ -10,7 +10,7 @@ import {
   CardContent,
   CardActions
 } from '@mui/material';
-import { FinanzasSectionNav, TransaccionRecurrenteForm } from '../finanzas';
+import { TransaccionRecurrenteForm } from '../finanzas';
 import { cajaPageLayoutSx } from '../navigation/cajaPageLayoutSx';
 import { CommonDetails } from '@shared/components/common';
 import { 
@@ -353,7 +353,6 @@ export function Recurrente() {
 
   return (
     <Box sx={cajaPageLayoutSx}>
-      <FinanzasSectionNav variant="strip" />
       <CommonDetails
         action={
           <Box sx={{ display: 'flex', gap: 1 }}>

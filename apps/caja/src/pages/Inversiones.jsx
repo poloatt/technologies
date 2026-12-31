@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Box, CircularProgress, Skeleton, Typography } from '@shared/utils/materialImports';
-import { FinanzasSectionNav } from '../finanzas';
 import { cajaPageLayoutSx } from '../navigation/cajaPageLayoutSx';
 import InversionesResumen from '../finanzas/inversiones/InversionesResumen';
 import TransaccionTable from '../finanzas/transacciones/TransaccionTable';
@@ -96,7 +95,6 @@ export default function Inversiones() {
 
   return (
     <Box sx={{ ...cajaPageLayoutSx, position: 'relative', minHeight: '80vh', bgcolor: 'background.default' }}>
-      <FinanzasSectionNav variant="strip" />
       <InversionesResumen
         cuentaId={cuentaId}
         preset={preset}

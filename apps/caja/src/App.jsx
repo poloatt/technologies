@@ -19,6 +19,7 @@ import { useAuth } from '@shared/context/AuthContext';
 
 import CajaSetupHost from './atta/CajaSetupHost';
 import LegacySetupRedirect from './atta/LegacySetupRedirect';
+import { useTrackCajaHistory } from './atta/cajaHistory';
 
 // Páginas Caja (lazy)
 const Finanzas = React.lazy(() => import('./pages/Finanzas'));
@@ -41,6 +42,7 @@ const Preferencias = React.lazy(() => import('@shared/pages/Preferencias'));
 
 /** Layout compartido + host único de los popups setup (Cuentas / Monedas / Contactos). */
 function CajaLayout() {
+  useTrackCajaHistory();
   return (
     <>
       <Layout />

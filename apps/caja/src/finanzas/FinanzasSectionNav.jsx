@@ -5,18 +5,16 @@ import { getCajaHubBranchConfig } from '../hub/config/attaHubBranchConfig';
 const BRANCH_ID = 'finanzas';
 
 /** Navegación contextual Finanzas. */
-export default function FinanzasSectionNav({ variant = 'hub' }) {
+export default function FinanzasSectionNav() {
   const config = getCajaHubBranchConfig(BRANCH_ID);
   return (
     <CajaBranchSectionNav
       branchId={config.branchId}
       sectionMeta={config.sectionMeta}
       statsEndpoints={config.statsEndpoints}
-      hubSectionCards={variant === 'hub' ? config.hubSectionCards : undefined}
-      hubExcludePageIds={variant === 'hub' ? config.hubExcludePageIds : undefined}
-      stripPages={variant === 'strip' ? config.getStripPages : undefined}
+      hubSectionCards={config.hubSectionCards}
+      hubExcludePageIds={config.hubExcludePageIds}
       ariaLabel={config.ariaLabel}
-      variant={variant}
     />
   );
 }

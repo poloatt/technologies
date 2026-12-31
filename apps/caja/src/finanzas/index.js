@@ -1,5 +1,4 @@
 export { default as FinanzasSectionNav } from './FinanzasSectionNav';
-export { default as BranchFinanzasSectionNav } from './BranchFinanzasSectionNav';
 export { FINANZAS_SECTION_META, FINANZAS_STATS_ENDPOINTS } from './finanzasSectionMeta';
 export {
   getTransaccionesPath,

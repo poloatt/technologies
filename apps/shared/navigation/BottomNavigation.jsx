@@ -3,7 +3,7 @@ import { Box, Paper, Typography } from '@mui/material';
 import { SPACING } from '../config/uiConstants';
 import { NAV_TYPO } from '../tipografia';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { isCajaBranchActive, resolveBottomNavItems } from './appNavResolver';
+import { resolveBottomNavItems } from './appNavResolver';
 import { DynamicIcon } from '../components/common/DynamicIcon';
 import useResponsive from '../hooks/useResponsive';
 import { getCurrentAppKey, isRouteActive, navigateToAppPath, prefetchAppForPath } from '../utils/navigationUtils';
@@ -23,14 +23,13 @@ export function useBottomNavItems() {
 
 /**
  * Navegación inferior móvil.
- * Foco/Pulso: pages. Caja: ramas (Finanzas/Propiedades/Inventario). Apps → AppsButton.
+ * Foco/Pulso: pages. Caja: sin barra, navega por su hub. Apps → AppsButton.
  */
 export default function BottomNavigation() {
   const { theme } = useResponsive();
   const navigate = useNavigate();
   const location = useLocation();
   const currentPath = location.pathname;
-  const appKey = getCurrentAppKey();
 
   const navItems = useBottomNavItems();
 
@@ -90,9 +89,7 @@ export default function BottomNavigation() {
             }}
           >
           {navItems.map((item) => {
-            const isActive = appKey === 'caja'
-              ? isCajaBranchActive(currentPath, item)
-              : isRouteActive(currentPath, item.activePaths || item.path);
+            const isActive = isRouteActive(currentPath, item.activePaths || item.path);
 
             return (
               <React.Fragment key={`${item.id}-${item.path}`}>

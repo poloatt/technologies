@@ -3,14 +3,17 @@
  *
  * Niveles Caja (assets):
  * - app: Caja (assets)
- * - branch: Finanzas, Propiedades e Inventario (hermanas)
- * - page: destinos de la rama activa (toolbar centro y footer)
+ * - hub: Finanzas (/finanzas), única raíz de la app
+ * - branch: Propiedades e Inventario, se abren desde tarjetas del hub
+ * - page: destinos de cada rama, se abren desde las tarjetas de su hub
+ * Caja no aporta menús al chrome: el único menú es el switcher de apps.
  *
  * Foco/Pulso: subItems del módulo = páginas planas (sin rama intermedia).
  */
 
 import { modulos, bottomNavigationItems } from './menuStructure';
 import { getTiempoBottomNavItems } from './tiempoNavConfig';
+import { isCajaToolbarPath } from './unifiedBarPaths';
 import {
   findActiveModule,
   findActiveLevel1,
@@ -35,19 +38,11 @@ function toNavItem(item, navLevel, branchId = null) {
     navLevel,
     branchId,
     isUnderConstruction: !!item.isUnderConstruction,
-    isBranchSwitcher: navLevel === 'branch',
   };
 }
 
 function getAssetsModule() {
   return modulos.find((m) => m.id === 'assets') || null;
-}
-
-/** Caja: ramas Finanzas | Propiedades | Inventario (toolbar derecha desktop). */
-export function getCajaBranches() {
-  return (getAssetsModule()?.subItems || [])
-    .map((branch) => toNavItem(branch, 'branch'))
-    .filter(Boolean);
 }
 
 function getCajaBranchNode(branchId) {
@@ -78,76 +73,16 @@ export function getCajaBranchPages(branchId) {
   return pagesForBranch(branchId);
 }
 
-/**
- * Fuera del chrome de Finanzas (footer = ramas; pages viven en hub + popups).
- * - Inversiones: hub, como Transacciones.
- * - Recurrentes: subpágina de Transacciones.
- * - Monedas / Cuentas / Contactos: popup desde el toolbar/header.
- * - Transacciones: destino principal vía hub (no tab de chrome).
- */
-export const FINANZAS_HUB_STRIP_EXCLUDE_PAGE_IDS = [
-  'inversiones',
-  'dolares',
-  'creditos',
-  'contactos',
-  'recurrente',
-  'monedas',
-  'cuentas',
-  'transacciones',
-];
-
-/** @deprecated Usar FINANZAS_HUB_STRIP_EXCLUDE_PAGE_IDS */
-export const FINANZAS_TOOLBAR_EXCLUDE_PAGE_IDS = FINANZAS_HUB_STRIP_EXCLUDE_PAGE_IDS;
-
 function chromePages(pages, excludeIds = []) {
   const exclude = new Set(excludeIds);
   return pages.filter((page) => !page.isUnderConstruction && !exclude.has(page.id));
-}
-
-/** Strip Finanzas: vacío (chrome = ramas; pages = hub / setup). */
-export function getFinanzasBranchPages() {
-  return chromePages(getCajaBranchPages('finanzas'), FINANZAS_HUB_STRIP_EXCLUDE_PAGE_IDS);
-}
-
-/** Reservado: Propiedades ya no duplica Cuentas ni Transacciones. */
-export const PROPIEDADES_HUB_STRIP_EXCLUDE_PAGE_IDS = [];
-
-/**
- * Fuera del chrome de Inventario.
- * El hub de la rama no es un tab; Autos sigue en construcción.
- */
-export const INVENTARIO_HUB_STRIP_EXCLUDE_PAGE_IDS = [
-  'inventario',
-  'vehiculos',
-];
-
-/** Páginas Propiedades en toolbar centro, strip y footer. */
-export function getPropiedadesBranchPages() {
-  return chromePages(getCajaBranchPages('propiedades'), PROPIEDADES_HUB_STRIP_EXCLUDE_PAGE_IDS);
-}
-
-/** Páginas Inventario en toolbar centro, strip y footer: En propiedades, Sin locación. */
-export function getInventarioBranchPages() {
-  return chromePages(getCajaBranchPages('inventario'), INVENTARIO_HUB_STRIP_EXCLUDE_PAGE_IDS);
-}
-
-export function getCajaBranchById(branchId) {
-  return getCajaBranches().find((b) => b.id === branchId) || null;
-}
-
-/**
- * Bottom nav Caja = mismas ramas que toolbar derecha desktop
- * (Finanzas | Propiedades | Inventario).
- */
-export function getCajaBottomNavItems() {
-  return getCajaBranches();
 }
 
 /**
  * Ítems para bottom nav móvil.
  * - Foco: páginas hijas (Tareas).
  * - Pulso: secciones del menú (Data, Nutrición, Lab).
- * - Caja: ramas parent (Finanzas / Propiedades / Inventario).
+ * - Caja: sin barra (navega por su hub). Fuera de sus rutas (Configuración), un ítem para volver.
  * El switcher de apps vive en AppsButton / sidebar, no en el footer.
  */
 export function resolveBottomNavItems(appKey = getCurrentAppKey(), currentPath = '') {
@@ -160,7 +95,7 @@ export function resolveBottomNavItems(appKey = getCurrentAppKey(), currentPath =
   }
 
   if (appKey === 'caja') {
-    return getCajaBottomNavItems(currentPath);
+    return isCajaToolbarPath(currentPath) ? [] : [toNavItem(getAssetsModule(), 'section')];
   }
 
   return bottomNavigationItems.map((app) => ({
@@ -174,46 +109,16 @@ export function resolveBottomNavItems(appKey = getCurrentAppKey(), currentPath =
   }));
 }
 
-/** Ramas Caja + rama activa (footer móvil y toolbar derecha desktop). */
-export function resolveCajaToolbarRight(currentPath) {
-  const moduloActivo = findActiveModule(currentPath);
-  if (moduloActivo?.id !== 'assets') {
-    return { branches: [], activeBranchId: null };
-  }
-
-  const branches = getCajaBranches();
-  let activeBranchId = 'finanzas';
-
-  if (isInventarioBranchRoute(currentPath)) {
-    activeBranchId = 'inventario';
-  } else if (
-    currentPath === '/propiedades'
-    || (currentPath.startsWith('/propiedades/') && !isInventarioBranchRoute(currentPath))
-  ) {
-    activeBranchId = 'propiedades';
-  }
-
-  return { branches, activeBranchId };
-}
+/** Pages de Finanzas que viven en el hub, no en el toolbar. */
+const FINANZAS_TOOLBAR_CENTER_EXCLUDE_IDS = ['transacciones', 'inversiones', 'dolares', 'creditos', 'recurrente'];
 
 /**
- * Children del parent activo → toolbar centro del header.
- * Excluye el hub de la rama y destinos que viven solo en hub / subpages.
+ * Toolbar centro: solo los popups de Finanzas (Cuentas, Monedas, Contactos).
+ * Propiedades e Inventario navegan por las tarjetas de su hub.
  */
-export const CAJA_TOOLBAR_CENTER_EXCLUDE_IDS = {
-  finanzas: ['transacciones', 'inversiones', 'dolares', 'creditos', 'recurrente'],
-  propiedades: ['propiedades'],
-  inventario: ['inventario', 'vehiculos'],
-};
-
-/** Ítems del toolbar centro: children del parent activo (menuStructure). */
 export function resolveCajaToolbarCenterChildren(currentPath) {
-  const { activeBranchId } = resolveCajaToolbarRight(currentPath);
-  if (!activeBranchId) return [];
-  return chromePages(
-    getCajaBranchPages(activeBranchId),
-    CAJA_TOOLBAR_CENTER_EXCLUDE_IDS[activeBranchId] || [],
-  );
+  if (!isPathActive(currentPath, '/finanzas')) return [];
+  return chromePages(getCajaBranchPages('finanzas'), FINANZAS_TOOLBAR_CENTER_EXCLUDE_IDS);
 }
 
 function isInventarioBranchRoute(pathname) {
@@ -279,52 +184,23 @@ export function resolveFlatModulePagesMap(moduleId) {
 }
 
 /**
- * Hub de la rama para el botón «atrás».
- * Cada hub (`/finanzas`, `/propiedades`, `/propiedades/inventario`) es raíz:
- * el cambio de rama es el icono de la derecha, no un atrás hacia Finanzas.
+ * Destino del botón «atrás»: subpágina → hub de su sección → Finanzas.
+ * Finanzas es la única raíz y no tiene «atrás».
  */
 export function resolveCajaBranchHubPath(pathname) {
-  if (pathname === '/finanzas' || pathname.startsWith('/finanzas/')) {
-    return pathname === '/finanzas' ? null : '/finanzas';
-  }
-  if (pathname === '/propiedades/inventario') {
-    return null;
-  }
-  if (isInventarioBranchRoute(pathname)) {
-    return '/propiedades/inventario';
-  }
-  if (pathname === '/propiedades') {
-    return null;
-  }
-  if (pathname.startsWith('/propiedades/')) {
-    return '/propiedades';
-  }
+  if (pathname === '/finanzas') return null;
+  if (pathname === '/propiedades' || pathname === '/propiedades/inventario') return '/finanzas';
+  if (isInventarioBranchRoute(pathname)) return '/propiedades/inventario';
+  if (isPathActive(pathname, '/propiedades')) return '/propiedades';
+  if (isPathActive(pathname, '/finanzas')) return '/finanzas';
   return null;
 }
 
-/** Etiqueta del hub de rama (tooltip del botón atrás). */
+/** Etiqueta del destino del botón atrás (tooltip). */
 export function resolveCajaBranchHubLabel(pathname) {
   const hubPath = resolveCajaBranchHubPath(pathname);
   if (!hubPath) return null;
   if (hubPath === '/finanzas') return 'Finanzas';
   if (hubPath === '/propiedades') return 'Propiedades';
-  if (hubPath === '/propiedades/inventario') return 'Inventario';
-  return 'Volver';
-}
-
-export function isCajaBranchActive(pathname, branch) {
-  if (!branch) return false;
-  if (branch.id === 'finanzas') {
-    return pathname === '/finanzas' || pathname.startsWith('/finanzas/');
-  }
-  if (branch.id === 'propiedades') {
-    if (isInventarioBranchRoute(pathname)) {
-      return false;
-    }
-    return pathname === '/propiedades' || pathname.startsWith('/propiedades/');
-  }
-  if (branch.id === 'inventario') {
-    return isInventarioBranchRoute(pathname);
-  }
-  return isPathActive(pathname, branch.path);
+  return 'Inventario';
 }

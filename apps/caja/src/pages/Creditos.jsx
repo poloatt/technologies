@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Box, CircularProgress, Skeleton, Typography } from '@shared/utils/materialImports';
-import { FinanzasSectionNav } from '../finanzas';
 import { cajaPageLayoutSx } from '../navigation/cajaPageLayoutSx';
 import CreditosResumen from '../finanzas/creditos/CreditosResumen';
 import CreditosMesList, { agruparCuotas } from '../finanzas/creditos/CreditosMesList';
@@ -82,7 +81,6 @@ export default function Creditos() {
 
   return (
     <Box sx={{ ...cajaPageLayoutSx, position: 'relative', minHeight: '80vh', bgcolor: 'background.default' }}>
-      <FinanzasSectionNav variant="strip" />
       <CreditosResumen cuentaId={cuentaId} preset={preset} onPresetChange={setPreset} />
 
       {loading ? (

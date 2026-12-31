@@ -12,11 +12,13 @@ import {
   Paper,
 } from '@mui/material';
 import { Add as AddIcon } from '@mui/icons-material';
+import { useLocation } from 'react-router-dom';
 import { useSnackbar } from 'notistack';
 import clienteAxios, { isAxiosCanceled } from '@shared/config/axios';
 import { EmptyState } from '@shared/components/common';
 import { CommonForm } from '@shared/components/common';
 import { getPropiedadLabel, getHabitacionLabel, normalizeDocId } from '../propiedades/hub/propiedadesHubUtils';
+import { clearHistoryUserState } from '../atta/cajaHistory';
 import { INVENTARIO_UBICACION } from './hub/inventarioHubConstants';
 
 const ESTADO_OPTIONS = [
@@ -32,6 +34,7 @@ export default function InventarioListView({ ubicacion, title }) {
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const { enqueueSnackbar } = useSnackbar();
+  const location = useLocation();
   const [habitaciones, setHabitaciones] = useState([]);
   const [propiedades, setPropiedades] = useState([]);
   const [habitacionesDisponibles, setHabitacionesDisponibles] = useState([]);
@@ -144,16 +147,21 @@ export default function InventarioListView({ ubicacion, title }) {
   }, [enqueueSnackbar, fetchInventario]);
 
   useEffect(() => {
-    const handleHeaderAddButton = (event) => {
-      if (event.detail?.type === 'inventario') {
-        setEditingItem(null);
-        setIsFormOpen(true);
-      }
+    const openAddForm = () => {
+      setEditingItem(null);
+      setIsFormOpen(true);
     };
 
-    window.addEventListener('headerAddButtonClicked', handleHeaderAddButton);
-    return () => window.removeEventListener('headerAddButtonClicked', handleHeaderAddButton);
-  }, []);
+    // «+» desde el hub: el Layout navega aquí con openAdd.
+    if (location.state?.openAdd) {
+      openAddForm();
+      clearHistoryUserState();
+    }
+
+    // «+» estando ya en esta lista.
+    window.addEventListener('openAddFormLocal', openAddForm);
+    return () => window.removeEventListener('openAddFormLocal', openAddForm);
+  }, [location.state]);
 
   const formFields = [
     ...(requiresPropiedad
