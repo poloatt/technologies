@@ -3,6 +3,22 @@
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/foco-icon.svg" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/pwa/icono-32.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/pwa/icono-ios-180.png" />
+    <link rel="manifest" href="/manifest.json" />
+    <!-- inicio-ios -->
+    <link rel="apple-touch-startup-image" media="(device-width: 440px) and (device-height: 956px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/pwa/inicio-1320x2868.png" />
+    <link rel="apple-touch-startup-image" media="(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/pwa/inicio-1290x2796.png" />
+    <link rel="apple-touch-startup-image" media="(device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/pwa/inicio-1284x2778.png" />
+    <link rel="apple-touch-startup-image" media="(device-width: 420px) and (device-height: 912px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/pwa/inicio-1260x2736.png" />
+    <link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/pwa/inicio-1242x2688.png" />
+    <link rel="apple-touch-startup-image" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="/pwa/inicio-828x1792.png" />
+    <link rel="apple-touch-startup-image" media="(device-width: 402px) and (device-height: 874px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/pwa/inicio-1206x2622.png" />
+    <link rel="apple-touch-startup-image" media="(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/pwa/inicio-1179x2556.png" />
+    <link rel="apple-touch-startup-image" media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/pwa/inicio-1170x2532.png" />
+    <link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" href="/pwa/inicio-1125x2436.png" />
+    <link rel="apple-touch-startup-image" media="(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="/pwa/inicio-750x1334.png" />
+    <!-- /inicio-ios -->
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
     <meta name="theme-color" content="#181818" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black" />
@@ -19,13 +35,10 @@
     <style>
       html,body{background:#181818;color:#e6e6e6;margin:0}
       .app-loading-screen{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#181818}
-      .google-loader{display:flex;gap:10px;align-items:flex-end;height:28px}
-      .google-loader__dot{width:11px;height:11px;border-radius:50%;animation:gl-bounce 1.2s ease-in-out infinite both}
-      .google-loader__dot--blue{background:#4285f4;animation-delay:-.45s}
-      .google-loader__dot--red{background:#ea4335;animation-delay:-.3s}
-      .google-loader__dot--yellow{background:#fbbc05;animation-delay:-.15s}
-      .google-loader__dot--green{background:#34a853}
-      @keyframes gl-bounce{0%,80%,100%{transform:scale(.55);opacity:.45}40%{transform:scale(1);opacity:1}}
+      .foco-loader{width:72px;height:72px}
+      .foco-loader__arcs{transform-origin:256px 256px;animation:foco-loader-turn 2.4s cubic-bezier(.65,0,.35,1) infinite}
+      @keyframes foco-loader-turn{to{transform:rotate(360deg)}}
+      @media (prefers-reduced-motion:reduce){.foco-loader__arcs{animation:none}}
     </style>
     <script>
       // Evitar mensaje de React DevTools en desarrollo
@@ -37,17 +50,47 @@
       document.addEventListener('gesturestart', function(e) {
         e.preventDefault();
       });
+
+      // Tras un deploy, una pantalla abierta puede pedir archivos de /assets/ que ya no existen: recarga una vez.
+      (function() {
+        var KEY = 'foco-deploy-recovery';
+        function recover() {
+          if (!navigator.onLine || sessionStorage.getItem(KEY)) return;
+          sessionStorage.setItem(KEY, '1');
+          window.location.reload();
+        }
+        window.addEventListener('error', function(event) {
+          var src = event.target && (event.target.src || event.target.href);
+          if (src && /\/assets\/[^?]+\.(js|css)(\?|$)/i.test(src)) recover();
+        }, true);
+        window.addEventListener('unhandledrejection', function(event) {
+          var reason = String((event.reason && event.reason.message) || event.reason || '');
+          if (/dynamically imported module|Importing a module script failed/i.test(reason)) recover();
+        });
+      })();
+
+      // Service worker solo en producción; en local se quita cualquiera que haya quedado.
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', function() {
+          var sw = navigator.serviceWorker;
+          if (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(window.location.hostname)) {
+            sw.getRegistrations().then(function(list) { list.forEach(function(item) { item.unregister(); }); });
+            return;
+          }
+          // En la primera visita no hay versión anterior: no hace falta recargar
+          if (sw.controller) sw.addEventListener('controllerchange', function() { window.location.reload(); });
+          sw.register('/sw.js').catch(function(error) { console.warn('Service worker:', error); });
+        });
+      }
     </script>
   </head>
   <body>
     <div id="root">
       <div class="app-loading-screen" aria-hidden="true">
-        <div class="google-loader">
-          <span class="google-loader__dot google-loader__dot--blue"></span>
-          <span class="google-loader__dot google-loader__dot--red"></span>
-          <span class="google-loader__dot google-loader__dot--yellow"></span>
-          <span class="google-loader__dot google-loader__dot--green"></span>
-        </div>
+        <svg class="foco-loader" viewBox="102 102 308 308" fill="none" stroke="#fff" stroke-width="34" stroke-linecap="round">
+          <g class="foco-loader__arcs"><path d="M288.9 124.04A136 136 0 0 1 386.73 293.49" /><path d="M353.83 350.47A136 136 0 0 1 158.17 350.47" /><path d="M125.27 293.49A136 136 0 0 1 223.1 124.04" /></g>
+          <circle cx="256" cy="256" r="40" fill="#fff" stroke="none" />
+        </svg>
       </div>
     </div>
     <script type="module" src="/src/main.jsx"></script>

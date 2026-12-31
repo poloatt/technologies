@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#181818" />
+    <title>Foco</title>
+    <style>
+      html,body{height:100%;margin:0;background:#181818;color:#e6e6e6;font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif}
+      body{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;box-sizing:border-box}
+      svg{width:72px;height:72px;margin-bottom:24px;opacity:.6}
+      h1{margin:0 0 8px;font-size:18px;font-weight:600}
+      p{margin:0 0 24px;font-size:14px;color:#a6a7ab;max-width:260px;line-height:1.5}
+      button{font:inherit;font-size:14px;font-weight:600;color:#181818;background:#fff;border:0;border-radius:6px;min-height:44px;padding:0 24px;cursor:pointer}
+      button:focus-visible{outline:2px solid #fff;outline-offset:3px}
+    </style>
+  </head>
+  <body>
+    <svg viewBox="102 102 308 308" fill="none" stroke="#fff" stroke-width="34" stroke-linecap="round" aria-hidden="true">
+      <g><path d="M288.9 124.04A136 136 0 0 1 386.73 293.49" /><path d="M353.83 350.47A136 136 0 0 1 158.17 350.47" /><path d="M125.27 293.49A136 136 0 0 1 223.1 124.04" /></g>
+      <circle cx="256" cy="256" r="40" fill="#fff" stroke="none" />
+    </svg>
+    <h1>Sin conexión</h1>
+    <p>Foco necesita internet para mostrar tus datos. Se abre sola cuando vuelva.</p>
+    <button type="button" onclick="location.reload()">Reintentar</button>
+    <script>addEventListener('online', function () { location.reload() })</script>
+  </body>
+</html>

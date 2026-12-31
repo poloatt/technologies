@@ -18,7 +18,7 @@ import {
 } from '../config/uiConstants.js';
 import { Footer } from '../navigation';
 import { Sidebar, BottomNavigation, useBottomNavItems } from '../navigation';
-import { PwaInstallBanner } from '../components/pwa';
+import { MovedToFocoNotice, PwaInstallBanner } from '../components/pwa';
 import { FormManagerProvider } from '../context/FormContext';
 import { GlobalFormEventListener } from '../context/GlobalFormEventListener';
 import useResponsive from '../hooks/useResponsive';
@@ -190,6 +190,7 @@ export function Layout() {
           </Box>
         )}
         <PwaInstallBanner />
+        <MovedToFocoNotice />
       </Box>
     </FormManagerProvider>
   );

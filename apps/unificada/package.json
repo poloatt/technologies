@@ -11,6 +11,7 @@
     "start": "vite preview --port 5173",
     "preview": "vite preview --port 5173",
     "lint": "eslint . --ext js,jsx",
+    "generate:pwa": "node scripts/generate-pwa.cjs",
     "clean": "npx rimraf node_modules/.vite"
   },
   "dependencies": {

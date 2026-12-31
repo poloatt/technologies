@@ -1,6 +1,7 @@
 import React, { memo } from 'react';
 import { Box, Button, IconButton, Paper, Typography } from '@mui/material';
 import { Close as CloseIcon, GetApp as GetAppIcon } from '@mui/icons-material';
+import { isUnifiedApp } from '../../config/appMode.js';
 import { useAppConfig } from '../../hooks/useAppDetection';
 import usePwaInstall from '../../hooks/usePwaInstall';
 import useResponsive from '../../hooks/useResponsive';
@@ -45,7 +46,7 @@ function PwaInstallBanner() {
         <GetAppIcon sx={{ color: 'primary.main', mt: 0.25 }} />
         <Box>
           <Typography variant="subtitle2" gutterBottom>
-            Instalar {appTitle} en el escritorio
+            Instalar {isUnifiedApp ? 'Foco' : appTitle} en el escritorio
           </Typography>
           <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
             Accede más rápido desde la barra de tareas, como una app nativa.

@@ -37,9 +37,26 @@ Shared consulta `isUnifiedApp` (`@shared/config/appMode.js`), que sale de la com
 - **Datos de Foco:** hábitos, tareas y la consulta a Google se piden solo en rutas de Foco.
 - **Errores:** si falla una pantalla, el footer y las otras apps siguen funcionando.
 
+## PWA
+
+Es la única app que queda para instalar. Conserva el `id` de Foco: la Foco ya instalada se actualiza sola.
+
+- **Ícono, pantallas de inicio de iPhone y favicon:** se dibujan en `scripts/generate-pwa.cjs`. Después de cambiar el dibujo: `npm run generate:pwa --workspace=apps/unificada` y sumar el resultado al commit.
+- **`public/sw.js`:** guarda los archivos de `/assets/` y muestra `sin-conexion.html` si no hay internet. El HTML y la API salen siempre de la red. En `localhost` no se registra.
+
+## Pasos del reemplazo
+
+`vercel.json` ya incluye las redirecciones, pero solo actúan cuando los dominios de Caja y Pulso se asignan al proyecto de esta app.
+
+1. **Prueba.** En Vercel, proyecto nuevo con el mismo repositorio, Root Directory `apps/unificada` y el dominio `nueva.attadia.com`. En Render, sumar `https://nueva.attadia.com` a `CORS_ORIGINS`.
+2. **Mercado Pago.** En su panel, sumar `https://foco.attadia.com/mercadopago/callback` a las Redirect URIs, sin borrar la de Caja.
+3. **Reemplazo.** En Vercel, pasar `foco.attadia.com` del proyecto de Foco al nuevo. Para volver atrás, se devuelve el dominio.
+4. **Aviso.** Poner `AVISO_FOCO_ACTIVO = true` en `apps/shared/config/pwaConfig.js` y publicar: las Caja y Pulso instaladas explican cómo pasarse a Foco.
+5. **Redirección, unas semanas después.** Pasar `caja.attadia.com`, `atta.attadia.com` y `pulso.attadia.com` al proyecto nuevo. Son temporales (307) para poder volver atrás.
+6. **Limpieza.** Borrar los proyectos viejos de Vercel y, en `apps/foco`, `apps/caja` y `apps/pulso`, lo que solo servía para publicarlas por separado. Sus pantallas se quedan: esta app las usa.
+
+En local, para entrar con Google en Foco sola hay que sumar `http://localhost:5176` a `CORS_ORIGINS`.
+
 ## Falta
 
-- PWA: manifest, service worker y la app Foco ya instalada.
-- Ingreso con Google y regreso de Mercado Pago en producción. En local, para entrar con Google en Foco sola hay que sumar `http://localhost:5176` a `CORS_ORIGINS`.
-- Despliegue y redirección de `caja.attadia.com` y `pulso.attadia.com`.
 - Conectar el botón de Robin.

@@ -1,4 +1,6 @@
 import React from 'react';
+import { isUnifiedApp } from '../../config/appMode.js';
+import FocoLoader from './FocoLoader.jsx';
 import GoogleLoader from './GoogleLoader.jsx';
 
 /** Matches MUI theme `background.default` — used before ThemeProvider mounts. */
@@ -17,7 +19,7 @@ export default function AppLoadingScreen({ message }) {
       aria-live="polite"
       aria-label={message || 'Cargando'}
     >
-      <GoogleLoader />
+      {isUnifiedApp ? <FocoLoader /> : <GoogleLoader />}
       {message ? (
         <p className="app-loading-screen__message">{message}</p>
       ) : null}
