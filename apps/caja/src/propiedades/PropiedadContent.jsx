@@ -12,7 +12,7 @@ import {
 import { styled, useTheme } from '@mui/material/styles';
 import { Link } from 'react-router-dom';
 import InquilinoDetail from './inquilinos/InquilinoDetail';
-import { getInquilinosByPropiedad, getInquilinosByContrato } from '@shared/utils/inquilinosUtils';
+import { getInquilinosByPropiedad, getInquilinosByContrato } from './inquilinos/inquilinosUtils.js';
 import ContratoDetail from '../propiedades/contratos/ContratoDetail';
 import {
   LocationOnOutlined as AddressIcon,
@@ -38,14 +38,14 @@ import {
   Description as DescriptionIcon,
   Folder as FolderIcon,
 } from '@mui/icons-material';
-import { getEstadoContrato, calcularDuracionTotal, getApellidoInquilinoContrato, calcularRangoMesesContrato } from '@shared/utils/contratoUtils';
+import { getEstadoContrato, calcularDuracionTotal, getApellidoInquilinoContrato, calcularRangoMesesContrato } from './contratos/contratoUtils.js';
 import { icons } from '@shared/navigation/menuIcons';
 import { getStatusIconComponent, getStatusIconComponentRaw, getEstadoColor, getEstadoText } from '@shared/components/common/StatusSystem';
 import { IconoContratoDocumentos } from '../propiedades/SeccionesPropiedad';
-import { calcularProgresoOcupacion, calcularYearToDate, calcularYearToGo } from '@shared/utils/propiedadUtils';
+import { calcularProgresoOcupacion, calcularYearToDate, calcularYearToGo } from './propiedadUtils.js';
 import EstadoFinanzasContrato from '../propiedades/contratos/EstadoFinanzasContrato';
 import { CuotasProvider } from './contratos';
-import { calcularEstadoCuotasContrato } from '@shared/utils/contratoUtils';
+import { calcularEstadoCuotasContrato } from './contratos/contratoUtils.js';
 import HabitacionesCarouselSection from './HabitacionesCarouselSection';
 import {
   SECTION_PADDING_X,

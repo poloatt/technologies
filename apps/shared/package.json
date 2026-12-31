@@ -3,14 +3,7 @@
   "private": true,
   "version": "1.0.0",
   "type": "module",
-  "main": "./index.js",
   "exports": {
-    ".": {
-      "import": "./index.js"
-    },
-    "./components/tasks": {
-      "import": "./components/tasks/index.js"
-    },
     "./components/tasks/*": "./components/tasks/*",
     "./components/*": "./components/*",
     "./context/*": "./context/*",

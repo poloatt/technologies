@@ -16,9 +16,9 @@ import { ValuesVisibilityProvider } from '@shared/context/ValuesVisibilityContex
 import { NavigationBarProvider } from '@shared/context/NavigationBarContext';
 import { SidebarProvider } from '@shared/context/SidebarContext';
 import { UISettingsProvider } from '@shared/context/UISettingsContext';
-import { RutinasProvider, useRutinas } from '@shared/context/RutinasContext';
-import { HabitsProvider, useHabits } from '@shared/context/HabitsContext';
-import { fetchHabitsPreferencesFromApi } from '@shared/hooks/useHabitsPreferences';
+import { RutinasProvider, useRutinas } from './features/rutinas/context/RutinasContext.jsx';
+import { HabitsProvider, useHabits } from './features/habits/context/HabitsContext.jsx';
+import { fetchHabitsPreferencesFromApi } from './features/habits/hooks/useHabitsPreferences.js';
 import TimezoneInitializer from '@shared/components/TimezoneInitializer';
 import { useAuth } from '@shared/context/AuthContext';
 import { prefetchTasksForList } from './features/tasks/hooks/useTasksForList';

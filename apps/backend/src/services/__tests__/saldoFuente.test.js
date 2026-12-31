@@ -1,4 +1,4 @@
-import { formatSaldoFuente, formatSaldosCorte } from '../../../../shared/utils/saldoFuente.js';
+import { formatSaldoFuente, formatSaldosCorte } from '@caja/finanzas/cuentas/saldoFuente.js';
 
 // 26 nov 2026, 12:00 en Argentina (UTC-3).
 const NOW = new Date('2026-11-26T15:00:00Z');

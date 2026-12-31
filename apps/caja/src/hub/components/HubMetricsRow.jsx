@@ -1,6 +1,6 @@
 import React from 'react';
 import { Box, Typography } from '@mui/material';
-import { getHubChipSx, hubLabelSx, hubMetricsRowSx, hubValueSx } from '../styles/attaHubChipStyles';
+import { getHubChipSx, hubLabelSx, hubMetricsRowSx, hubValueSx } from '../styles/cajaHubChipStyles.js';
 
 export function MetricChip({ label, value, color, sx }) {
   return (

@@ -1,8 +1,9 @@
 import { useMemo, useCallback } from 'react';
-import { useHabits, useRutinas } from '@shared/context';
-import useHabitsPreferences from '@shared/hooks/useHabitsPreferences';
+import { useHabits } from '../../habits/context/HabitsContext.jsx';
+import { useRutinas } from '../context/RutinasContext.jsx';
+import useHabitsPreferences from '../../habits/hooks/useHabitsPreferences.js';
 import { groupRutinaHabitsByCadence } from '@shared/habits';
-import { buildHabitSectionIconsMap } from '@shared/utils/habitSectionIcons';
+import { buildHabitSectionIconsMap } from '../../habits/components/habitSectionIcons.js';
 import useRutinaItemToggle from './useRutinaItemToggle';
 
 /** Estado compartido para el layout plano de cadencia (fuente única: RutinasContext). */

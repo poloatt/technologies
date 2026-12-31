@@ -3,10 +3,11 @@ import { ListItem, Box, Typography, Chip } from '@mui/material';
 import DragIndicatorIcon from '@mui/icons-material/DragIndicator';
 import { getCurrentTimeOfDay, normalizeTimeOfDay } from '@shared/utils/timeOfDayUtils';
 import { getRutinaDayMode } from '@shared/utils/rutinaDayMode';
-import HabitIconButton from '@shared/components/habits/HabitIconButton';
-import HabitIconScrollRow from '@shared/components/habits/HabitIconScrollRow';
-import { useRutinas } from '@shared/context';
-import { useResponsive, useHabitItemContextMenu } from '@shared/hooks';
+import HabitIconButton from '../../habits/components/HabitIconButton.jsx';
+import HabitIconScrollRow from '../../habits/components/HabitIconScrollRow.jsx';
+import { useRutinas } from '../context/RutinasContext.jsx';
+import { useResponsive } from '@shared/hooks';
+import useHabitItemContextMenu from '../../habits/hooks/useHabitItemContextMenu.js';
 import {
   isHabitHorarioCompleted,
   isEntryGroupedRoutineChain,
@@ -17,7 +18,7 @@ import {
   HABIT_DEFERRAL_ACTION,
   isHabitHiddenByDeferral,
 } from '@shared/habits';
-import HabitItemPostponeMenu from '@shared/components/habits/HabitItemPostponeMenu';
+import HabitItemPostponeMenu from '../../habits/components/HabitItemPostponeMenu.jsx';
 import { HABIT_CHAIN_COPY } from '@shared/copy/agendaTerminology';
 import {
   rutinaChecklistItemSx,
@@ -33,8 +34,8 @@ import {
   rutinaChecklistStackCellTextSx,
   rutinaChecklistIconColumnSx,
   getRutinaChecklistDragHandleSlotSx,
-} from '@shared/styles/rutinaPageStyles';
-import { getHabitIconTokens } from '@shared/styles/habitIconStyles';
+} from '../styles/rutinaPageStyles.js';
+import { getHabitIconTokens } from '../../habits/styles/habitIconStyles.js';
 import { getRutinaDragHandleGlyph } from '@shared/styles/rutinaIconTokens';
 import { FONT_SIZE } from '@shared/tipografia';
 
@@ -45,7 +46,7 @@ const postponeIconColumnSx = {
   touchAction: 'manipulation',
 };
 
-export { default as HabitIconButton } from '@shared/components/habits/HabitIconButton';
+export { default as HabitIconButton } from '../../habits/components/HabitIconButton.jsx';
 
 const ChecklistItem = ({
   itemId,

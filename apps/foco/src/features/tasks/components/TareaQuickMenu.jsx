@@ -15,7 +15,7 @@ import {
   tareaFormPickerPopoverPaperSx,
 } from '@shared/components/forms/tareaFormUi';
 import { getAnchorDate, formatTaskRowSchedule, isTaskArchived } from '@shared/utils/agendaRules';
-import { getQuickDays } from '@shared/utils/taskScheduleMove';
+import { getQuickDays } from '../utils/taskScheduleMove.js';
 import { FONT_SIZE } from '@shared/tipografia';
 import { getTareaActions } from './tareaActionList';
 

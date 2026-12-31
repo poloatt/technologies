@@ -11,7 +11,7 @@ import { useSnackbar } from 'notistack';
 import { useValuesVisibility } from '@shared/context/ValuesVisibilityContext';
 import { FONT_SIZE } from '@shared/tipografia';
 import { formatTaskWeekday } from '@shared/utils/agendaRules';
-import { BACKLOG_TARGET, planTaskDrop } from '@shared/utils/taskDrop';
+import { BACKLOG_TARGET, planTaskDrop } from '../utils/taskDrop.js';
 
 const CARD_WIDTH = 248;
 /** La tarjeta va por encima del dedo, para que no la tape. */

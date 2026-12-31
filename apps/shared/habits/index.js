@@ -1,6 +1,6 @@
 /**
  * Package vertical hábitos/rutinas (@shared/habits).
- * Rutinas React (hooks/UI): importar desde `@shared/habits/routines`.
+ * Las piezas React de hábitos y rutinas viven en Foco (`apps/foco/src/features/habits`).
  */
 export * from './domain/index.js';
 export * from './utils/index.js';

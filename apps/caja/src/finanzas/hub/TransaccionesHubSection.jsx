@@ -1,6 +1,6 @@
 import { CajaHubSectionCard } from '../../hub';
 import TransaccionesHubSummary from '../transacciones/TransaccionesHubSummary';
-import { useCajaSetup } from '../../atta/useCajaSetup';
+import { useCajaSetup } from '../../toolbar/useCajaSetup.js';
 
 /**
  * Bloque Cuentas del hub. El listado de cada cuenta vive en el cuerpo;

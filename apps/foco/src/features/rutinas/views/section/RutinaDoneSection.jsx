@@ -9,10 +9,10 @@ import {
   resolveRutinaItemConfig,
 } from '@shared/habits';
 import { RUTINA_DAY_GROUP_COPY, RUTINA_DONE_GROUP_COPY } from '@shared/copy/agendaTerminology';
-import HabitCarouselIconButton from '@shared/components/habits/HabitCarouselIconButton';
-import HabitIconScrollRow from '@shared/components/habits/HabitIconScrollRow';
-import { RoutineGroupPill } from '@shared/components/habits/routines';
-import { getRutinaHabitCarouselSurface } from '@shared/styles/habitCarouselStyles';
+import HabitCarouselIconButton from '../../../habits/components/HabitCarouselIconButton.jsx';
+import HabitIconScrollRow from '../../../habits/components/HabitIconScrollRow.jsx';
+import { RoutineGroupPill } from '../../../habits/components/routines/index.js';
+import { getRutinaHabitCarouselSurface } from '../../../habits/styles/habitCarouselStyles.js';
 import { RUTINA_HABIT_ICON_SIZE } from '@shared/styles/rutinaIconTokens';
 import { getCurrentTimeOfDay } from '@shared/utils/timeOfDayUtils';
 import { parseAPIDate } from '@shared/utils/dateUtils';

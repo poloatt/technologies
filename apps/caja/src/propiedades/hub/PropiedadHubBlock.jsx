@@ -5,7 +5,7 @@ import { getEstadoColor, getEstadoText } from '@shared/components/common/StatusS
 import { MonedasCarousel } from '../../finanzas/monedas';
 import TipoPropiedadIcon from '../TipoPropiedadIcon';
 import HabitacionTile from './HabitacionTile';
-import { getPropiedadEstado } from '@shared/utils/propiedadUtils';
+import { getPropiedadEstado } from '../propiedadUtils.js';
 import { getPropiedadLabel } from './propiedadesHubUtils';
 import { PROPIEDADES_PATH, propiedadDetailState } from '../propiedadesDeepLink';
 import {
@@ -18,7 +18,7 @@ import {
   propiedadHubIconSx,
   propiedadHubSubtitleSx,
   propiedadHubTitleSx,
-} from '../../hub/styles/attaPropiedadHubStyles';
+} from '../../hub/styles/cajaPropiedadHubStyles.js';
 
 export default function PropiedadHubBlock({ propiedad, isLast = false, showHabitaciones = true }) {
   const navigate = useNavigate();

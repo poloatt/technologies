@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useRutinas, useHabits } from '@shared/context';
-import useHabitsPreferences from '@shared/hooks/useHabitsPreferences';
+import { useRutinas } from '../context/RutinasContext.jsx';
+import { useHabits } from '../../habits/context/HabitsContext.jsx';
+import useHabitsPreferences from '../../habits/hooks/useHabitsPreferences.js';
 import { parseAPIDate } from '@shared/utils/dateUtils';
 import { findRutinaByDateStr, resolveEffectiveRutinaView } from '@shared/habits';
 

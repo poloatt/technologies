@@ -5,12 +5,12 @@ import { isSameDay, startOfDay } from 'date-fns';
 import { getNormalizedToday, parseAPIDate } from '@shared/utils/dateUtils';
 import { getCurrentTimeOfDay, VALID_TIME_OF_DAY } from '@shared/utils/timeOfDayUtils';
 import { resolveRutinaItemConfig, resolveEntryFranjaFocusHorario, groupEntriesIntoDisplayRows, resolveStackRoutineLabel } from '@shared/habits';
-import HabitCarouselIconButton from '@shared/components/habits/HabitCarouselIconButton';
-import HabitCarouselScrollTrack from '@shared/components/habits/HabitCarouselScrollTrack';
-import { RoutineCarouselStackCluster } from '@shared/components/habits/routines';
+import HabitCarouselIconButton from '../../../habits/components/HabitCarouselIconButton.jsx';
+import HabitCarouselScrollTrack from '../../../habits/components/HabitCarouselScrollTrack.jsx';
+import { RoutineCarouselStackCluster } from '../../../habits/components/routines/index.js';
 import useHorizontalDragScroll from '@shared/hooks/useHorizontalDragScroll';
 import useResponsive from '@shared/hooks/useResponsive';
-import { getRutinaHabitCarouselSurface } from '@shared/styles/habitCarouselStyles';
+import { getRutinaHabitCarouselSurface } from '../../../habits/styles/habitCarouselStyles.js';
 
 function resolveEntryHorario(entry) {
   const focusHorario = resolveEntryFranjaFocusHorario(entry);

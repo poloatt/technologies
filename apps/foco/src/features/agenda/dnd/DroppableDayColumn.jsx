@@ -3,7 +3,7 @@ import { useDroppable } from '@dnd-kit/core';
 import { Box, Typography } from '@mui/material';
 import { alpha, useTheme } from '@mui/material/styles';
 import { format } from 'date-fns';
-import { dayDropId } from '@shared/utils/calendar/calendarDragUtils';
+import { dayDropId } from '../utils/calendarDragUtils.js';
 import { useCalendarDragPreview } from './CalendarDragPreviewContext';
 import { FONT_SIZE } from '@shared/tipografia';
 

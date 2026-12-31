@@ -2,7 +2,7 @@ import React, { useEffect } from 'react';
 import { Box, Typography, Autocomplete, Chip, InputAdornment } from '@mui/material';
 import { Person, AttachMoney } from '@mui/icons-material';
 import { StyledTextField, FormSection, StyledToggleButton } from '@shared/components/common/CommonFormStyles';
-import { getCuentaYMoneda } from '@shared/utils/contratoUtils';
+import { getCuentaYMoneda } from './contratoUtils.js';
 import { SeccionUbicacion } from '../SeccionUbicacion';
 import {
   getDocumentId,

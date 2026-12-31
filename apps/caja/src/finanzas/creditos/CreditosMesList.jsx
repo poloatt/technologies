@@ -3,7 +3,7 @@ import { Box, Typography } from '@mui/material';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import CreditCardOutlinedIcon from '@mui/icons-material/CreditCardOutlined';
 import { arDateKey, cuotaEnRangoClave, expandirCuotas } from '@shared/utils/cuotasCredito';
-import { formatCardPurchaseTitle } from '@shared/utils/mpDisplayUtils';
+import { formatCardPurchaseTitle } from '../conexiones/mpDisplayUtils.js';
 import { hubLabelSx } from '../../hub';
 import { formatMonto } from '../transacciones/transaccionesPeriodUtils';
 import { FONT_SIZE } from '@shared/tipografia';

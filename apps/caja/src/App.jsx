@@ -17,9 +17,9 @@ import { SidebarProvider } from '@shared/context/SidebarContext';
 import { UISettingsProvider } from '@shared/context/UISettingsContext';
 import { useAuth } from '@shared/context/AuthContext';
 
-import CajaSetupHost from './atta/CajaSetupHost';
-import LegacySetupRedirect from './atta/LegacySetupRedirect';
-import { useTrackCajaHistory } from './atta/cajaHistory';
+import CajaSetupHost from './toolbar/CajaSetupHost.jsx';
+import LegacySetupRedirect from './toolbar/LegacySetupRedirect.jsx';
+import { useTrackCajaHistory } from './toolbar/cajaHistory.js';
 import CajaUndoHost from './undo/CajaUndoHost.jsx';
 
 // Páginas Caja (lazy)
@@ -35,7 +35,7 @@ const Dolares = React.lazy(() => import('./pages/Dolares'));
 const Creditos = React.lazy(() => import('./pages/Creditos'));
 const Autos = React.lazy(() => import('./pages/Autos'));
 const MercadoPagoCallbackPage = React.lazy(() =>
-  import('@shared/pages/MercadoPagoCallbackPage').then((m) => ({ default: m.MercadoPagoCallbackPage }))
+  import('./pages/MercadoPagoCallbackPage.jsx').then((m) => ({ default: m.MercadoPagoCallbackPage }))
 );
 const Perfil = React.lazy(() => import('@shared/pages/Perfil'));
 const Configuracion = React.lazy(() => import('@shared/pages/Configuracion'));

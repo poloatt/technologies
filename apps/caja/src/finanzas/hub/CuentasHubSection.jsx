@@ -3,7 +3,7 @@ import { useAPI } from '@shared/hooks/useAPI';
 import { CajaHubSectionCard, HubItemsPreview } from '../../hub';
 import CuentaRow from '../cuentas/CuentaRow';
 import { CUENTAS_HUB_PREVIEW_COUNT, normalizeCuenta } from '../cuentas/cuentaConstants';
-import { useCajaSetup } from '../../atta/useCajaSetup';
+import { useCajaSetup } from '../../toolbar/useCajaSetup.js';
 
 /** Bloque compacto Cuentas en hubs Finanzas, Propiedades e Inventario. */
 export default function CuentasHubSection() {

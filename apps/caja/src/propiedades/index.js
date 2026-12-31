@@ -6,7 +6,7 @@ export { default as PropiedadContent } from './PropiedadContent';
 export { crearSeccionesPropiedad } from './crearSeccionesPropiedad';
 export { SECTION_PADDING_X, formatCompactNumber } from './propiedadSectionLayout';
 export * from './SeccionesPropiedad';
-export * from '@shared/utils/propiedadUtils';
+export * from './propiedadUtils.js';
 export * from './PropiedadStyles';
 export * as contratos from './contratos';
 export * as inquilinos from './inquilinos';

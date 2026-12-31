@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
-import { useRutinas, useHabits } from '@shared/context';
+import { useRutinas } from '../context/RutinasContext.jsx';
+import { useHabits } from '../../habits/context/HabitsContext.jsx';
 
 /** Carga hábitos y rutinas, y crea el registro de hoy si falta (también al cambiar el día). */
 export default function useEnsureTodayRutina() {

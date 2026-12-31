@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from 'react';
-import { useRutinas } from '@shared/context';
+import { useRutinas } from '../context/RutinasContext.jsx';
 import { formatDateForAPI, getNormalizedToday } from '@shared/utils/dateUtils';
 import { RUTINA_FUTURE_PREVIEW_COPY, RUTINA_HISTORICAL_COPY } from '@shared/copy/agendaTerminology';
 import { getRutinaCompletionStats } from '@shared/habits';

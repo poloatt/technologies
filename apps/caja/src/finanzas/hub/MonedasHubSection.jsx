@@ -7,7 +7,7 @@ import MonedaTile from '../monedas/MonedaTile';
 import MonedasCarousel, { MonedaTileSkeleton } from '../monedas/MonedasCarousel';
 import { sortMonedasByOrden } from '../monedas/monedaSortUtils';
 import { MONEDA_TILE } from '../monedas/monedaConstants';
-import { useCajaSetup } from '../../atta/useCajaSetup';
+import { useCajaSetup } from '../../toolbar/useCajaSetup.js';
 
 /** Bloque compacto Monedas en el hub Finanzas. */
 const hubMonedaRowSx = {

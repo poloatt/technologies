@@ -6,7 +6,7 @@ import TaskEventBlock from '@shared/components/tasks/TaskEventBlock';
 import {
   getEventDragId,
   isCalendarTaskDraggable,
-} from '@shared/utils/calendar/calendarDragUtils';
+} from '../utils/calendarDragUtils.js';
 
 export default function DraggableAllDayEvent({
   event,

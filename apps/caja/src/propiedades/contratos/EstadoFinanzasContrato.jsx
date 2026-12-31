@@ -21,8 +21,8 @@ import EditIcon from '@mui/icons-material/Edit';
 import SaveIcon from '@mui/icons-material/Save';
 import { StyledCuotasIconButton } from '@shared/components/common/CommonFormStyles';
 import CuotaInlineEditor from './CuotaInlineEditor';
-import { useCuotasContext } from '@shared/context/CuotasContext';
-import { calcularEstadoCuotasContrato, formatMontoAbreviado } from '@shared/utils/contratoUtils';
+import { useCuotasContext } from './CuotasContext.jsx';
+import { calcularEstadoCuotasContrato, formatMontoAbreviado } from './contratoUtils.js';
 import { getEstadoColor } from '@shared/components/common/StatusSystem';
 import { FONT_SIZE } from '@shared/tipografia';
 

@@ -1,7 +1,7 @@
 import { registerToolbarModules } from '@shared/navigation/toolbarRegistry';
-import { matchCajaSection } from './atta/attaToolbarPaths';
-import CajaToolbarLeft from './atta/AttaToolbarLeft.jsx';
-import CajaToolbarCenter from './atta/AttaToolbarCenter.jsx';
+import { matchCajaSection } from './toolbar/cajaToolbarPaths.js';
+import CajaToolbarLeft from './toolbar/CajaToolbarLeft.jsx';
+import CajaToolbarCenter from './toolbar/CajaToolbarCenter.jsx';
 
 registerToolbarModules([
   {

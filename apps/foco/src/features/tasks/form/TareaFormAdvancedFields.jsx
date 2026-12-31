@@ -6,7 +6,7 @@ import {
   TextField,
 } from '@mui/material';
 import { startOfDay } from 'date-fns';
-import { useTaskSchedule } from '@shared/hooks/useTaskSchedule';
+import { useTaskSchedule } from '../hooks/useTaskSchedule.js';
 import {
   TareaFormRow,
   TareaFormHeaderContentRow,

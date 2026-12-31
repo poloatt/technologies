@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { useSnackbar } from 'notistack';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
-import { moveTaskToBacklog, moveTaskToDay } from '@shared/utils/taskScheduleMove';
+import { moveTaskToBacklog, moveTaskToDay } from '../utils/taskScheduleMove.js';
 import { syncTareaStatusToGoogleInBackground } from '../form/tareaGoogleSync';
 import { useMoveTarea } from './useMoveTarea';
 import { useToggleTareaCompletion } from './useToggleTareaCompletion';

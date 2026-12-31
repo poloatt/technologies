@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { useRutinas } from '@shared/context';
+import { useRutinas } from '../../context/RutinasContext.jsx';
 import { groupDailyCadenceBucketByFranjaSchedule } from '@shared/habits';
 import RutinaDayGroupList from '../section/RutinaDayGroupList';
 

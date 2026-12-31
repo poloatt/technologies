@@ -3,12 +3,12 @@ import { Box, Paper, Typography } from '@mui/material';
 import CommonHeader from '@shared/components/common/CommonHeader';
 import CommonProgressBar from '@shared/components/common/CommonProgressBar';
 import EstadoFinanzasContrato from './EstadoFinanzasContrato';
-import { formatFecha, calcularProgresoContrato, formatMontoAbreviado } from '@shared/utils/contratoUtils';
+import { formatFecha, calcularProgresoContrato, formatMontoAbreviado } from './contratoUtils.js';
 import { useState } from 'react';
 import OpenInNewIcon from '@mui/icons-material/OpenInNew';
 import ContratoDetail from './ContratoDetail';
 import TipoPropiedadIcon from '../TipoPropiedadIcon';
-import { CuotasProvider } from '@shared/context/CuotasContext';
+import { CuotasProvider } from './CuotasContext.jsx';
 import { useResponsive } from '@shared/hooks';
 
 const ContratoCard = ({ contrato, onClick }) => {

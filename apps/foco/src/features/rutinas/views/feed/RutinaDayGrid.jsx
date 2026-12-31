@@ -8,13 +8,13 @@ import {
   resolveRoutineDisplayName,
   splitDayHabitEntries,
 } from '@shared/habits';
-import { useRutinas } from '@shared/context';
+import { useRutinas } from '../../context/RutinasContext.jsx';
 import { RUTINA_FUTURE_PREVIEW_COPY } from '@shared/copy/agendaTerminology';
-import { getRutinaHabitCarouselSurface } from '@shared/styles/habitCarouselStyles';
+import { getRutinaHabitCarouselSurface } from '../../../habits/styles/habitCarouselStyles.js';
 import { RUTINA_HABIT_ICON_SIZE } from '@shared/styles/rutinaIconTokens';
-import HabitIconScrollRow from '@shared/components/habits/HabitIconScrollRow';
-import HabitCarouselIconButton from '@shared/components/habits/HabitCarouselIconButton';
-import { RoutineGroupPill } from '@shared/components/habits/routines';
+import HabitIconScrollRow from '../../../habits/components/HabitIconScrollRow.jsx';
+import HabitCarouselIconButton from '../../../habits/components/HabitCarouselIconButton.jsx';
+import { RoutineGroupPill } from '../../../habits/components/routines/index.js';
 import RutinaDoneSection from '../section/RutinaDoneSection';
 import useRutinaCadenceBucketController from '../../hooks/useRutinaCadenceBucketController';
 import useHabitDoneToday from '../../hooks/useHabitDoneToday';

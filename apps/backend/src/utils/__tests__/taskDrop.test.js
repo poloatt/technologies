@@ -1,6 +1,6 @@
 /** Soltar tareas y eventos en otra sección: a qué día y hora van. */
 import { getUpcomingGroups, getUpcomingRanges } from '@shared/utils/agendaRules.js';
-import { canDragTask, getDropDay, planTaskDrop } from '@shared/utils/taskDrop.js';
+import { canDragTask, getDropDay, planTaskDrop } from '@foco/features/tasks/utils/taskDrop.js';
 import { appendScheduleToNotes, parseScheduleFromNotes } from '@shared/utils/googleTasksScheduleNotes.js';
 
 const at = (d, h = 0, m = 0) => new Date(2026, 11, d, h, m);

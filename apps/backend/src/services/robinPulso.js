@@ -11,7 +11,7 @@ import { ROBIN_ORIGIN } from '../../../robin/src/server/index.js';
 import { ControlSalud, DietaPlan, Receta, SaludItem } from '../models/index.js';
 import { projectSaludItem } from '../controllers/saludController.js';
 import { storeRobinFile } from './robinFiles.js';
-import { ORGAN_SECTIONS, MUSCLE_SECTIONS } from '../../../pulso/src/components/data/dataTemplates.js';
+import { ORGAN_SECTIONS, MUSCLE_SECTIONS } from '@attadia/shared/pulso/dataTemplates.js';
 
 const SLOT_IDS = new Set(DIET_SLOTS.map((slot) => slot.id));
 const CHANNEL_IDS = new Set(DIET_CHANNELS.map((channel) => channel.id));

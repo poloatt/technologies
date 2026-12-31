@@ -1,6 +1,6 @@
 import React from 'react';
 import { Box, Skeleton, Typography } from '@mui/material';
-import { getHubListRowSx, hubLabelSx, hubValueSx } from '../styles/attaHubChipStyles';
+import { getHubListRowSx, hubLabelSx, hubValueSx } from '../styles/cajaHubChipStyles.js';
 import { getHubSubsectionSx } from '@shared/styles/hubSectionStyles';
 import { HUB_ROW_LAYOUT } from './hubRowLayout';
 

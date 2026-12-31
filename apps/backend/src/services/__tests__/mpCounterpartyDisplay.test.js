@@ -6,7 +6,7 @@ import {
 import {
   formatMpTransactionTitle,
   getCounterparty,
-} from '../../../../shared/utils/mpDisplayUtils.js';
+} from '@caja/finanzas/conexiones/mpDisplayUtils.js';
 
 describe('mpDisplayUtils — contraparte y título en listado de Transacciones', () => {
   it('mantiene la contraparte real cuando viene bien (ej. UBER)', () => {

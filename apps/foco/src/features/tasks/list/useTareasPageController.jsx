@@ -1,7 +1,9 @@
 import { saveWithRetry } from './taskToggle';
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useSnackbar } from 'notistack';
-import { useHabits, useRutinas, useValuesVisibility } from '@shared/context';
+import { useValuesVisibility } from '@shared/context';
+import { useHabits } from '../../habits/context/HabitsContext.jsx';
+import { useRutinas } from '../../rutinas/context/RutinasContext.jsx';
 import { useResponsive, useScopedPageHistory } from '@shared/hooks';
 import { useObjetivosLight } from '../hooks/useObjetivosLight';
 import { useTasksForDay } from '../hooks/useTasksForCalendar';

@@ -1,4 +1,4 @@
-export { formatSaldoFuente, formatSaldosCorte } from '@shared/utils/saldoFuente';
+export { formatSaldoFuente, formatSaldosCorte } from '../cuentas/saldoFuente.js';
 
 /** Cortes de gestión. El id viaja al hook; el label es el de la UI.
  * YTD/YTG, el mes en curso y Q1–Q4 usan el año calendario local (1 ene–31 dic), no rolling 365 días.

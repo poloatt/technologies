@@ -3,7 +3,7 @@ import { Typography } from '@mui/material';
 import { MonedasCarousel } from '../finanzas/monedas';
 import HabitacionTile from './hub/HabitacionTile';
 import { getHabitacionTipoLabel } from './habitacionConstants';
-import { contarItemsPorHabitacion } from '@shared/utils/propiedadUtils';
+import { contarItemsPorHabitacion } from './propiedadUtils.js';
 
 function buildHabitacionSubtitle(habitacion) {
   const parts = [];

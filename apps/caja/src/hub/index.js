@@ -1,8 +1,8 @@
 export { HubSectionCard as CajaHubSectionCard } from '@shared/components/hub';
 
-export * from './styles/attaHubSectionStyles';
-export * from './styles/attaPropiedadHubStyles';
-export * from './styles/attaHubChipStyles';
+export * from './styles/cajaHubSectionStyles.js';
+export * from './styles/cajaPropiedadHubStyles.js';
+export * from './styles/cajaHubChipStyles.js';
 
 export { default as HubRow, HubRowSkeleton } from './components/HubRow';
 export { HUB_ROW_LAYOUT } from './components/hubRowLayout';
@@ -13,5 +13,5 @@ export { default as HubMetricsRow, MetricChip, hubMetricsRowSx } from './compone
 
 export { useHubPreviewSlice } from './hooks/useHubPreviewSlice';
 
-// Branch registry: import from `./config/attaHubBranchConfig` (not this barrel) to avoid
+// Branch registry: import from `./config/cajaHubBranchConfig` (not this barrel) to avoid
 // circular init with domain *HubSection modules that import from `../../hub`.

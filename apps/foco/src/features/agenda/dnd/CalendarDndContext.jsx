@@ -14,7 +14,7 @@ import TaskEventBlock from '@shared/components/tasks/TaskEventBlock';
 import {
   computeDragPreview,
   relativeYFromDragEvent,
-} from '@shared/utils/calendar/calendarDragUtils';
+} from '../utils/calendarDragUtils.js';
 import { CalendarDragPreviewProvider } from './CalendarDragPreviewContext';
 import { useCalendarDragEnd } from './useCalendarDragEnd';
 import { FONT_SIZE } from '@shared/tipografia';

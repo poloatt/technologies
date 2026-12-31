@@ -1,7 +1,7 @@
 import React from 'react';
 import { Box, Button, CircularProgress, Paper, Typography } from '@mui/material';
 import { Info as InfoIcon } from '@mui/icons-material';
-import { rutinaPageLoaderSx, rutinaErrorStatePaperSx } from '@shared/styles/rutinaPageStyles';
+import { rutinaPageLoaderSx, rutinaErrorStatePaperSx } from '../styles/rutinaPageStyles.js';
 
 /** Día que aún no se puede mostrar: cargando, o sin conexión con opción de reintentar. */
 export default function RutinaDayStatus({ failed = false, onRetry }) {

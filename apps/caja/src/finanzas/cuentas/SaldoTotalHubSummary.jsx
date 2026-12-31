@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import { useTheme } from '@mui/material';
 import { useAPI } from '@shared/hooks/useAPI';
 import { useValuesVisibility } from '@shared/context/ValuesVisibilityContext';
-import { HubBalanceBreakdown } from '@shared/components/hub';
+import HubBalanceBreakdown from '../hub/HubBalanceBreakdown.jsx';
 import { useSectionPeriod } from '../hub/finanzasHubPeriod';
 import {
   DEFAULT_PERIOD_PRESET,

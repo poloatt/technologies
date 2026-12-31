@@ -2,8 +2,8 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Box } from '@mui/material';
 import { useSnackbar } from 'notistack';
 import CommonProgressBar from '@shared/components/common/CommonProgressBar';
-import { useMercadoPago } from '@shared/hooks/useMercadoPago';
-import mercadopagoService from '@shared/services/mercadopagoService';
+import { useMercadoPago } from './useMercadoPago.js';
+import mercadopagoService from './mercadopagoService.js';
 import {
   TASK_FORM_PILL_FILL_BG,
   TASK_FORM_PILL_FONT_SIZE,

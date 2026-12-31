@@ -1,6 +1,6 @@
 import { lazy, Suspense, useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { Box, Button, CircularProgress, Skeleton, Typography } from '@shared/utils/materialImports';
-import { useCajaSetup } from '../atta/useCajaSetup';
+import { useCajaSetup } from '../toolbar/useCajaSetup.js';
 import TransaccionTable from '../finanzas/transacciones/TransaccionTable';
 import TransaccionesFlujoVisual from '../finanzas/transacciones/TransaccionesFlujoVisual';
 import { useTransaccionesList } from '../finanzas/transacciones/useTransaccionesList';
@@ -12,7 +12,7 @@ import clienteAxios from '@shared/config/axios';
 import { useSnackbar } from 'notistack';
 import { useValuesVisibility } from '@shared/context/ValuesVisibilityContext';
 import { useLocation, useSearchParams } from 'react-router-dom';
-import { clearHistoryUserState } from '../atta/cajaHistory';
+import { clearHistoryUserState } from '../toolbar/cajaHistory.js';
 import { cajaPageLayoutSx } from '../navigation/cajaPageLayoutSx';
 
 const loadTransaccionForm = () => import('../finanzas/transacciones/TransaccionForm');

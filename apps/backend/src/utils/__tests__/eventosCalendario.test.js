@@ -2,7 +2,7 @@
 import {
   formatTaskRowSchedule, getTasksForDay, getTasksForToday, getUpcomingGroups, isTaskOverdue,
 } from '@shared/utils/agendaRules.js';
-import { taskToCalendarEvent } from '@shared/utils/calendar/agendaCalendarUtils.js';
+import { taskToCalendarEvent } from '@foco/features/agenda/utils/agendaCalendarUtils.js';
 
 const evento = (_id, inicio, fin, allDay = false) => ({
   _id,

@@ -1,6 +1,6 @@
 ﻿import React from 'react';
 import { CajaHubSectionCard } from '../../hub';
-import { useCajaSetup } from '../../atta/useCajaSetup';
+import { useCajaSetup } from '../../toolbar/useCajaSetup.js';
 
 export default function ContactosHubSection() {
   const { setupId, openSetup } = useCajaSetup();

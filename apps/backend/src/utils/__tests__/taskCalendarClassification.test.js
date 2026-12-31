@@ -6,7 +6,7 @@ import {
   getTimedPositionPx,
   isEntirelyBeforeTimedGrid,
   eventBelongsInAllDayLane,
-} from '../../../../shared/utils/calendar/agendaCalendarUtils.js';
+} from '@foco/features/agenda/utils/agendaCalendarUtils.js';
 import { HALF_SLOT_HEIGHT_PX, TASK_PILL_HEIGHT_PX } from '../../../../shared/utils/calendar/calendarLayout.js';
 
 describe('task calendar classification', () => {

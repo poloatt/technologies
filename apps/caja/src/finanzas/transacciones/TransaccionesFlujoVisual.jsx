@@ -13,7 +13,7 @@ import {
   SwapVertRounded,
   TrendingUpRounded,
 } from '@mui/icons-material';
-import { HubAccountBlock } from '@shared/components/hub';
+import HubAccountBlock from '../hub/HubAccountBlock.jsx';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAPI } from '@shared/hooks/useAPI';
 import { useCuentaMostrada } from '../cuentas/useCuentaMostrada';

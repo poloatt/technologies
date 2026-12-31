@@ -5,7 +5,7 @@ import useResponsive from '@shared/hooks/useResponsive';
 import {
   TAREAS_TOOLBAR_CENTER_ROW_HEIGHT,
   TAREAS_TOOLBAR_OPTION_MIN_WIDTH,
-} from '@shared/navigation/tareasToolbarLayout';
+} from './tareasToolbarLayout.js';
 import { FONT_SIZE } from '@shared/tipografia';
 
 const OPTIONS = [

@@ -1,5 +1,5 @@
 import React from 'react';
-import { getTipoPropiedadIconComponent } from '@shared/utils/propiedadUtils';
+import { getTipoPropiedadIconComponent } from './propiedadUtils.js';
 
 function isRenderableComponent(Component) {
   if (!Component) return false;

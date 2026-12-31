@@ -22,7 +22,6 @@ export { default as CollapseSectionToggle } from './CollapseSectionToggle.jsx';
 export { default as SystemButtons } from './SystemButtons.jsx';
 export { ACTIONS, getStandardActions } from './CommonActions.jsx';
 export { default as HabitCrudActions } from './HabitCrudActions.jsx';
-export { HabitCounterBadge } from './HabitCounterBadge.jsx';
 export { PwaInstallBanner, DesktopAppsSection } from '../pwa/index.js';
 export { ToolbarAddButton, TOOLBAR_ICON_BUTTON_SX } from './ToolbarAddButton.jsx';
 export { default as EmergentWindow } from './EmergentWindow.jsx';

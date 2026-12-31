@@ -20,7 +20,7 @@ import { TareaFormIcons } from '@shared/components/forms/tareaFormIcons';
 import TareaFormRecurrencePicker, { labelForRrule } from '@shared/components/forms/TareaFormRecurrencePicker';
 import { TareaFormDeadlineClearButton } from '@shared/components/forms/TareaFormDeadlineField';
 import { mergeDateAndTime, toDateOrNull } from '@shared/utils/tareaFormDateUtils';
-import { durationToEnd, followDeadline, getQuickDays } from '@shared/utils/taskScheduleMove';
+import { durationToEnd, followDeadline, getQuickDays } from '../../utils/taskScheduleMove.js';
 
 function formatDay(date, now = new Date()) {
   const pattern = isSameYear(date, now) ? 'd MMM' : 'd MMM yyyy';

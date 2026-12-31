@@ -7,7 +7,7 @@ import useResponsive from '@shared/hooks/useResponsive';
 import { taskFormHeaderActionIconSx } from '@shared/components/forms/tareaFormTokens';
 import { BODY_ZONES, zoneNeedsAttention } from '@shared/pulso';
 import { groupBones, isNeckBone } from './boneGroups';
-import { MUSCLE_SECTIONS, ORGAN_SECTIONS } from './dataTemplates';
+import { MUSCLE_SECTIONS, ORGAN_SECTIONS } from '@shared/pulso/dataTemplates.js';
 import BoneGroupThumb from './BoneGroupThumb';
 import BoneSubgroupDialog, { countPhrase, OrganList, SubgroupBoneList } from './BoneSubgroupDialog';
 

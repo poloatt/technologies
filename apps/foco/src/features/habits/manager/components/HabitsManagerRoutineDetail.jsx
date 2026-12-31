@@ -6,7 +6,7 @@ import {
   taskFormSaveButtonSx,
   taskFormTitleFieldSx,
 } from '@shared/components/forms/tareaFormUi';
-import HabitChainAfterPicker from '@shared/components/habits/HabitChainAfterPicker.jsx';
+import HabitChainAfterPicker from '../../components/HabitChainAfterPicker.jsx';
 import { normalizeHabitStep } from '@shared/habits';
 import HabitsManagerMobileChangeButton from './HabitsManagerMobileChangeButton';
 import HabitsManagerRoutineTabs from './HabitsManagerRoutineTabs';

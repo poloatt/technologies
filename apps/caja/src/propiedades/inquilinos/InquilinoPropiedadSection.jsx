@@ -1,7 +1,7 @@
 import React from 'react';
 import { Box, Typography } from '@mui/material';
 import { TareaFormSecondaryLine } from '@shared/components/forms/tareaFormUi';
-import { formatFecha } from '@shared/utils/contratoUtils';
+import { formatFecha } from '../contratos/contratoUtils.js';
 import TipoPropiedadIcon from '../TipoPropiedadIcon';
 import { propiedadDetailPrimaryTextSx } from '../propiedadDetailStyles';
 import { formatContratoDuration } from './inquilinoDetailUtils';

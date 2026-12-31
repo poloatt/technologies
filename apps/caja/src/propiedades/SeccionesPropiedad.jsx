@@ -14,12 +14,12 @@ import {
   DriveFolderUpload as DriveFolderUploadIcon, // Importar el icono de drive
 } from '@mui/icons-material';
 import HabitacionesCarouselSection from './HabitacionesCarouselSection';
-import { getInquilinosByPropiedad } from '@shared/utils/inquilinosUtils';
+import { getInquilinosByPropiedad } from './inquilinos/inquilinosUtils.js';
 import { icons } from '@shared/navigation/menuIcons';
 import InquilinoDetail from './inquilinos/InquilinoDetail';
 import ContratoDetail from './contratos/ContratoDetail';
 import { getStatusIconComponent, getEstadoColor } from '@shared/components/common/StatusSystem';
-import { getEstadoContrato, formatMesAnio } from '@shared/utils/contratoUtils';
+import { getEstadoContrato, formatMesAnio } from './contratos/contratoUtils.js';
 import { useResponsive } from '@shared/hooks';
 import {
   propiedadDetailRowIconSx,

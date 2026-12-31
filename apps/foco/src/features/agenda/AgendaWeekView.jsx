@@ -3,7 +3,7 @@ import { Box, ButtonBase, Typography } from '@mui/material';
 import { alpha, useTheme } from '@mui/material/styles';
 import { format, isSameDay } from 'date-fns';
 import { es } from 'date-fns/locale';
-import { getTodayCalendarDate } from '@shared/utils/focoNavigationUtils';
+import { getTodayCalendarDate } from '../toolbar/focoNavigationUtils.js';
 import { isCalendarToday } from '@shared/utils/dateUtils';
 import AgendaWeekHeaderNavColumn from './AgendaWeekHeaderNavColumn';
 import {
@@ -19,7 +19,7 @@ import {
   eventBelongsInAllDayLane,
   formatHourLabel,
   splitEventsByDay,
-} from '@shared/utils/calendar/agendaCalendarUtils';
+} from './utils/agendaCalendarUtils.js';
 import AgendaTimeGrid from './AgendaTimeGrid';
 import AgendaCalendarContextBar from './AgendaCalendarContextBar';
 import AgendaAllDayLane from './AgendaAllDayLane';

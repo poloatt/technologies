@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Box, Typography } from '@mui/material';
-import { FigureBackButton, FigureHelpButton } from '@shared/components/common/FigureCornerIcons';
+import { FigureBackButton, FigureHelpButton } from './FigureCornerIcons.jsx';
 import { fitSkin, loadSkin, makeSkin } from './skinShell';
 
 const CDN = 'https://cdn.humanatlas.io/digital-objects/ref-organ';

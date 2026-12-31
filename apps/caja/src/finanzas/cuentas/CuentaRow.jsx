@@ -1,7 +1,7 @@
 import React from 'react';
 import { Box, CircularProgress, Skeleton, Typography } from '@mui/material';
 import { useValuesVisibility } from '@shared/context/ValuesVisibilityContext';
-import { useCajaSetup } from '../../atta/useCajaSetup';
+import { useCajaSetup } from '../../toolbar/useCajaSetup.js';
 import getCuentaTipoIcon from './getCuentaTipoIcon';
 import { getHubSubsectionSx } from '@shared/styles/hubSectionStyles';
 import { getHubListRowSx, hubLabelSx, hubValueSx } from '../../hub';

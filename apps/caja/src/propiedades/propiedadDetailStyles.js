@@ -1,6 +1,6 @@
 import { alpha } from '@mui/material/styles';
 import { HUB_SECTION, HUB_SUBSECTION } from '@shared/styles/hubSectionStyles';
-import { getPropiedadEstadoChipSx } from '../hub/styles/attaPropiedadHubStyles';
+import { getPropiedadEstadoChipSx } from '../hub/styles/cajaPropiedadHubStyles.js';
 
 const PROPIEDAD_HUB = {
   ...HUB_SECTION,

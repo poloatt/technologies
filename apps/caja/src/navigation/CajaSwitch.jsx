@@ -1,6 +1,6 @@
 import React from 'react';
 import { Switch } from '@mui/material';
-import { cajaSwitchSx } from '../hub/styles/attaPropiedadHubStyles';
+import { cajaSwitchSx } from '../hub/styles/cajaPropiedadHubStyles.js';
 
 /**
  * Switch compacto con estética hub Atta (Google Tasks–like).

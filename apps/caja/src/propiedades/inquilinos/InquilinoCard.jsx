@@ -36,7 +36,7 @@ import CommonHeader from '@shared/components/common/CommonHeader';
 import EstadoIcon from '@shared/components/common/EstadoIcon';
 import { CallButton, SmsButton, EmailButton } from '@shared/components/common/CommonActions';
 import TipoPropiedadIcon from '../TipoPropiedadIcon';
-import { formatFecha } from '@shared/utils/contratoUtils';
+import { formatFecha } from '../contratos/contratoUtils.js';
 import OpenInNewIcon from '@mui/icons-material/OpenInNew';
 import PropiedadDetail from '../PropiedadDetail';
 import AgregarContratoButton from '../contratos/AgregarContratoButton';

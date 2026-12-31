@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { shiftCalendarDate } from '@shared/utils/focoNavigationUtils';
+import { shiftCalendarDate } from '../toolbar/focoNavigationUtils.js';
 import { getNormalizedToday } from '@shared/utils/dateUtils';
 
 /** Sincroniza con `agendaCalendarState` y navega vía evento `navigate` (mismo contrato que RutinaNavigation). */

@@ -1,7 +1,7 @@
 import React, { useLayoutEffect, useRef, useState } from 'react';
 import { Box } from '@mui/material';
-import { TaskList } from '@shared/components/tasks';
-import { getSectionsToGroup } from '@shared/utils/taskSectionFit';
+import TaskList from '../components/TaskList.jsx';
+import { getSectionsToGroup } from '../utils/taskSectionFit.js';
 
 /** Hasta medir una fila real. */
 const DEFAULT_ROW_HEIGHT = 32;

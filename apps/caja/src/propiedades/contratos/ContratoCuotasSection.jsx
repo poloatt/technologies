@@ -26,8 +26,8 @@ import {
   FormSection
 } from '@shared/components/common/CommonFormStyles';
 import { useResponsive } from '@shared/hooks';
-import { calcularAlquilerMensualPromedio, calcularEstadoCuota, generarCuotasMensuales } from '@shared/utils/contratoUtils';
-import { useCuotasContext } from '@shared/context/CuotasContext';
+import { calcularAlquilerMensualPromedio, calcularEstadoCuota, generarCuotasMensuales } from './contratoUtils.js';
+import { useCuotasContext } from './CuotasContext.jsx';
 import CuotaInlineEditor from './CuotaInlineEditor';
 import { FONT_SIZE } from '@shared/tipografia';
 

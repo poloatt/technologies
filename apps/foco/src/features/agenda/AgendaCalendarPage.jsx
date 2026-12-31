@@ -7,7 +7,7 @@ import { usePageWithHistory } from '@shared/hooks';
 import {
   applyAllDayMoveToTask,
   applyTimedMoveToTask,
-} from '@shared/utils/calendar/calendarDragUtils';
+} from './utils/calendarDragUtils.js';
 import { isGoogleCalendarEvent, isTaskCompleted } from '@shared/utils/agendaRules';
 import { getNormalizedToday } from '@shared/utils/dateUtils';
 import { TareaForm, buildTareaPayload, syncTareaToGoogleInBackground, syncTareaStatusToGoogleInBackground } from '../tasks/form';

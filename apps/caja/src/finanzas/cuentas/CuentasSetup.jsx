@@ -11,7 +11,7 @@ import {
   Button,
 } from '@mui/material';
 import { CommonForm, CommonActions } from '@shared/components/common';
-import { AccountListGroup, AccountListRow } from '@shared/components/hub';
+import { AccountListGroup, AccountListRow } from '../hub/AccountListCard.jsx';
 import { 
   AccountBalanceOutlined as BankIcon,
   CreditCardOutlined as CardIcon,
@@ -24,8 +24,8 @@ import { useValuesVisibility } from '@shared/context/ValuesVisibilityContext';
 import { useAPI } from '@shared/hooks/useAPI';
 import { BankConnectionForm, MercadoPagoPartialSyncBanner } from '../conexiones';
 import CuentaTransaccionesPanel from './CuentaTransaccionesPanel';
-import { useCajaSetup } from '../../atta/useCajaSetup';
-import { formatFinanzasMonto } from '@shared/utils/formatFinanzasMonto';
+import { useCajaSetup } from '../../toolbar/useCajaSetup.js';
+import { formatFinanzasMonto } from '../formatFinanzasMonto.js';
 import { formatDateKey } from '../transacciones/transaccionesPeriodUtils';
 import {
   getMonedasFromCuenta,

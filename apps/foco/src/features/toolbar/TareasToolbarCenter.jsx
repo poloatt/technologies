@@ -1,7 +1,7 @@
 import React from 'react';
 import { Box } from '@mui/material';
 import useResponsive from '@shared/hooks/useResponsive';
-import { TAREAS_TOOLBAR_CENTER_ROW_HEIGHT } from '@shared/navigation/tareasToolbarLayout';
+import { TAREAS_TOOLBAR_CENTER_ROW_HEIGHT } from './tareasToolbarLayout.js';
 import { useTareasPageView } from '../tasks/list/useTareasPageView';
 import AgendaViewModeToggle from './AgendaViewModeToggle';
 import TiempoToolbarActions from './TiempoToolbarActions';

@@ -16,19 +16,20 @@ import {
   HABIT_DEFERRAL_ACTION,
   isHabitHiddenByDeferral,
 } from '@shared/habits';
-import { useRutinas } from '@shared/context';
+import { useRutinas } from '../context/RutinasContext.jsx';
 import {
   rutinaChecklistItemSx,
   rutinaChecklistRowSx,
   rutinaChecklistIconColumnSx,
   getRutinaChecklistDragHandleSlotSx,
-} from '@shared/styles/rutinaPageStyles';
-import { RoutineGroupPill } from '@shared/components/habits/routines';
-import { getHabitIconTokens } from '@shared/styles/habitIconStyles';
+} from '../styles/rutinaPageStyles.js';
+import { RoutineGroupPill } from '../../habits/components/routines/index.js';
+import { getHabitIconTokens } from '../../habits/styles/habitIconStyles.js';
 import { getRutinaDragHandleGlyph, RUTINA_HABIT_ICON_SIZE } from '@shared/styles/rutinaIconTokens';
-import { useResponsive, useHabitItemContextMenu } from '@shared/hooks';
-import HabitIconScrollRow from '@shared/components/habits/HabitIconScrollRow';
-import HabitItemPostponeMenu from '@shared/components/habits/HabitItemPostponeMenu';
+import { useResponsive } from '@shared/hooks';
+import useHabitItemContextMenu from '../../habits/hooks/useHabitItemContextMenu.js';
+import HabitIconScrollRow from '../../habits/components/HabitIconScrollRow.jsx';
+import HabitItemPostponeMenu from '../../habits/components/HabitItemPostponeMenu.jsx';
 import { HabitIconButton } from './ChecklistItem';
 import { resolveEntryLocalData, resolveEntrySection } from '../lib/resolveEntryLocalData';
 

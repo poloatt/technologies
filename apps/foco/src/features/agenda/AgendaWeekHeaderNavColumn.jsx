@@ -6,7 +6,7 @@ import { useResponsive } from '@shared/hooks';
 import {
   getTodayCalendarDate,
   isViewingTodayInCalendar,
-} from '@shared/utils/focoNavigationUtils';
+} from '../toolbar/focoNavigationUtils.js';
 import { getNormalizedToday } from '@shared/utils/dateUtils';
 import CalendarDatePickerPopover from './CalendarDatePickerPopover';
 import { useAgendaCalendarDatePicker } from './useAgendaCalendarDatePicker';

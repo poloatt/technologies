@@ -1,7 +1,7 @@
 import React, { useCallback, useMemo } from 'react';
 import { Button } from '@mui/material';
 import { useSnackbar } from 'notistack';
-import { useRutinas } from '@shared/context';
+import { useRutinas } from '../context/RutinasContext.jsx';
 import {
   buildEmptyHabitCompletionValue,
   ensureHabitCompletionShape,

@@ -11,7 +11,7 @@ import BottomSheet from '@shared/components/common/BottomSheet';
 import { ExpandMore as ExpandMoreIcon } from '@mui/icons-material';
 import { addMinutes, endOfDay, setHours, setMinutes, startOfDay } from 'date-fns';
 import { mergeDateAndTimeFromDay as mergeDateAndTime } from '@shared/utils/tareaFormDateUtils';
-import { useTaskSchedule } from '@shared/hooks/useTaskSchedule';
+import { useTaskSchedule } from '../tasks/hooks/useTaskSchedule.js';
 import {
   TareaFormRow,
   TareaFormTipoSelector,

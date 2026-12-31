@@ -4,7 +4,7 @@ import { useTheme } from '@mui/material/styles';
 import CalendarDateHeroContent, {
   RutinaCompletionPctChip,
   getRutinaProgressBarSx,
-} from '@shared/components/calendar/CalendarDateHeroContent';
+} from '../../agenda/CalendarDateHeroContent.jsx';
 import CalendarDatePickerPopover from '../../agenda/CalendarDatePickerPopover';
 import { useRutinaDateNav } from '../hooks/useRutinaDateNav';
 

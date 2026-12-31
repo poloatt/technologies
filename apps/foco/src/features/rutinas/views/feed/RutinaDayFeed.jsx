@@ -1,9 +1,9 @@
 import React, { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Box } from '@mui/material';
 import { addDays, differenceInCalendarDays, subDays } from 'date-fns';
-import { useRutinas } from '@shared/context';
+import { useRutinas } from '../../context/RutinasContext.jsx';
 import { formatDateForAPI, parseAPIDate } from '@shared/utils/dateUtils';
-import { getRutinaPageContentShellSx } from '@shared/styles/rutinaPageStyles';
+import { getRutinaPageContentShellSx } from '../../styles/rutinaPageStyles.js';
 import RutinaDayView from '../../RutinaDayView';
 import RutinaDayStatus from '../../components/RutinaDayStatus';
 import useRutinaDay from '../../hooks/useRutinaDay';

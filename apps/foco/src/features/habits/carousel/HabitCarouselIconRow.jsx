@@ -5,9 +5,9 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { resolveCarouselItemConfig } from '@shared/habits';
 import { getHabitSlotCopy } from '@shared/copy/agendaTerminology';
 import HabitCarouselEmptyState from './HabitCarouselEmptyState';
-import HabitCarouselIconButton from '@shared/components/habits/HabitCarouselIconButton';
-import HabitCarouselScrollTrack from '@shared/components/habits/HabitCarouselScrollTrack';
-import { getHabitCarouselSurface } from '@shared/styles/habitCarouselStyles';
+import HabitCarouselIconButton from '../components/HabitCarouselIconButton.jsx';
+import HabitCarouselScrollTrack from '../components/HabitCarouselScrollTrack.jsx';
+import { getHabitCarouselSurface } from '../styles/habitCarouselStyles.js';
 import { dispatchOpenHabitsManager } from '../manager';
 
 const MotionBox = motion.create(Box);

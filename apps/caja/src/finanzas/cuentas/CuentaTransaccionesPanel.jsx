@@ -19,7 +19,7 @@ import clienteAxios from '@shared/config/axios';
 import { TransaccionTable, TransaccionForm } from '../transacciones';
 import { MercadoPagoPartialSyncAlert } from '../conexiones/MercadoPagoPartialSyncBanner';
 import MercadoPagoSyncDialog from '../conexiones/MercadoPagoSyncDialog';
-import { useCajaSetup } from '../../atta/useCajaSetup';
+import { useCajaSetup } from '../../toolbar/useCajaSetup.js';
 import { useCuentaBalance } from './useCuentaBalance';
 import CuentaWalletHeader from './CuentaWalletHeader';
 

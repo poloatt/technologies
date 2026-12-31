@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
 import { Button, Alert, Box } from '@mui/material';
 import { FORM_HEIGHTS } from '@shared/config/uiConstants';
-import { useMercadoPago } from '@shared/hooks/useMercadoPago';
-import { isMercadoPagoEnabled, getRedirectURI } from '@shared/config/mercadopago';
+import { useMercadoPago } from './useMercadoPago.js';
+import { isMercadoPagoEnabled, getRedirectURI } from './mercadopagoConfig.js';
 import { FONT_SIZE } from '@shared/tipografia';
 
 // Intentar importar el logo de diferentes maneras

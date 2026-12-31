@@ -1,13 +1,9 @@
 // Exportar todos los contextos
 export * from './ActionHistoryContext.jsx';
 export * from './AuthContext.jsx';
-export * from './CuotasContext.jsx';
 export * from './FormContext.jsx';
 export * from './GlobalFormEventListener.jsx';
-export * from './HabitsContext.jsx';
 export * from './NavigationBarContext.jsx';
-export * from './RutinasContext.jsx';
-export { default as RutinasContext } from './RutinasContext.jsx';
 export * from './SidebarContext.jsx';
 export * from './ThemeContext.jsx';
 export * from './UISettingsContext.jsx';

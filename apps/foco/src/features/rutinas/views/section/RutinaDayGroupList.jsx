@@ -22,7 +22,7 @@ import SortableRutinaStackHabitRow from '../../components/SortableRutinaStackHab
 import RutinaStackHabitRow from '../../components/RutinaStackHabitRow';
 import RutinaFranjaIconCarousel from '../cadence/RutinaFranjaIconCarousel';
 import { RUTINA_DAY_GROUP_COPY, DAILY_CADENCE_SECTION_COPY } from '@shared/copy/agendaTerminology';
-import HabitFormSectionLabel from '@shared/components/habits/HabitFormSectionLabel';
+import HabitFormSectionLabel from '../../../habits/components/HabitFormSectionLabel.jsx';
 import {
   isHabitMarkedCompleteForConfig,
   isHabitHorarioCompleted,
@@ -33,14 +33,14 @@ import {
   isEntryFranjaSinHacer,
   resolveActiveDailyFranja,
 } from '@shared/habits';
-import { RoutineStackRow } from '@shared/components/habits/routines';
-import HabitIconScrollRow from '@shared/components/habits/HabitIconScrollRow';
-import { shouldUseHabitRowIconCarousel } from '@shared/components/habits/habitRowCarouselUtils';
-import { rutinaStackCellCompactSx } from '@shared/styles/rutinaPageStyles';
-import { getHabitIconTokens } from '@shared/styles/habitIconStyles';
+import { RoutineStackRow } from '../../../habits/components/routines/index.js';
+import HabitIconScrollRow from '../../../habits/components/HabitIconScrollRow.jsx';
+import { shouldUseHabitRowIconCarousel } from '../../../habits/components/habitRowCarouselUtils.js';
+import { rutinaStackCellCompactSx } from '../../styles/rutinaPageStyles.js';
+import { getHabitIconTokens } from '../../../habits/styles/habitIconStyles.js';
 import { VALID_TIME_OF_DAY } from '@shared/utils/timeOfDayUtils';
 import { getRutinaDayMode } from '@shared/utils/rutinaDayMode';
-import { useRutinas } from '@shared/context';
+import { useRutinas } from '../../context/RutinasContext.jsx';
 import { resolveEntryLocalData, resolveEntrySection } from '../../lib/resolveEntryLocalData';
 
 function resolveFranjaLabel(franjaKey) {

@@ -25,7 +25,7 @@ import {
   monedaSymbolSx,
   monedaValueSx,
 } from './monedaConstants';
-import { useCajaSetup } from '../../atta/useCajaSetup';
+import { useCajaSetup } from '../../toolbar/useCajaSetup.js';
 import { useMonedaBalance } from './useMonedaBalance';
 
 function formatBalance(balance, showValues, loading) {

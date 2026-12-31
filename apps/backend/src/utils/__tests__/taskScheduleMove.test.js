@@ -1,6 +1,6 @@
-import { followDeadline, durationToEnd, getQuickDays, moveTaskToDay } from '../../../../shared/utils/taskScheduleMove.js';
+import { followDeadline, durationToEnd, getQuickDays, moveTaskToDay } from '@foco/features/tasks/utils/taskScheduleMove.js';
 import { parseScheduleFromNotes } from '../../../../shared/utils/googleTasksScheduleNotes.js';
-import { computeScheduleView } from '../../../../shared/hooks/useTaskSchedule.js';
+import { computeScheduleView } from '@foco/features/tasks/hooks/useTaskSchedule.js';
 import { hasUnsavedChanges, mergeExternalChanges } from '../../../../foco/src/features/tasks/form/tareaFormState.js';
 
 const at = (day, h = 0, m = 0) => new Date(2026, 11, day, h, m);

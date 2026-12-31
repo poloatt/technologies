@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { shiftCalendarDate } from '@shared/utils/focoNavigationUtils';
+import { shiftCalendarDate } from '../toolbar/focoNavigationUtils.js';
 import { getNormalizedToday } from '@shared/utils/dateUtils';
 
 const SWIPE_THRESHOLD_PX = 50;

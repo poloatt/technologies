@@ -44,9 +44,9 @@ import {
   calcularAlquilerMensualPromedio,
   calcularEstadoCuotasContrato,
   formatMontoAbreviado
-} from '@shared/utils/contratoUtils';
+} from './contratoUtils.js';
 import EstadoFinanzasContrato from './EstadoFinanzasContrato';
-import { CuotasProvider } from '@shared/context/CuotasContext';
+import { CuotasProvider } from './CuotasContext.jsx';
 import { getEstadoColor, getEstadoText, getEstadoIcon, getStatusIconComponent } from '@shared/components/common/StatusSystem';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { ContratoUbicacionSection } from './ContratosSection';

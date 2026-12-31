@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Box, Typography, useMediaQuery, useTheme } from '@mui/material';
-import { FigureBackButton, FigureHelpButton } from '@shared/components/common/FigureCornerIcons';
+import { FigureBackButton, FigureHelpButton } from './FigureCornerIcons.jsx';
 import { boneMatchesGroup, isNeckBone } from './boneGroups';
 import { loadSkin, makeSkin, paintSkin } from './skinShell';
 import { loadSkeleton } from './skeletonBin';

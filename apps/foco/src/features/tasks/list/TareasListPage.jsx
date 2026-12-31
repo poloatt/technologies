@@ -5,7 +5,7 @@ import { Box, Typography } from '@mui/material';
 import { TASK_HORIZON_COPY } from '@shared/copy/agendaTerminology';
 import { hubSectionTitleSx } from '@shared/styles/hubSectionStyles';
 import { SplitScreen } from '@shared/components/common';
-import { useRutinas } from '@shared/context';
+import { useRutinas } from '../../rutinas/context/RutinasContext.jsx';
 import { getUpcomingItems } from '@shared/utils/recurringTurns';
 import ObjetivosDialogHost from '../../objetivos/ObjetivosDialogHost';
 import { RutinaDateHeroBar, RutinasPanel } from '../../rutinas';

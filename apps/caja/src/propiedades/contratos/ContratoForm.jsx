@@ -19,7 +19,7 @@ import {
 import { ContratoPropiedadSection, ContratoHabitacionSection, ContratoInquilinosSection, ContratoMontosSection } from './ContratosSection';
 import ContratoCuotasSection from './ContratoCuotasSection';
 import { CircularProgress } from '@mui/material';
-import { CuotasProvider } from '@shared/context/CuotasContext';
+import { CuotasProvider } from './CuotasContext.jsx';
 import { CommonDate } from '@shared/components/common/CommonDate';
 import { getDocumentId } from '../habitacionConstants';
 import { FONT_SIZE } from '@shared/tipografia';

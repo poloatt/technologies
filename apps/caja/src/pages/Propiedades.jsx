@@ -11,7 +11,7 @@ import {
 import { InquilinoForm } from '../propiedades/inquilinos';
 import ContratoForm from '../propiedades/contratos/ContratoForm';
 import { useContratoFormLauncher } from '../propiedades/contratos/useContratoFormLauncher';
-import { clearHistoryUserState } from '../atta/cajaHistory';
+import { clearHistoryUserState } from '../toolbar/cajaHistory.js';
 import { cajaPageLayoutSx } from '../navigation/cajaPageLayoutSx';
 
 export function Propiedades() {

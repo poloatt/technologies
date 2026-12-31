@@ -5,7 +5,7 @@ import {
   computeEventMove,
   parseCalendarDropTarget,
   relativeYFromDragEvent,
-} from '@shared/utils/calendar/calendarDragUtils';
+} from '../utils/calendarDragUtils.js';
 
 /**
  * onEventMove(calendarEvent, newStart, newEnd, { allDay })

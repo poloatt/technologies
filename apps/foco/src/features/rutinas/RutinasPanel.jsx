@@ -5,7 +5,7 @@ import TuneOutlined from '@mui/icons-material/TuneOutlined';
 import UnfoldLessIcon from '@mui/icons-material/UnfoldLess';
 import { HubSectionHeader } from '@shared/components/hub';
 import { hubHeaderSlotButtonSx } from '@shared/styles/hubSectionStyles';
-import { rutinaExpandedPillHeaderSx, rutinaExpandedPillSx } from '@shared/styles/rutinaPageStyles';
+import { rutinaExpandedPillHeaderSx, rutinaExpandedPillSx } from './styles/rutinaPageStyles.js';
 import { dispatchOpenHabitsManager } from '../habits/manager';
 import useEnsureTodayRutina from './hooks/useEnsureTodayRutina';
 import RutinaDayFeed from './views/feed/RutinaDayFeed';

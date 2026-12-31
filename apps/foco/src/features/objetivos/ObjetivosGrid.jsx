@@ -30,7 +30,7 @@ import { EmptyState } from '@shared/components/common';
 import clienteAxios from '@shared/config/axios';
 import { useSnackbar } from 'notistack';
 import TareaActionsPopover from '../tasks/list/TareaActionsPopover';
-import { TaskRow } from '@shared/components/tasks';
+import TaskRow from '../tasks/components/TaskRow.jsx';
 import { useToggleTareaCompletion } from '../tasks/list/useToggleTareaCompletion';
 import TareaDetailPopup from '../tasks/list/TareaDetailPopup';
 import { buildTareaPayload } from '../tasks/form';

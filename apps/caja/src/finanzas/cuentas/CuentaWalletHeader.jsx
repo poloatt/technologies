@@ -2,8 +2,8 @@ import React from 'react';
 import { Box, Chip, IconButton, Typography } from '@mui/material';
 import { ArrowBack as ArrowBackIcon } from '@mui/icons-material';
 import { useValuesVisibility } from '@shared/context/ValuesVisibilityContext';
-import { formatFinanzasMonto } from '@shared/utils/formatFinanzasMonto';
-import { formatRelativeSyncTime } from '@shared/utils/mpDisplayUtils';
+import { formatFinanzasMonto } from '../formatFinanzasMonto.js';
+import { formatRelativeSyncTime } from '../conexiones/mpDisplayUtils.js';
 import getCuentaTipoIcon from './getCuentaTipoIcon';
 import {
   getMonedaFromCuenta,

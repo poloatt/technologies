@@ -1,6 +1,6 @@
 import React from 'react';
 import CajaBranchSectionNav from '../navigation/CajaBranchSectionNav';
-import { getCajaHubBranchConfig } from '../hub/config/attaHubBranchConfig';
+import { getCajaHubBranchConfig } from '../hub/config/cajaHubBranchConfig.js';
 
 const BRANCH_ID = 'propiedades';
 

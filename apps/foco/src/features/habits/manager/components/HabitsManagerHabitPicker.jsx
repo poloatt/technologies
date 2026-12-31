@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react';
 import { Box, ButtonBase, Skeleton, Typography } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
-import HabitFormSectionLabel from '@shared/components/habits/HabitFormSectionLabel';
+import HabitFormSectionLabel from '../../components/HabitFormSectionLabel.jsx';
 import { groupHabitsByRoutine } from '@shared/habits';
 import { getIconByName } from '@shared/utils/iconConfig';
 import { FONT_SIZE } from '@shared/tipografia';

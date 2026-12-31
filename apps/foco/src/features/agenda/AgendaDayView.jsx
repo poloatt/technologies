@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react';
 import { Box } from '@mui/material';
 import { ALL_DAY_MAX_VISIBLE, calendarScrollAreaSx } from '@shared/utils/calendar/calendarLayout';
-import { eventBelongsInAllDayLane, splitEventsByDay } from '@shared/utils/calendar/agendaCalendarUtils';
+import { eventBelongsInAllDayLane, splitEventsByDay } from './utils/agendaCalendarUtils.js';
 import AgendaTimeGrid from './AgendaTimeGrid';
 import AgendaCalendarDateHeader from './AgendaCalendarDateHeader';
 import AgendaCalendarContextBar from './AgendaCalendarContextBar';

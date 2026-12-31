@@ -32,18 +32,20 @@ import {
   isTaskArchived,
   parseTaskDate,
 } from '@shared/utils/agendaRules';
-import { BACKLOG_TARGET } from '@shared/utils/taskDrop';
+import { BACKLOG_TARGET } from '../utils/taskDrop.js';
 import { getUpcomingGroupCopy, PLANNED_TURN_COPY, TASK_HORIZON_COPY } from '@shared/copy/agendaTerminology';
 import { getUpcomingItems, isPlannedTurn } from '@shared/utils/recurringTurns';
 import { getDefaultListRangeDates } from '../../../domain/agendaHorizons';
 import { CADENCIA_WEEK_STARTS_ON } from '@shared/habits';
 import { normalizeTaskList } from '@shared/utils/taskListUtils';
-import { TaskList, TaskGroupSection, TaskStatusSection } from '@shared/components/tasks';
+import TaskList from '../components/TaskList.jsx';
+import TaskGroupSection from '../components/TaskGroupSection.jsx';
+import TaskStatusSection from '../components/TaskStatusSection.jsx';
 import {
   getTaskSurfaceTokens,
   getTaskListStackSx,
 } from '@shared/styles/taskListStyles';
-import { rutinaRoutineGroupPillSx } from '@shared/styles/rutinaPageStyles';
+import { rutinaRoutineGroupPillSx } from '../../rutinas/styles/rutinaPageStyles.js';
 
 const WEEK_OPTS = { weekStartsOn: CADENCIA_WEEK_STARTS_ON };
 

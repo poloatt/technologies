@@ -1,7 +1,7 @@
 import React from 'react';
 import { Box, Typography, Checkbox, InputBase } from '@mui/material';
 import { StyledCuotasChip } from '@shared/components/common/CommonFormStyles';
-import { calcularEstadoCuota } from '@shared/utils/contratoUtils';
+import { calcularEstadoCuota } from './contratoUtils.js';
 import { NEGATIVE_COLOR } from '@shared/config/uiConstants';
 import { FONT_SIZE } from '@shared/tipografia';
 

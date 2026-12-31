@@ -7,10 +7,10 @@ export { default as ContratoForm } from './ContratoForm';
 export { default as EstadoFinanzasContrato } from './EstadoFinanzasContrato';
 
 // Hooks
-export { useContratoData } from '@shared/hooks/useContratoData';
+export { useContratoData } from './useContratoData.js';
 
 // Contexto
-export { CuotasProvider, useCuotasContext } from '@shared/context/CuotasContext';
+export { CuotasProvider, useCuotasContext } from './CuotasContext.jsx';
 
 // Utilidades
-export * from '@shared/utils/contratoUtils'; 
+export * from './contratoUtils.js'; 

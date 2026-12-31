@@ -7,9 +7,9 @@ import {
 } from '@shared/components/forms/tareaFormUi';
 import { TareaFormHeaderTitleRow } from '@shared/components/forms/tareaFormLayout';
 import { DEFAULT_HABIT_ICON } from '@shared/utils/habitIcons';
-import HabitFormFields from '@shared/components/habits/HabitFormFields.jsx';
-import HabitFormSectionLabel from '@shared/components/habits/HabitFormSectionLabel.jsx';
-import { RoutineAssignmentFields } from '@shared/components/habits/routines';
+import HabitFormFields from '../../components/HabitFormFields.jsx';
+import HabitFormSectionLabel from '../../components/HabitFormSectionLabel.jsx';
+import { RoutineAssignmentFields } from '../../components/routines/index.js';
 import { DEFAULT_HABIT_CONFIG } from '@shared/habits/form';
 import HabitsManagerMobileChangeButton from './HabitsManagerMobileChangeButton';
 

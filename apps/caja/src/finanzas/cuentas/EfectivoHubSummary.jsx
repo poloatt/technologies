@@ -2,8 +2,8 @@ import { useEffect, useMemo, useRef } from 'react';
 import { useTheme } from '@mui/material';
 import { useAPI } from '@shared/hooks/useAPI';
 import { useValuesVisibility } from '@shared/context/ValuesVisibilityContext';
-import { HubAccountBlock } from '@shared/components/hub';
-import { useCajaSetup } from '../../atta/useCajaSetup';
+import HubAccountBlock from '../hub/HubAccountBlock.jsx';
+import { useCajaSetup } from '../../toolbar/useCajaSetup.js';
 import { useSectionPeriod } from '../hub/finanzasHubPeriod';
 import {
   DEFAULT_PERIOD_PRESET,

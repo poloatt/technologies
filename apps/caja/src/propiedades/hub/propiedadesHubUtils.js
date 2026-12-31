@@ -1,5 +1,5 @@
-import { getEstadoContrato } from '@shared/utils/contratoUtils';
-import { getNombreTipoHabitacion, getPropiedadEstado } from '@shared/utils/propiedadUtils';
+import { getEstadoContrato } from '../contratos/contratoUtils.js';
+import { getNombreTipoHabitacion, getPropiedadEstado } from '../propiedadUtils.js';
 
 export function normalizeDocId(doc) {
   return doc?.id || doc?._id;

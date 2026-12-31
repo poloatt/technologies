@@ -7,7 +7,7 @@ import {
 } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { CADENCIA_WEEK_STARTS_ON } from '@shared/habits';
-import { filterTasksInRange } from '@shared/utils/calendar/agendaCalendarUtils';
+import { filterTasksInRange } from './utils/agendaCalendarUtils.js';
 import { getNormalizedToday } from '@shared/utils/dateUtils';
 
 /**

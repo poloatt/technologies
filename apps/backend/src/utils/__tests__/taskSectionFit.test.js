@@ -1,4 +1,4 @@
-import { getSectionsToGroup } from '@shared/utils/taskSectionFit.js';
+import { getSectionsToGroup } from '@foco/features/tasks/utils/taskSectionFit.js';
 
 const agrupar = (counts, available) => [...getSectionsToGroup(
   Object.entries(counts).map(([key, count]) => ({ key, count })),

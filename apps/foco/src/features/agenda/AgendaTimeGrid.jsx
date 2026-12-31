@@ -17,7 +17,7 @@ import {
   clampEventToDay,
   formatHourLabel,
   layoutTimedEventsForDay,
-} from '@shared/utils/calendar/agendaCalendarUtils';
+} from './utils/agendaCalendarUtils.js';
 import DraggableTimedEvent from './dnd/DraggableTimedEvent';
 import DroppableDayColumn from './dnd/DroppableDayColumn';
 import { FONT_SIZE } from '@shared/tipografia';

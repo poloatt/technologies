@@ -11,8 +11,8 @@ import {
   parseAllDayDropId,
   parseCalendarDropTarget,
   parseDayDropId,
-} from '../../../../shared/utils/calendar/calendarDragUtils.js';
-import { getTimedPosition } from '../../../../shared/utils/calendar/agendaCalendarUtils.js';
+} from '@foco/features/agenda/utils/calendarDragUtils.js';
+import { getTimedPosition } from '@foco/features/agenda/utils/agendaCalendarUtils.js';
 import {
   DAY_START_HOUR,
   DEFAULT_DURATION_MINUTES,

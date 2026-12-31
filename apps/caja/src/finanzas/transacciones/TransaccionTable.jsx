@@ -13,7 +13,7 @@ import {
   Typography,
 } from '@mui/material';
 import { useResponsive } from '@shared/hooks';
-import { formatFinanzasMonto, formatFinanzasMontoCompact } from '@shared/utils/formatFinanzasMonto';
+import { formatFinanzasMonto, formatFinanzasMontoCompact } from '../formatFinanzasMonto.js';
 import {
   buildTransactionListMeta,
   formatMpTransactionTitle,
@@ -31,7 +31,7 @@ import {
   neutralLedgerOrigin,
   formatMpInternalReserveTitle,
   mapearTipoTransaccionMpDisplay,
-} from '@shared/utils/mpDisplayUtils';
+} from '../conexiones/mpDisplayUtils.js';
 import { getEstadoColor, getStatusIconComponent } from '@shared/components/common/StatusSystem';
 import { dolarSignedAmount } from './ledgerKindFilters';
 import TransaccionCategoriaInline from './TransaccionCategoriaInline';
