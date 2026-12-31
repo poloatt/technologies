@@ -1,10 +1,14 @@
 import cron from 'node-cron';
 import { BankSyncService } from './bankSyncService.js';
+import { avanzarCarga, cargasPorRetomar } from './mercadoPagoCargaInicial.js';
+
+const CARGAS_A_LA_VEZ = 3;
 
 class BankSyncScheduler {
   constructor() {
     this.bankSyncService = new BankSyncService();
     this.jobs = new Map();
+    this.cargasEnCurso = new Set();
   }
 
   // Iniciar el scheduler
@@ -20,7 +24,36 @@ class BankSyncScheduler {
     // Sincronización mensual el primer día del mes a las 3:00 AM
     this.scheduleMonthlySync();
 
+    // Primeras cargas de Mercado Pago que quedaron esperando un reporte
+    this.scheduleCargasIniciales();
+
     console.log('Scheduler de sincronización bancaria iniciado');
+  }
+
+  // Cada 5 minutos retoma las primeras cargas a las que les toca seguir
+  scheduleCargasIniciales() {
+    const job = cron.schedule('*/5 * * * *', () => this.retomarCargas(), { scheduled: true });
+    this.jobs.set('cargas', job);
+  }
+
+  async retomarCargas() {
+    const lugar = CARGAS_A_LA_VEZ - this.cargasEnCurso.size;
+    if (lugar <= 0) return;
+    try {
+      const ids = await cargasPorRetomar({ limite: lugar });
+      await Promise.all(ids.map(async (id) => {
+        const clave = String(id);
+        if (this.cargasEnCurso.has(clave)) return;
+        this.cargasEnCurso.add(clave);
+        try {
+          await avanzarCarga(id, { service: this.bankSyncService });
+        } finally {
+          this.cargasEnCurso.delete(clave);
+        }
+      }));
+    } catch (error) {
+      console.error('Error retomando cargas iniciales:', error.message);
+    }
   }
 
   // Programar sincronización diaria

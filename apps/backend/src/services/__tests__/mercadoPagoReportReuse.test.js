@@ -3,6 +3,7 @@ import {
   SettlementReportTimeoutError,
   findRecentCoveringReport,
   getSettlementRapidoReuseMaxAgeMs,
+  getSettlementPollConfig,
   getSettlementReuseMaxAgeMs
 } from '../mercadoPagoReportService.js';
 
@@ -158,6 +159,75 @@ describe('fetchSettlementMovements: reuso parcial ante timeout', () => {
     expect(recibido.reportId).toBe('104349442');
     expect(result.fromPending).toBe(true);
     expect(result.trusted).toBe(false);
+  });
+});
+
+describe('reporte pendiente entre corridas del cron', () => {
+  const original = process.env.MP_SETTLEMENT_PENDING_MAX_AGE_MS;
+  beforeEach(() => {
+    delete process.env.MP_SETTLEMENT_PENDING_MAX_AGE_MS;
+  });
+  afterEach(() => {
+    if (original !== undefined) process.env.MP_SETTLEMENT_PENDING_MAX_AGE_MS = original;
+  });
+
+  const haceHoras = (h) => new Date(Date.now() - h * HOUR);
+  const pendiente = (h) => ({ beginDate, endDate, reportId: '104', solicitadoEn: haceHoras(h) });
+  const listo = report({ id: 104, created_from: 'manual', begin_date: beginDate, end_date: endDate });
+  const enProceso = { ...listo, status: 'pending', file_name: null };
+
+  function serviceCon(reports) {
+    const service = new MercadoPagoReportService({ accessToken: 'x', userId: 1 });
+    service.creados = 0;
+    service.configureReport = async () => ({ include_withdraw: true });
+    service.listReports = async () => reports;
+    service.downloadReport = async () => 'SOURCE_ID;TRANSACTION_TYPE\n1;PAYOUTS';
+    service.createReport = async () => {
+      service.creados += 1;
+      return { data: { id: 200 } };
+    };
+    return service;
+  }
+  const pedir = (service, horas) =>
+    service.fetchSettlementMovements(beginDate, endDate, {
+      pending: pendiente(horas),
+      pollOptions: { maxPollAttempts: 1, pollIntervalMs: 1 }
+    });
+
+  it('el vencimiento por defecto es de 72 horas', () => {
+    expect(getSettlementPollConfig().pendingMaxAgeMs).toBe(72 * HOUR);
+  });
+
+  it.each([24.1, 28, 48])('retoma el pendiente de hace %s h sin crear otro', async (horas) => {
+    const service = serviceCon([listo]);
+    const result = await pedir(service, horas);
+    expect(result.fromPending).toBe(true);
+    expect(result.trusted).toBe(true);
+    expect(service.creados).toBe(0);
+  });
+
+  it('si MP sigue generándolo conserva su id y su fecha de pedido', async () => {
+    const service = serviceCon([enProceso]);
+    const result = await pedir(service, 24.1);
+    expect(result.pending).toBe(true);
+    expect(result.reportId).toBe('104');
+    expect(Date.now() - new Date(result.solicitadoEn).getTime()).toBeGreaterThan(24 * HOUR);
+    expect(service.creados).toBe(0);
+  });
+
+  it('un reporte vecino ya listo no reemplaza al pendiente en proceso', async () => {
+    const vecino = { ...listo, id: 103, end_date: '2026-11-25T15:00:00Z' };
+    const result = await pedir(serviceCon([enProceso, vecino]), 24.1);
+    expect(result.fromPending).toBeUndefined();
+    expect(result.reportId).toBe('104');
+  });
+
+  it('vencido: pide uno nuevo que nace con su propia fecha', async () => {
+    const service = serviceCon([]);
+    const result = await pedir(service, 80);
+    expect(service.creados).toBe(1);
+    expect(result.reportId).toBe('200');
+    expect(Date.now() - new Date(result.solicitadoEn).getTime()).toBeLessThan(HOUR);
   });
 });
 

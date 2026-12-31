@@ -71,14 +71,8 @@ export function evaluarAncla(ancla, ledger, { tolerancia = getAnclaTolerancia() 
   };
 }
 
-/**
- * Calcula el ledger "dinero en cuenta" al cierre del día del ancla reutilizando `getSaldos`
- * (misma lógica que ve el usuario) y devuelve la brecha. null si no se puede calcular.
- */
-export async function calcularAnclaGap({ usuarioId, cuentaId, ancla, tolerancia } = {}) {
-  if (!ancla?.fecha || ancla.dineroEnCuenta == null || !cuentaId || !usuarioId) return null;
-  const fechaFin = diaAr(ancla.fecha);
-  if (!fechaFin) return null;
+/** Saldos de la cuenta tal como los ve el usuario (`getSaldos`). null si no se pueden calcular. */
+export async function leerSaldos({ usuarioId, cuentaId, fechaFin } = {}) {
   // Import dinámico: el controlador importa servicios, no al revés.
   const { transaccionesController } = await import('../controllers/transaccionesController.js');
   let status = 200;
@@ -94,10 +88,22 @@ export async function calcularAnclaGap({ usuarioId, cuentaId, ancla, tolerancia 
     }
   };
   await transaccionesController.getSaldos(
-    { user: { id: String(usuarioId) }, query: { cuenta: String(cuentaId), fechaFin } },
+    { user: { id: String(usuarioId) }, query: { cuenta: String(cuentaId), ...(fechaFin ? { fechaFin } : {}) } },
     captura
   );
-  if (status !== 200 || !body) return null;
+  return status === 200 ? body : null;
+}
+
+/**
+ * Calcula el ledger "dinero en cuenta" al cierre del día del ancla reutilizando `getSaldos`
+ * (misma lógica que ve el usuario) y devuelve la brecha. null si no se puede calcular.
+ */
+export async function calcularAnclaGap({ usuarioId, cuentaId, ancla, tolerancia } = {}) {
+  if (!ancla?.fecha || ancla.dineroEnCuenta == null || !cuentaId || !usuarioId) return null;
+  const fechaFin = diaAr(ancla.fecha);
+  if (!fechaFin) return null;
+  const body = await leerSaldos({ usuarioId, cuentaId, fechaFin });
+  if (!body) return null;
   const ledger = body.dineroEnCuentaLedger ?? body.dineroEnCuenta;
   return evaluarAncla(ancla, ledger, { tolerancia });
 }

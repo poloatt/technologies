@@ -676,11 +676,11 @@ describe('buildLedgerMatch', () => {
     expect(clause[0]['origen.metadata.movementKind'].$nin).toEqual(
       expect.arrayContaining(['INVESTMENT_YIELD', 'YIELD'])
     );
-    expect(clause[1].$and[1].$nor).toBeTruthy();
+    expect(clause[1].$expr.$eq[1]).toBe('reserva');
 
     const fondo = {};
     applyYieldSideFilter(fondo, 'inversion');
-    expect(fondo.$and[0].$or[1].$and[1].$or.length).toBeGreaterThan(0);
+    expect(fondo.$and[0].$or[1].$expr.$eq[1]).toBe('inversion');
     applyYieldSideFilter(fondo, 'otra');
     expect(fondo.$and).toHaveLength(1);
   });
@@ -820,7 +820,7 @@ describe('nextHistoryChunk', () => {
 
   it('pide un tramo de 58 días anterior a la ventana de 90 días anclado al inicio del día AR', () => {
     const chunk = nextHistoryChunk({ targetSince: '2025-01-01', now, syncDays: 90 });
-    expect(chunk.endDate).toBe('2026-08-26T03:00:00.000Z');
+    expect(chunk.endDate).toBe('2026-08-27T03:00:00.000Z');
     const spanDays = (new Date(chunk.endDate).getTime() - new Date(chunk.beginDate).getTime()) / (24 * 60 * 60 * 1000);
     expect(spanDays).toBe(58);
     expect(chunk.quedaHistorial).toBe(true);
@@ -829,7 +829,7 @@ describe('nextHistoryChunk', () => {
   it('reintenta las mismas fechas cuando hay un tramo pendiente', () => {
     const pendingRange = {
       beginDate: '2026-07-01T03:00:00.000Z',
-      endDate: '2026-08-26T03:00:00.000Z',
+      endDate: '2026-08-27T03:00:00.000Z',
     };
     const chunk = nextHistoryChunk({ targetSince: '2025-01-01', pendingRange, now, syncDays: 90 });
     expect(chunk.beginDate).toBe(pendingRange.beginDate);

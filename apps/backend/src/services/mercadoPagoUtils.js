@@ -524,11 +524,14 @@ export const MP_MOVEMENT_KINDS = {
   CHARGEBACK: 'CHARGEBACK',
   FEE: 'FEE',
   INTERNAL: 'INTERNAL',
+  // Plata que ya había antes del primer movimiento informado.
+  SALDO_INICIAL: 'SALDO_INICIAL',
   UNKNOWN: 'UNKNOWN'
 };
 
 export const MP_MOVEMENT_KIND_LABELS = {
   PAYMENT: 'Pago',
+  SALDO_INICIAL: 'Saldo inicial',
   P2P_TRANSFER: 'Transferencia a usuario',
   EXTERNAL_TRANSFER: 'Transferencia bancaria',
   CASH_WITHDRAWAL: 'Retiro de efectivo',
@@ -623,6 +626,13 @@ const MP_DEBIT_METHOD_IDS = new Set([
   'debcabal',
   'debamex'
 ]);
+
+/**
+ * Medios que, en un pago a un comercio, sacan la plata de otro lado: DEBIN debita el banco y el
+ * crédito va al resumen de la tarjeta. Solo valen para pagos: en una transferencia, `debin_transfer`
+ * es el movimiento entre el banco y la cuenta, y ese sí la afecta.
+ */
+export const MP_EXTERNAL_PAYMENT_METHODS = Object.freeze(['debin_transfer', 'credit_card']);
 
 export const MP_EXTERNAL_FUNDING_METHODS = Object.freeze([
   'debit_card',
@@ -1100,7 +1110,9 @@ export function clasificarMovimientoEconomicoMp(input = {}) {
     transactionType === 'SETTLEMENT' ||
     transactionType === 'SETTLEMENT_SHIPPING' ||
     operationType === 'regular_payment' ||
-    operationType === 'pos_payment'
+    operationType === 'pos_payment' ||
+    // Uber, pedidos y otros débitos recurrentes: también son pagos, salvo su devolución.
+    (operationType === 'recurring_payment' && !/REFUND|CHARGEBACK|DISPUTE/.test(transactionType))
   ) {
     return {
       movementKind: MP_MOVEMENT_KINDS.PAYMENT,
@@ -1418,31 +1430,22 @@ export function ladoRendimiento(texto = '') {
   return YIELD_INVERSION_RE.test(String(texto || '')) ? 'inversion' : 'reserva';
 }
 
-const YIELD_SIDE_FIELDS = [
-  'descripcion',
-  'origen.metadata.description',
-  'origen.metadata.operationType',
-];
-
 /**
- * Dentro de un libro ya recortado por kind, deja el rendimiento del lado pedido.
- * Reserva in/out e invertido/rescatado siguen. `inversion` se queda con el
- * rendimiento del fondo; `reserva`, con el de la reserva y el dinero en cuenta.
+ * Dentro de un libro ya recortado por kind, deja el rendimiento del lado pedido
+ * (`reserva` o `inversion`), con el mismo criterio que los saldos (`expresionLadoRendimiento`),
+ * así la lista suma lo mismo que su total. Reserva in/out e invertido/rescatado siguen.
  * Las pérdidas son el mismo kind con signo negativo y no se descartan.
  */
-export function applyYieldSideFilter(query, side) {
+export function applyYieldSideFilter(query, side, tramosReserva) {
   if (side !== 'reserva' && side !== 'inversion') return;
   const yieldKinds = [MP_MOVEMENT_KINDS.INVESTMENT_YIELD, MP_MOVEMENT_KINDS.YIELD];
-  const investmentText = {
-    $or: YIELD_SIDE_FIELDS.map((field) => ({ [field]: YIELD_INVERSION_RE })),
-  };
-  const isYield = { 'origen.metadata.movementKind': { $in: yieldKinds } };
-  const notYield = { 'origen.metadata.movementKind': { $nin: yieldKinds } };
-  const yieldMatch = side === 'inversion'
-    ? { $and: [isYield, investmentText] }
-    : { $and: [isYield, { $nor: [investmentText] }] };
   if (!query.$and) query.$and = [];
-  query.$and.push({ $or: [notYield, yieldMatch] });
+  query.$and.push({
+    $or: [
+      { 'origen.metadata.movementKind': { $nin: yieldKinds } },
+      { $expr: { $eq: [expresionLadoRendimiento(tramosReserva), side] } },
+    ],
+  });
 }
 
 /**
@@ -1681,17 +1684,52 @@ const YIELD_RESERVA_RE = new RegExp(SALDOS_YIELD_RESERVA_SOURCE, 'i');
 const YIELD_CUENTA_RE = new RegExp(SALDOS_YIELD_CUENTA_SOURCE, 'i');
 
 /**
- * A quién se acredita un rendimiento. El fondo manda si el texto lo dice; si
- * explicita dinero en cuenta va a la cuenta; el crédito diario sin texto o con
- * mención a reserva/pot va a la reserva (mismo criterio que `ladoRendimiento`).
+ * A quién se acredita un rendimiento. El fondo manda si el texto lo dice; después reserva/pot
+ * y dinero en cuenta. Mercado Pago casi nunca lo aclara: sin texto, es de la reserva mientras
+ * hubo plata reservada y de la cuenta el resto del tiempo.
+ * `tramosReserva`: ver `tramosDeReserva`; undefined si no se conocen (→ reserva).
  * @returns {'inversion' | 'reserva' | 'cuenta'}
  */
-export function ladoRendimientoSaldo(texto = '') {
+export function ladoRendimientoSaldo(texto = '', { fecha, tramosReserva } = {}) {
   const value = String(texto || '');
   if (YIELD_INVERSION_RE.test(value)) return 'inversion';
   if (YIELD_RESERVA_RE.test(value)) return 'reserva';
   if (YIELD_CUENTA_RE.test(value)) return 'cuenta';
-  return 'reserva';
+  if (tramosReserva === undefined) return 'reserva';
+  const t = new Date(fecha);
+  return tramosReserva.some(({ desde, hasta }) => t >= desde && (!hasta || t <= hasta)) ? 'reserva' : 'cuenta';
+}
+
+/** `ladoRendimientoSaldo` como expresión de agregación de MongoDB. */
+export function expresionLadoRendimiento(tramosReserva) {
+  const input = {
+    $concat: [
+      { $ifNull: ['$descripcion', ''] },
+      ' ',
+      { $ifNull: ['$origen.metadata.description', ''] },
+      ' ',
+      { $ifNull: ['$origen.metadata.operationType', ''] },
+    ],
+  };
+  const dice = (regex) => ({ $regexMatch: { input, regex, options: 'i' } });
+  let sinTexto = { $literal: 'reserva' };
+  if (tramosReserva && !tramosReserva.length) sinTexto = { $literal: 'cuenta' };
+  else if (tramosReserva) {
+    const enTramo = tramosReserva.map(({ desde, hasta }) => ({
+      $and: [{ $gte: ['$fecha', desde] }, ...(hasta ? [{ $lte: ['$fecha', hasta] }] : [])],
+    }));
+    sinTexto = { $cond: [{ $or: enTramo }, 'reserva', 'cuenta'] };
+  }
+  return {
+    $switch: {
+      branches: [
+        { case: dice(SALDOS_YIELD_INVERSION_SOURCE), then: 'inversion' },
+        { case: dice(SALDOS_YIELD_RESERVA_SOURCE), then: 'reserva' },
+        { case: dice(SALDOS_YIELD_CUENTA_SOURCE), then: 'cuenta' },
+      ],
+      default: sinTexto,
+    },
+  };
 }
 
 /**
@@ -1700,8 +1738,10 @@ export function ladoRendimientoSaldo(texto = '') {
  *  - dineroEnCuenta: caja + rendimiento acreditado a la cuenta; descuenta lo que fue a
  *    reserva o fondo y suma lo que volvió. Un pago desde reserva no sale de la cuenta.
  *  - reservado: enviado − liberado − pagos desde reserva + su rendimiento.
- *  - invertido: aportes − rescates + rendimiento del fondo.
+ *  - invertido: aportes − rescates + rendimiento del fondo. Si se rescató más de lo aportado,
+ *    lo que sobra es ganancia ya cobrada: va a rendimientos y lo invertido queda en cero.
  *  - rendimientos: todo lo generado en pesos (cuenta, reserva y fondo); informativo.
+ *  - pesosPorDolares: pesos que entraron por vender dólares menos los usados para comprarlos.
  *  - dolares: en USD, compraventa + movimientos + rendimiento − pagos.
  * Los pesos se limitan a `monedaPesosId` cuando se conoce; los dólares no.
  */
@@ -1757,25 +1797,45 @@ export function calcularSaldosMercadoPago(rows = [], { monedaPesosId = null } = 
     }
   }
 
+  const saldoFondo = p.ingresado - p.rescatadoInversion + p.rendInversion;
+  // Sin ningún aporte registrado el negativo es historial faltante, no ganancia: se deja a la vista.
+  const gananciaCobrada = p.ingresado > 0 && saldoFondo < 0 ? -saldoFondo : 0;
+
   return {
     dineroEnCuenta: p.flujo + p.pagoReserva - p.enviado + p.liberado - p.ingresado
       + p.rescatadoInversion + p.rendCuenta + p.pesosVenta - p.pesosCompra,
     reservado: p.enviado - p.liberado - p.pagoReserva + p.rendReserva,
-    invertido: p.ingresado - p.rescatadoInversion + p.rendInversion,
+    invertido: saldoFondo + gananciaCobrada,
     // Total generado (cuenta + reserva + fondo). Ya está dentro de cada saldo de arriba.
-    rendimientos: p.rendCuenta + p.rendReserva + p.rendInversion,
+    rendimientos: p.rendCuenta + p.rendReserva + p.rendInversion + gananciaCobrada,
+    pesosPorDolares: p.pesosVenta - p.pesosCompra,
     dolares: d.usdComprado + d.usdRecibido + d.usdRendimientos
       - d.usdVendido - d.usdEnviado - d.usdPagado,
   };
 }
 
+/** Rendimiento en pesos de la reserva que sigue abierta. Espera filas con `_id.reservaVigente`. */
+export function rendimientoReservaVigente(rows = [], options = {}) {
+  const kinds = [MP_MOVEMENT_KINDS.INVESTMENT_YIELD, MP_MOVEMENT_KINDS.YIELD];
+  return calcularSaldosMercadoPago(
+    rows.filter(({ _id }) => _id?.reservaVigente === true && kinds.includes(_id.kind)), options
+  ).reservado;
+}
+
 /**
- * Rendimientos acreditados dentro del período (no el acumulado al cierre).
- * Espera filas agrupadas con `_id.enPeriodo` (fecha >= inicio del período).
+ * Cuánto cambió un acumulado (`campo`) dentro del período: total al cierre menos total antes
+ * del inicio. No alcanza con sumar las filas del período: un rescate puede ser de un aporte
+ * anterior y parecería todo ganancia. Espera filas con `_id.enPeriodo` (fecha >= inicio).
  */
+export function variacionDelPeriodo(rows = [], campo, options = {}) {
+  const lista = rows || [];
+  const antes = lista.filter((row) => row?._id?.enPeriodo !== true);
+  return calcularSaldosMercadoPago(lista, options)[campo] - calcularSaldosMercadoPago(antes, options)[campo];
+}
+
+/** Rendimientos acreditados dentro del período (no el acumulado al cierre). */
 export function rendimientosDelPeriodo(rows = [], options = {}) {
-  const enPeriodo = (rows || []).filter((row) => row?._id?.enPeriodo === true);
-  return calcularSaldosMercadoPago(enPeriodo, options).rendimientos;
+  return variacionDelPeriodo(rows, 'rendimientos', options);
 }
 
 export function buildStatsExcludeMatch() {
@@ -2034,9 +2094,11 @@ export function nextHistoryChunk({
     }
   }
 
+  // La sync reciente arranca a la hora actual de su primer día: el historial incluye ese día
+  // completo. Cortar a las 00:00 dejaba sin importar las horas del medio.
   const edge = coveredUntil
     ? parseHistorySince(coveredUntil)
-    : startOfArDay(dailySyncSince(now, syncDays));
+    : new Date(startOfArDay(dailySyncSince(now, syncDays)).getTime() + HISTORY_DAY_MS);
   if (!edge || edge.getTime() <= target.getTime()) return null;
   const spanDays = Number.isFinite(chunkDays) && chunkDays > 0 ? Math.min(chunkDays, 60) : HISTORY_CHUNK_DAYS;
   const begin = new Date(edge.getTime() - spanDays * HISTORY_DAY_MS);

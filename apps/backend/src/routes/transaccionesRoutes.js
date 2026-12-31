@@ -21,6 +21,7 @@ router.post('/', transaccionesController.create);
 router.get('/balance/:cuentaId', transaccionesController.getBalance);
 router.get('/by-cuenta/:cuentaId', transaccionesController.getByCuenta);
 router.get('/:id', transaccionesController.getById);
+router.put('/:id/prestamo', transaccionesController.setPrestamoTotal);
 router.put('/:id', transaccionesController.update);
 router.delete('/:id', transaccionesController.delete);
 router.patch('/:id/estado', transaccionesController.updateEstado);

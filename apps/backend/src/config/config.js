@@ -76,7 +76,7 @@ const baseConfig = {
     settlementPollIntervalMs: parseInt(process.env.MP_SETTLEMENT_POLL_INTERVAL_MS || '3000', 10),
     settlementMaxPollAttempts: parseInt(process.env.MP_SETTLEMENT_MAX_POLL_ATTEMPTS || '40', 10),
     settlementPendingMaxAgeMs: parseInt(
-      process.env.MP_SETTLEMENT_PENDING_MAX_AGE_MS || String(24 * 60 * 60 * 1000),
+      process.env.MP_SETTLEMENT_PENDING_MAX_AGE_MS || String(72 * 60 * 60 * 1000),
       10
     ),
     syncDays: parseInt(process.env.MP_SYNC_DAYS || '90', 10)

@@ -1,3 +1,5 @@
+import { agruparDevoluciones } from './saldos/devolucionesMercadoPago.js';
+
 /**
  * Parser para reportes Account Money (CSV) de Mercado Pago.
  * Usado tanto para descargas vía API como importación manual.
@@ -59,12 +61,83 @@ export function parseSettlementCsv(csvText) {
     rows.push(normalizeSettlementRow(row));
   }
 
-  return rows;
+  return agruparDevoluciones(sumarImpuestosDelMismoId(sumarRendimientosDelMismoId(rows)));
+}
+
+/**
+ * La percepción sobre una compra en el exterior puede venir en otra fila (TAX_…) con el id del
+ * pago. Se suma al pago: se guarda una transacción por id y una de las dos se perdía.
+ */
+function sumarImpuestosDelMismoId(rows) {
+  const esImpuesto = (row) => /^TAX/i.test(row.transactionType);
+  const extra = new Map();
+  for (const row of rows) {
+    if (!esImpuesto(row) || !row.sourceId) continue;
+    if (!rows.some((r) => r.sourceId === row.sourceId && r.transactionType === 'SETTLEMENT' && r.netAmount < 0)) continue;
+    extra.set(row.sourceId, (extra.get(row.sourceId) || 0) + row.netAmount);
+  }
+  if (!extra.size) return rows;
+  return rows
+    .filter((row) => !(esImpuesto(row) && extra.has(row.sourceId)))
+    .map((row) => {
+      if (row.transactionType !== 'SETTLEMENT' || !extra.has(row.sourceId)) return row;
+      return { ...row, netAmount: Math.round((row.netAmount + extra.get(row.sourceId)) * 100) / 100 };
+    });
+}
+
+/** El reporte no dice "rendimiento": es un SETTLEMENT a favor, sin medio, descripción ni referencia. */
+function esFilaRendimiento(row) {
+  return Boolean(row.sourceId) &&
+    row.transactionType === 'SETTLEMENT' &&
+    row.netAmount > 0 &&
+    !row.paymentMethod && !row.paymentMethodType && !row.description && !row.externalReference;
+}
+
+/**
+ * Mercado Pago acredita el interés de cada pot (y el de la cuenta) en filas separadas que
+ * comparten SOURCE_ID y fecha. Aguas abajo se guarda una transacción por id, así que sin sumarlas
+ * solo quedaba una. Va antes de unir reportes: entre reportes solapados las filas sí se repiten.
+ */
+export function sumarRendimientosDelMismoId(rows = []) {
+  const porId = new Map();
+  const salida = [];
+  const centavos = (n) => Math.round(n * 100) / 100;
+  for (const row of rows) {
+    const key = esFilaRendimiento(row) ? `${row.sourceId}|${row.currency}` : null;
+    const previa = key ? porId.get(key) : null;
+    if (!previa) {
+      const copia = key ? { ...row } : row;
+      if (key) porId.set(key, copia);
+      salida.push(copia);
+      continue;
+    }
+    previa.amount = centavos((previa.amount || 0) + (row.amount || 0));
+    previa.netAmount = centavos((previa.netAmount || 0) + (row.netAmount || 0));
+    previa.feeAmount = centavos((previa.feeAmount || 0) + (row.feeAmount || 0));
+    previa.raw = {
+      ...previa.raw,
+      TRANSACTION_AMOUNT: String(previa.amount),
+      SETTLEMENT_NET_AMOUNT: String(previa.netAmount),
+    };
+  }
+  return salida;
+}
+
+function primerNumero(...valores) {
+  for (const valor of valores) {
+    const n = parseFloat(valor);
+    if (Number.isFinite(n)) return n;
+  }
+  return null;
 }
 
 function normalizeSettlementRow(row) {
   const sourceId = row.SOURCE_ID || row.source_id || '';
-  const netAmount = parseFloat(row.SETTLEMENT_NET_AMOUNT ?? row.settlement_net_amount ?? row.TRANSACTION_AMOUNT ?? 0);
+  // REAL_AMOUNT es lo que movió la cuenta, con impuestos y cargos. TRANSACTION_AMOUNT es el precio:
+  // en un servicio del exterior faltan los impuestos, que no vienen en ninguna otra fila.
+  const netAmount = primerNumero(
+    row.SETTLEMENT_NET_AMOUNT, row.settlement_net_amount, row.REAL_AMOUNT, row.real_amount, row.TRANSACTION_AMOUNT
+  ) ?? 0;
   const grossAmount = parseFloat(row.TRANSACTION_AMOUNT ?? row.transaction_amount ?? Math.abs(netAmount));
   const feeAmount = Math.abs(parseFloat(row.FEE_AMOUNT ?? row.fee_amount ?? row.MKP_FEE_AMOUNT ?? 0));
 

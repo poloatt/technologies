@@ -37,7 +37,7 @@ Variables de entorno opcionales:
 |----------|---------|-------------|
 | `MP_SETTLEMENT_POLL_INTERVAL_MS` | 3000 | Intervalo entre intentos de poll |
 | `MP_SETTLEMENT_MAX_POLL_ATTEMPTS` | 40 | Intentos (~2 min total) |
-| `MP_SETTLEMENT_PENDING_MAX_AGE_MS` | 86400000 | Re-solicitar reporte si pendiente > 24h |
+| `MP_SETTLEMENT_PENDING_MAX_AGE_MS` | 259200000 | Re-solicitar reporte si pendiente > 72h |
 
 Si el poll agota el timeout, Attadia guarda un **reporte pendiente** en la conexión y lo completa en la próxima sincronización (cron o manual).
 

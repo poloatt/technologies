@@ -1,22 +1,27 @@
 import { BaseController } from './BaseController.js';
 import { Transacciones, Cuentas, Contactos, BankConnection } from '../models/index.js';
+import { resumenCarga } from '../services/mercadoPagoCargaInicial.js';
+import { resumenControl } from '../services/mercadoPagoControl.js';
 import { resumenCoberturaRetiros } from '../services/mercadoPagoRetiros.js';
+import { MONTO_EFECTIVO } from '../services/saldos/montoEfectivo.js';
+import { FILTRO_PRESTAMOS, calcularPrestamos, tipoMovimientoPrestamo } from '../services/saldos/prestamosMercadoPago.js';
+import { saldosConReservaVigente } from '../services/saldos/reservasMercadoPago.js';
+import { grupoSaldosMercadoPago, leerTramosReserva } from '../services/saldos/filasMercadoPago.js';
 import mongoose from 'mongoose';
 import { arMonthBounds, formatArDateKey, parseArDay } from '../utils/arDate.js';
 import { buildEstadoFilter } from '../utils/transaccionEstado.js';
 import { addCalendarMonths, arDateKey, cuotaEnRangoClave, expandirCuotas } from '../../../shared/utils/cuotasCredito.js';
 import {
   MP_CREDITOS_KINDS,
-  MP_EXTERNAL_FUNDING_METHODS,
-  MP_FLUJO_EXCLUDED_KINDS,
-  SALDOS_YIELD_CUENTA_SOURCE,
-  SALDOS_YIELD_INVERSION_SOURCE,
+  ladoRendimientoSaldo,
   acumularBucketDolares,
   acumularBucketInversiones,
+  rendimientoReservaVigente,
   calcularSaldosMercadoPago,
   construirPorDiaDolares,
   construirPorDiaInversiones,
   rendimientosDelPeriodo,
+  variacionDelPeriodo,
   resolverDineroEnCuenta,
   applyMovementKindFilter,
   applyYieldSideFilter,
@@ -58,6 +63,16 @@ async function buscarCuentaDelUsuario(cuentaId, userId) {
     return { status: 404, message: 'La cuenta seleccionada no existe o no pertenece al usuario' };
   }
   return { cuenta };
+}
+
+const esRendimiento = (doc) => ['INVESTMENT_YIELD', 'YIELD'].includes(doc?.origen?.metadata?.movementKind);
+
+/** `{ ladoRendimiento }` para que la lista rotule el rendimiento igual que lo suman los saldos. */
+function conLadoRendimiento(doc, tramosReserva) {
+  if (!esRendimiento(doc)) return {};
+  const { description, operationType } = doc.origen.metadata;
+  const texto = [doc.descripcion, description, operationType].filter(Boolean).join(' ');
+  return { ladoRendimiento: ladoRendimientoSaldo(texto, { fecha: doc.fecha, tramosReserva }) };
 }
 
 /**
@@ -156,6 +171,7 @@ class TransaccionesController extends BaseController {
     this.create = this.create.bind(this);
     this.updateEstado = this.updateEstado.bind(this);
     this.getResumen = this.getResumen.bind(this);
+    this.setPrestamoTotal = this.setPrestamoTotal.bind(this);
   }
 
   async statsCreditos({ query, inicio, fin, estado, cuenta, kindsRaw, ledger }) {
@@ -328,7 +344,9 @@ class TransaccionesController extends BaseController {
       const estadoFilter = buildEstadoFilter(estado);
       if (estadoFilter) query.estado = estadoFilter;
       applyMovementKindFilter(query, ledger, kindsRaw);
-      applyYieldSideFilter(query, yieldSide);
+      if (yieldSide) {
+        applyYieldSideFilter(query, yieldSide, await this.tramosReserva(query));
+      }
 
       if (ledger === 'creditos') {
         const payload = await this.statsCreditos({
@@ -382,7 +400,7 @@ class TransaccionesController extends BaseController {
                   ],
                 },
               },
-              total: { $sum: { $ifNull: ['$monto', 0] } },
+              total: { $sum: MONTO_EFECTIVO },
               usd: {
                 $sum: {
                   $convert: {
@@ -422,7 +440,7 @@ class TransaccionesController extends BaseController {
           {
             $group: {
               _id: { tipo: '$tipo', moneda: '$moneda' },
-              total: { $sum: { $ifNull: ['$monto', 0] } },
+              total: { $sum: MONTO_EFECTIVO },
             },
           },
           {
@@ -450,7 +468,7 @@ class TransaccionesController extends BaseController {
                   },
                 },
               },
-              total: { $sum: { $ifNull: ['$monto', 0] } },
+              total: { $sum: MONTO_EFECTIVO },
             },
           },
         ]),
@@ -662,6 +680,14 @@ class TransaccionesController extends BaseController {
   }
 
   /**
+   * Períodos con plata reservada en todo el historial (no solo el período pedido), hasta `asOf`.
+   * Deciden de quién es un rendimiento que Mercado Pago no aclara.
+   */
+  async tramosReserva({ usuario, cuenta, asOf = null }) {
+    return leerTramosReserva(this.Model, { usuario, cuenta, asOf });
+  }
+
+  /**
    * Deuda de tarjeta pendiente al cierre de `asOf` (o hoy): cuotas de todas las
    * compras hasta esa fecha cuyo mes todavía no cerró (el mes de corte se da por pagado).
    */
@@ -692,6 +718,31 @@ class TransaccionesController extends BaseController {
       }
     }
     return Math.round(pendiente * 100) / 100;
+  }
+
+  // PUT /api/transacciones/:id/prestamo { total }
+  // Total a devolver de un préstamo de Mercado Pago (capital + interés), que MP no informa.
+  // `total: null` lo borra. No toca el monto: sigue siendo la plata que entró.
+  async setPrestamoTotal(req, res) {
+    try {
+      const { id } = req.params;
+      if (!mongoose.Types.ObjectId.isValid(id)) return res.status(400).json({ error: 'Id inválido' });
+      const filtro = { _id: id, usuario: new mongoose.Types.ObjectId(req.user.id) };
+      const tx = await this.Model.findOne(filtro).select('monto tipo descripcion origen.metadata').lean();
+      if (!tx || tipoMovimientoPrestamo(tx) !== 'ALTA') {
+        return res.status(404).json({ error: 'Préstamo no encontrado' });
+      }
+      const total = req.body?.total ?? null;
+      if (total !== null && (typeof total !== 'number' || !Number.isFinite(total) || total < tx.monto)) {
+        return res.status(400).json({ error: 'El total no puede ser menor a lo que recibiste' });
+      }
+      const campo = 'origen.metadata.prestamoTotal';
+      await this.Model.updateOne(filtro, total === null ? { $unset: { [campo]: '' } } : { $set: { [campo]: total } });
+      return res.json({ id, total });
+    } catch (error) {
+      console.error('Error guardando el total del préstamo:', error);
+      return res.status(500).json({ error: error.message });
+    }
   }
 
   // GET /api/transacciones/saldos?cuenta&fechaInicio&fechaFin
@@ -785,69 +836,8 @@ class TransaccionesController extends BaseController {
         });
       }
 
-      const kindField = '$origen.metadata.movementKind';
-      const usdAmount = {
-        $convert: { input: '$origen.metadata.usdAmount', to: 'double', onError: 0, onNull: 0 },
-      };
-      // Neto real de cuenta (descuenta comisiones/retenciones); fallback a monto - comisiones.
-      const montoEfectivo = {
-        $cond: [
-          { $in: [{ $type: '$montoNeto' }, ['double', 'int', 'long', 'decimal']] },
-          { $abs: '$montoNeto' },
-          {
-            $max: [
-              0,
-              {
-                $subtract: [
-                  { $abs: { $ifNull: ['$monto', 0] } },
-                  { $abs: { $ifNull: ['$comisiones.total', 0] } },
-                ],
-              },
-            ],
-          },
-        ],
-      };
-      const textoRendimiento = {
-        $concat: [
-          { $ifNull: ['$descripcion', ''] },
-          ' ',
-          { $ifNull: ['$origen.metadata.description', ''] },
-          ' ',
-          { $ifNull: ['$origen.metadata.operationType', ''] },
-        ],
-      };
-      // Egresos pagados con medios externos (débito bancario, Rapipago/PagoFácil, validaciones)
-      // no salen del dinero en cuenta de Mercado Pago.
-      const esEgresoExterno = {
-        $and: [
-          { $eq: ['$tipo', 'EGRESO'] },
-          {
-            $or: [
-              { $eq: [{ $toLower: { $ifNull: ['$origen.metadata.operationType', ''] } }, 'card_validation'] },
-              { $in: [{ $toLower: { $ifNull: ['$origen.metadata.paymentMethodType', ''] } }, [...MP_EXTERNAL_FUNDING_METHODS]] },
-              { $in: [{ $toLower: { $ifNull: ['$origen.metadata.paymentMethodId', ''] } }, [...MP_EXTERNAL_FUNDING_METHODS]] },
-              { $in: [{ $toLower: { $ifNull: ['$origen.metadata.paymentMethod', ''] } }, [...MP_EXTERNAL_FUNDING_METHODS]] },
-            ],
-          },
-        ],
-      };
-      // Un retiro cancelado devuelve la plata al dinero en cuenta aunque tenga statsExclude.
-      const esWithdrawalCancel = {
-        $eq: [{ $toUpper: { $ifNull: ['$origen.metadata.transactionType', ''] } }, 'WITHDRAWAL_CANCEL'],
-      };
-      const esFlujo = {
-        $or: [
-          esWithdrawalCancel,
-          {
-            $and: [
-              { $ne: ['$origen.metadata.statsExclude', true] },
-              { $ne: ['$origen.metadata.isInternal', true] },
-              { $not: [{ $in: [kindField, [...MP_FLUJO_EXCLUDED_KINDS]] }] },
-              { $not: [esEgresoExterno] },
-            ],
-          },
-        ],
-      };
+      const montoEfectivo = MONTO_EFECTIVO;
+      const tramosReserva = await this.tramosReserva({ usuario, cuenta: cuentaId, asOf: query.fecha });
 
       const creditoPromise = this.saldoCreditoPendiente({
         usuario,
@@ -856,51 +846,23 @@ class TransaccionesController extends BaseController {
         asOf: fechaCorte,
       }).then((pendiente) => -pendiente);
 
-      const [rows, creditoSaldo] = await Promise.all([
+      const [rows, creditoSaldo, prestamos] = await Promise.all([
         this.Model.aggregate([
           { $match: query },
-          {
-            $group: {
-              _id: {
-                kind: kindField,
-                tipo: '$tipo',
-                moneda: '$moneda',
-                compraventa: { $eq: ['$origen.metadata.compraventa', true] },
-                flujo: esFlujo,
-                enPeriodo: inicioPeriodo ? { $gte: ['$fecha', inicioPeriodo] } : { $literal: true },
-                side: {
-                  $switch: {
-                    branches: [
-                      {
-                        case: { $regexMatch: { input: textoRendimiento, regex: SALDOS_YIELD_INVERSION_SOURCE, options: 'i' } },
-                        then: 'inversion',
-                      },
-                      {
-                        case: { $regexMatch: { input: textoRendimiento, regex: SALDOS_YIELD_CUENTA_SOURCE, options: 'i' } },
-                        then: 'cuenta',
-                      },
-                    ],
-                    default: 'reserva',
-                  },
-                },
-              },
-              total: { $sum: montoEfectivo },
-              usd: { $sum: usdAmount },
-              face: {
-                $sum: {
-                  $let: {
-                    vars: { u: usdAmount },
-                    in: { $cond: [{ $gt: ['$$u', 0] }, '$$u', montoEfectivo] },
-                  },
-                },
-              },
-            },
-          },
+          grupoSaldosMercadoPago({ tramosReserva, inicioPeriodo }),
         ]),
         creditoPromise,
+        this.Model.find({ $and: [query, FILTRO_PRESTAMOS] })
+          .select('fecha monto tipo descripcion origen.metadata')
+          .lean()
+          .then(calcularPrestamos),
       ]);
 
-      const saldos = calcularSaldosMercadoPago(rows, { monedaPesosId });
+      const saldos = saldosConReservaVigente(
+        calcularSaldosMercadoPago(rows, { monedaPesosId }),
+        tramosReserva,
+        rendimientoReservaVigente(rows, { monedaPesosId }),
+      );
 
       // "Dinero en cuenta" debe ser el saldo real de MP cuando se puede leer.
       // El ledger solo lo reconstruye y falla si faltan movimientos (p. ej. CBU).
@@ -915,6 +877,8 @@ class TransaccionesController extends BaseController {
       // tiene esas salidas validadas. No se ocultan números: el aviso acompaña a los saldos.
       let salidasBancarias = null;
       let cobertura = null;
+      let carga = null;
+      let control = null;
       if (cuentaId) {
         try {
           const matchSalidas = {
@@ -936,9 +900,11 @@ class TransaccionesController extends BaseController {
             usuario,
             tipo: 'MERCADOPAGO',
           })
-            .select({ mercadopago: 1 })
+            .select({ mercadopago: 1, cargaInicial: 1, control: 1, 'configuracion.ultimaSincronizacion': 1 })
             .lean();
           if (conexionMp) cobertura = resumenCoberturaRetiros(conexionMp.mercadopago || {});
+          carga = resumenCarga(conexionMp);
+          control = resumenControl(conexionMp);
         } catch (error) {
           console.warn('No se pudo calcular cobertura de salidas a CBU:', error.message);
         }
@@ -948,12 +914,17 @@ class TransaccionesController extends BaseController {
         ...saldos,
         salidasBancarias,
         cobertura,
+        carga,
+        control,
         dineroEnCuenta: dineroEnCuenta.valor,
         dineroEnCuentaLedger: dineroEnCuenta.ledger,
         dineroEnCuentaFuente: dineroEnCuenta.fuente,
         dineroEnCuentaActualizadoEn: dineroEnCuenta.actualizadoEn,
         rendimientosPeriodo: rendimientosDelPeriodo(rows, { monedaPesosId }),
+        pesosPorDolaresPeriodo: variacionDelPeriodo(rows, 'pesosPorDolares', { monedaPesosId }),
         credito: creditoSaldo,
+        prestamos: -prestamos.pendiente,
+        prestamosDetalle: prestamos.items,
         // Sin cuenta, el cálculo legacy es el de Mercado Pago.
         tipo: cuentaMp?.tipo ?? 'MERCADO_PAGO',
         fechaInicio: fechaInicio || null,
@@ -985,6 +956,7 @@ class TransaccionesController extends BaseController {
       ]);
       const usdId = monedas.find((moneda) => String(moneda.codigo).toUpperCase() === 'USD')?.id ?? null;
 
+      let cargando = false;
       const totales = new Map();
       const sumar = (monedaId, valor) => {
         if (!monedaId) return;
@@ -1005,6 +977,12 @@ class TransaccionesController extends BaseController {
         );
         if (status !== 200 || !saldos) {
           if (status === 400) return res.status(400).json(saldos);
+          continue;
+        }
+
+        // Con el historial a medio cargar el saldo no sirve: no se suma y la pantalla lo avisa.
+        if (saldos.carga?.estado === 'CARGANDO') {
+          cargando = true;
           continue;
         }
 
@@ -1031,7 +1009,7 @@ class TransaccionesController extends BaseController {
         balance: Math.round((totales.get(moneda.id) || 0) * 100) / 100,
       }));
 
-      res.json({ fechaFin: fechaFin || null, porMoneda });
+      res.json({ fechaFin: fechaFin || null, porMoneda, cargando });
     } catch (error) {
       console.error('Error en getSaldosTotales transacciones:', error);
       res.status(500).json({ error: error.message });
@@ -1044,6 +1022,26 @@ class TransaccionesController extends BaseController {
       const { estado = 'PAGADO', fechaFin } = req.query;
       const propia = await buscarCuentaDelUsuario(req.params.cuentaId, req.user?.id);
       if (!propia.cuenta) return res.status(propia.status).json({ error: propia.message });
+      // Mercado Pago tiene un solo cálculo de "dinero en cuenta" (getSaldos). Sumar ingresos y
+      // egresos acá restaba dos veces los pagos hechos desde la reserva.
+      if (propia.cuenta.tipo === 'MERCADO_PAGO') {
+        let status = 200;
+        let saldos = null;
+        const captura = {
+          status(code) { status = code; return captura; },
+          json(body) { saldos = body; return captura; },
+        };
+        await this.getSaldos(
+          { user: { id: req.user.id }, query: { cuenta: req.params.cuentaId, fechaFin } },
+          captura,
+        );
+        if (status !== 200) return res.status(status).json(saldos);
+        return res.json({
+          balance: saldos.dineroEnCuenta,
+          cargando: saldos.carga?.estado === 'CARGANDO',
+          porMoneda: saldos.monedaId ? [{ monedaId: saldos.monedaId, balance: saldos.dineroEnCuenta }] : [],
+        });
+      }
       const balance = await this.Model.getBalance(req.params.cuentaId, { estado, fechaFin });
       res.json(balance);
     } catch (error) {
@@ -1076,7 +1074,9 @@ class TransaccionesController extends BaseController {
         ...buildListLedgerMatch(ledger),
       };
       applyMovementKindFilter(query, ledger, kindsRaw);
-      applyYieldSideFilter(query, req.query.yieldSide);
+      if (req.query.yieldSide) {
+        applyYieldSideFilter(query, req.query.yieldSide, await this.tramosReserva(query));
+      }
 
       if (estado) query.estado = buildEstadoFilter(estado);
       if (tipo) query.tipo = tipo;
@@ -1480,8 +1480,6 @@ class TransaccionesController extends BaseController {
         ...buildListLedgerMatch(ledger),
       };
       applyMovementKindFilter(query, ledger, kindsRaw);
-      applyYieldSideFilter(query, yieldSide);
-
       if (estado) query.estado = buildEstadoFilter(estado);
       if (tipo) query.tipo = tipo;
       if (categoria) query.categoria = categoria;
@@ -1495,6 +1493,10 @@ class TransaccionesController extends BaseController {
       if (fechaError) return res.status(400).json({ error: fechaError });
       const cuentaError = applyCuentaFilter(query, cuenta);
       if (cuentaError) return res.status(400).json({ error: cuentaError });
+      const tramosReserva = ledger === 'inversiones' || yieldSide
+        ? await this.tramosReserva(query)
+        : undefined;
+      applyYieldSideFilter(query, yieldSide, tramosReserva);
 
       const options = {
         ...clampPagination({ page, limit }, { defaultLimit: 10, maxLimit: 200 }),
@@ -1515,6 +1517,7 @@ class TransaccionesController extends BaseController {
       const transformedDocs = result.docs.map(doc => ({
         ...doc,
         id: doc._id.toString(),
+        ...(ledger === 'inversiones' ? conLadoRendimiento(doc, tramosReserva) : {}),
         moneda: doc.moneda ? {
           ...doc.moneda,
           id: doc.moneda._id.toString()

@@ -279,6 +279,8 @@ export function resumenCoberturaRetiros(mp = {}, { now = new Date() } = {}) {
   return {
     completa,
     validadoHasta,
+    // Inicio del último bloque continuo validado: antes de esa fecha hay historial sin confirmar.
+    validadoDesde: cobertura.length ? cobertura[cobertura.length - 1].beginDate : null,
     desde: desdeStr,
     tramosSinValidar: sinValidar.slice(0, 12),
     totalTramosSinValidar: sinValidar.length,

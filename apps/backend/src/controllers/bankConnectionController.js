@@ -1,5 +1,9 @@
 import { BaseController } from './BaseController.js';
 import { BankConnection } from '../models/BankConnection.js';
+import { avanzarCarga, estaCargando, nuevaCargaInicial } from '../services/mercadoPagoCargaInicial.js';
+import { leerSaldos } from '../services/mercadoPagoAnclaService.js';
+import { controlarCuenta, resolverProblema } from '../services/mercadoPagoControl.js';
+import { recalcularSaldoInicial } from '../services/saldos/saldoInicialMercadoPago.js';
 import { BankSyncService } from '../services/bankSyncService.js';
 import crypto from 'crypto';
 import { getAuthUrl, exchangeCodeForToken } from '../oauth/mercadoPagoOAuth.js';
@@ -286,6 +290,15 @@ class BankConnectionController extends BaseController {
       if (!conexion) {
         return res.status(404).json({ 
           message: 'Conexión bancaria no encontrada' 
+        });
+      }
+
+      if (estaCargando(conexion)) {
+        avanzarCarga(conexion._id, { service: this.bankSyncService })
+          .catch((error) => console.error('No se pudo retomar la carga inicial:', error.message));
+        return res.json({
+          message: 'Tu historial se está cargando solo. Podés cerrar la app.',
+          resultado: { exito: true, cargando: true }
         });
       }
 
@@ -672,6 +685,10 @@ class BankConnectionController extends BaseController {
           userId: this.encrypt(userId.toString())
         };
         conexion.estado = 'ACTIVA';
+        if (estaCargando(conexion)) {
+          conexion.cargaInicial.fallos = 0;
+          conexion.cargaInicial.proximoIntento = new Date();
+        }
         await conexion.save();
       } else {
         // Crear nueva conexión bancaria
@@ -691,6 +708,7 @@ class BankConnectionController extends BaseController {
             sincronizacionIntervalo: 3600 // 1 hora
           },
           estado: 'ACTIVA',
+          cargaInicial: nuevaCargaInicial(),
           ultimaSincronizacion: new Date(),
           proximaSincronizacion: new Date(Date.now() + 3600 * 1000)
         });
@@ -726,6 +744,11 @@ class BankConnectionController extends BaseController {
       const conexionId = conexion._id;
       setImmediate(async () => {
         try {
+          // Una cuenta nueva trae todo el historial sin que haya que elegirlo.
+          if (estaCargando(conexion)) {
+            await avanzarCarga(conexionId, { service: this.bankSyncService });
+            return;
+          }
           if (!historialPedido) {
             const syncResult = await this.bankSyncService.sincronizarConexion(conexion, { mode: 'rapido' });
             console.log('✅ Sync post-OAuth completada:', {
@@ -881,6 +904,67 @@ class BankConnectionController extends BaseController {
   }
 
   // POST /api/bankconnections/mercadopago/procesar-datos/:conexionId
+  // PUT /api/bankconnections/mercadopago/saldo-real/:conexionId
+  // La persona confirma cuánto tiene en Mercado Pago; con eso se fija el saldo inicial.
+  // `confirma`: dijo que sí al saldo en pantalla. Si cambió mientras tanto, se vuelve a preguntar.
+  async setSaldoRealMercadoPago(req, res) {
+    try {
+      const monto = (v) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.round(v * 100) / 100 : null);
+      const dinero = monto(req.body?.dinero);
+      const reservado = req.body?.reservado == null ? undefined : monto(req.body.reservado);
+      if (dinero === null || reservado === null) {
+        return res.status(400).json({ message: 'Ingresá un monto válido' });
+      }
+      const conexion = await BankConnection.findOne({
+        _id: String(req.params.conexionId),
+        usuario: req.user.id,
+        tipo: 'MERCADOPAGO'
+      });
+      if (!conexion) return res.status(404).json({ message: 'Conexión no encontrada' });
+      if (conexion.cargaInicial?.estado !== 'LISTA') {
+        return res.status(409).json({ message: 'El historial todavía se está cargando' });
+      }
+      if (req.body?.confirma === true) {
+        const saldos = await leerSaldos({ usuarioId: req.user.id, cuentaId: conexion.cuenta });
+        if (!saldos || Math.abs(saldos.dineroEnCuentaLedger - dinero) > 0.011) {
+          return res.status(409).json({ message: 'El saldo cambió. Revisalo de nuevo' });
+        }
+      }
+      const saldo = await recalcularSaldoInicial(conexion, {
+        real: { dinero, reservado: reservado ?? null, en: new Date() }
+      });
+      await controlarCuenta(conexion._id).catch((error) =>
+        console.error('No se pudo controlar la cuenta:', error.message));
+      res.json({ saldo });
+    } catch (error) {
+      console.error('Error guardando el saldo real MP:', error);
+      res.status(500).json({ message: 'No se pudo guardar' });
+    }
+  }
+
+  // PUT /api/bankconnections/mercadopago/control/:conexionId
+  // Respuesta a un aviso del control: `descartar` (está bien) o `quitar` (era un repetido).
+  async resolverControlMercadoPago(req, res) {
+    try {
+      const { clave, accion } = req.body || {};
+      if (typeof clave !== 'string' || !['descartar', 'quitar'].includes(accion)) {
+        return res.status(400).json({ message: 'Pedido inválido' });
+      }
+      const conexion = await BankConnection.findOne({
+        _id: String(req.params.conexionId),
+        usuario: req.user.id,
+        tipo: 'MERCADOPAGO'
+      }).lean();
+      if (!conexion) return res.status(404).json({ message: 'Conexión no encontrada' });
+      const control = await resolverProblema(conexion, { clave, accion });
+      if (!control) return res.status(409).json({ message: 'Ese aviso ya no está' });
+      res.json({ control });
+    } catch (error) {
+      console.error('Error resolviendo el control MP:', error);
+      res.status(500).json({ message: 'No se pudo guardar' });
+    }
+  }
+
   // PUT /api/bankconnections/mercadopago/ancla/:conexionId
   // Carga el saldo real de un día (dinero en cuenta, reservado, invertido) como punto fijo para
   // detectar movimientos faltantes en el ledger. Devuelve la brecha contra el ledger a esa fecha.

@@ -1,6 +1,21 @@
 import mongoose from 'mongoose';
 import { createSchema, commonFields } from './BaseSchema.js';
 
+const DIAS_POR_FRECUENCIA = { DIARIA: 1, SEMANAL: 7, MENSUAL: 30 };
+
+/**
+ * Próxima sincronización: desde las 00:00 (Argentina) del día que corresponde.
+ * Sumar 24 h exactas al final de la corrida dejaba la conexión "no vencida" cuando el cron
+ * volvía a pasar a la misma hora, y se salteaba un día. Argentina es UTC-3 todo el año.
+ */
+export function calcularProximaSincronizacion(frecuencia, ahora = new Date()) {
+  const dias = DIAS_POR_FRECUENCIA[frecuencia];
+  if (!dias) return null;
+  const hoyAr = new Date(ahora).toLocaleDateString('en-CA', { timeZone: 'America/Argentina/Buenos_Aires' });
+  const inicioHoy = new Date(`${hoyAr}T00:00:00-03:00`).getTime();
+  return new Date(inicioHoy + dias * 24 * 60 * 60 * 1000);
+}
+
 const bankConnectionSchema = createSchema({
   usuario: {
     type: mongoose.Schema.Types.ObjectId,
@@ -201,6 +216,44 @@ const bankConnectionSchema = createSchema({
       nota: String
     }
   },
+  // Primera carga automática (ver mercadoPagoCargaInicial). Fuera de `mercadopago` porque cada
+  // sincronización reescribe ese objeto entero. Ausente en conexiones anteriores.
+  cargaInicial: {
+    estado: { type: String, enum: ['CARGANDO', 'LISTA'] },
+    iniciadaEn: Date,
+    completadaEn: Date,
+    recienteEn: Date,
+    proximoIntento: Date,
+    fallos: Number,
+    ejecutor: String,
+    ejecutandoHasta: Date,
+    // Saldo inicial calculado y, si la persona lo confirmó, el saldo real que lo respalda.
+    saldo: {
+      estado: { type: String, enum: ['ESTIMADO', 'CONFIRMADO', 'REVISAR'] },
+      inicial: Number,
+      diferencia: Number,
+      real: Number,
+      realReservado: Number,
+      en: Date,
+      actualizadoEn: Date
+    }
+  },
+  // Control posterior a cada sincronización (ver mercadoPagoControl).
+  control: {
+    revisadoEn: Date,
+    problemas: [{
+      _id: false,
+      tipo: { type: String, enum: ['NEGATIVO', 'REPETIDO'] },
+      clave: String,
+      saldo: String,
+      monto: Number,
+      fecha: Date,
+      transaccionId: String
+    }],
+    // Avisos que la persona dio por buenos y copias que quitó (no se vuelven a importar).
+    descartados: { type: [String], default: undefined },
+    quitados: { type: [String], default: undefined }
+  },
   // Historial de sincronizaciones
   historialSincronizacion: [{
     fecha: {
@@ -234,18 +287,8 @@ bankConnectionSchema.methods.actualizarSincronizacion = function(estado, transac
   this.configuracion.ultimaSincronizacion = new Date();
   
   // Calcular próxima sincronización
-  const ahora = new Date();
-  switch (this.configuracion.frecuenciaSincronizacion) {
-    case 'DIARIA':
-      this.configuracion.proximaSincronizacion = new Date(ahora.getTime() + 24 * 60 * 60 * 1000);
-      break;
-    case 'SEMANAL':
-      this.configuracion.proximaSincronizacion = new Date(ahora.getTime() + 7 * 24 * 60 * 60 * 1000);
-      break;
-    case 'MENSUAL':
-      this.configuracion.proximaSincronizacion = new Date(ahora.getTime() + 30 * 24 * 60 * 60 * 1000);
-      break;
-  }
+  const proxima = calcularProximaSincronizacion(this.configuracion.frecuenciaSincronizacion);
+  if (proxima) this.configuracion.proximaSincronizacion = proxima;
 
   // Agregar al historial
   this.historialSincronizacion.push({

@@ -2,6 +2,9 @@ import { BankConnection } from '../models/BankConnection.js';
 import { Transacciones } from '../models/Transacciones.js';
 import { Cuentas } from '../models/Cuentas.js';
 import crypto from 'crypto';
+import { estaCargando } from './mercadoPagoCargaInicial.js';
+import { controlarCuenta } from './mercadoPagoControl.js';
+import { recalcularSaldoInicial } from './saldos/saldoInicialMercadoPago.js';
 import {
   calcularComisiones,
   determinarTipoPago,
@@ -29,8 +32,16 @@ import {
   isInversionesMovementKind,
   investmentOperationIdDePago,
   deduplicarPagosInversionMp,
-  tipoDeCambioUsd
+  tipoDeCambioUsd,
+  MP_EXTERNAL_FUNDING_METHODS,
+  MP_EXTERNAL_PAYMENT_METHODS
 } from './mercadoPagoUtils.js';
+import {
+  aplicarDevoluciones,
+  idDevolucionAparte,
+  unirDevoluciones,
+  unirFilasMismoId
+} from './saldos/devolucionesMercadoPago.js';
 import {
   MercadoPagoReportService,
   getSettlementRapidoReuseMaxAgeMs
@@ -151,6 +162,48 @@ async function dejarUnaSolaMp(cuenta, canonical, ids) {
       { 'origen.metadata.paymentId': { $in: [...keys, ...numeric] } },
     ],
   });
+}
+
+/**
+ * Reembolsos del programa de cashback y cargos de facturación: la API de pagos y el reporte le
+ * ponen ids distintos a la misma operación, así que se reconocen por tipo, importe y hora.
+ */
+const VENTANA_GEMELO_MS = 2 * 60 * 60 * 1000;
+const RAMA_ID_DISTINTO = /^cashback$|facturaci[oó]n pospaga/i;
+
+async function buscarGemeloMp({ cuenta, tipo, monto, fecha, desde, rama = '' }) {
+  const t = new Date(fecha).getTime();
+  if (!Number.isFinite(t) || !(monto > 0)) return null;
+  const esCashback = desde === 'reporte' ? tipo === 'INGRESO' : /^cashback$/i.test(rama);
+  const delReporte = esCashback
+    ? { 'origen.metadata.transactionType': 'CASHBACK' }
+    : { 'origen.transaccionId': { $regex: /[a-z]/i, $not: /-devolucion$/ } };
+  const delPago = {
+    'origen.tipo': 'MERCADOPAGO_PAGO',
+    'origen.metadata.businessBranch': esCashback ? /^cashback$/i : /facturaci[oó]n pospaga/i,
+    'origen.metadata.source': { $nin: ['settlement_enriched', 'settlement_report'] },
+  };
+  return Transacciones.findOne({
+    cuenta,
+    tipo,
+    estado: 'COMPLETADA',
+    'origen.tipo': { $in: MP_ORIGEN_TIPOS },
+    monto: { $gte: monto - 0.005, $lte: monto + 0.005 },
+    fecha: { $gte: new Date(t - VENTANA_GEMELO_MS), $lte: new Date(t + VENTANA_GEMELO_MS) },
+    $and: [desde === 'reporte' ? delPago : delReporte],
+  });
+}
+
+/** `metadata` es un Map de Mongoose: su `toObject()` sigue siendo un Map y no se puede leer por clave. */
+function leerMetadata(transaccion) {
+  const meta = transaccion?.origen?.metadata;
+  if (!meta) return {};
+  return meta instanceof Map ? Object.fromEntries(meta) : meta.toObject?.() || meta;
+}
+
+/** La devolución suelta sobra cuando el pago ya la descuenta. */
+async function borrarDevolucionAparte(cuenta, transaccionId) {
+  await Transacciones.deleteOne({ cuenta, 'origen.transaccionId': idDevolucionAparte(transaccionId) });
 }
 
 export class BankSyncService {
@@ -898,8 +951,9 @@ export class BankSyncService {
             reportePendiente: {
               beginDate: report.beginDate || beginDate,
               endDate: report.endDate || endDate,
-              solicitadoEn: pending?.solicitadoEn || new Date(),
-              reportId: report.reportId || pending?.reportId || undefined
+              // Fecha e id del reporte que quedó pendiente ahora, nunca los de uno anterior ya vencido.
+              solicitadoEn: report.solicitadoEn || new Date(),
+              reportId: report.reportId || undefined
             },
             ultimoErrorSettlement:
               'Reporte Account Money en generación. Se completará en la próxima sincronización o podés importar CSV manual.'
@@ -1353,7 +1407,9 @@ export class BankSyncService {
     const byId = new Map();
     for (const row of primaryRows) {
       const key = String(row.sourceId || row.id || '');
-      if (key) byId.set(key, row);
+      if (!key) continue;
+      const previa = byId.get(key);
+      byId.set(key, previa?.devoluciones || row.devoluciones ? unirFilasMismoId(previa, row) : row);
     }
     for (const row of secondaryRows) {
       const key = String(row.sourceId || row.id || '');
@@ -1363,7 +1419,7 @@ export class BankSyncService {
         continue;
       }
       // Enriquecer con contraparte / descripción / tipo transferencia del secondary
-      const existing = byId.get(key);
+      const existing = unirFilasMismoId(byId.get(key), row);
       const enriched = { ...existing };
       const existingDesc = String(existing.description || '').trim();
       const genericDesc =
@@ -1455,14 +1511,14 @@ export class BankSyncService {
         const businessBranch = pago.point_of_interaction?.business_info?.branch || null;
         let tipoPago = determinarTipoPago(pago, userId);
         const netReceivedRaw = Number(pago.transaction_details?.net_received_amount);
-        const montoNeto =
+        let montoNeto =
           tipoPago === 'INGRESO' &&
           pago.transaction_details?.net_received_amount != null &&
           Number.isFinite(netReceivedRaw) &&
           netReceivedRaw >= 0
             ? Math.abs(netReceivedRaw)
             : Math.max(0, monto - comisiones.total);
-        const nuevoEstado = mapearEstadoPago(pago.status);
+        let nuevoEstado = mapearEstadoPago(pago.status);
         const economic = clasificarMovimientoEconomicoMp({
           operationType: pago.operation_type,
           description: pago.description,
@@ -1538,10 +1594,12 @@ export class BankSyncService {
         if (fxTipo) tipoPago = fxTipo;
 
         if (transaccionExistente) {
-          const prevMeta =
-            transaccionExistente.origen?.metadata?.toObject?.() ||
-            transaccionExistente.origen?.metadata ||
-            {};
+          const prevMeta = leerMetadata(transaccionExistente);
+          // El pago informa el importe original: lo devuelto ya se descontó con el reporte.
+          if (prevMeta.montoDevuelto > 0) {
+            montoNeto = transaccionExistente.montoNeto;
+            if (nuevoEstado !== 'CANCELADA') nuevoEstado = transaccionExistente.estado;
+          }
           const prevName = prevMeta.counterpartyName;
           const incomingBranch = businessBranch;
           const partition = String(pago.operation_type || '').toLowerCase() === 'partition_transfer';
@@ -1575,6 +1633,18 @@ export class BankSyncService {
               businessBranch: branch
             });
             tipoPago = transaccionExistente.tipo;
+          }
+          // El pago de un rescate de inversión es igual al de un aporte: la dirección la da el
+          // reporte. Solo un aporte explícito (SUBSCRIPTION) puede cambiar un rescate ya guardado.
+          if (
+            prevMeta.movementKind === 'INVESTMENT_OUT' &&
+            economic.movementKind === 'INVESTMENT_IN' &&
+            String(pago.point_of_interaction?.sub_type || '').toUpperCase() !== 'SUBSCRIPTION'
+          ) {
+            economic.movementKind = 'INVESTMENT_OUT';
+            economic.label = 'Desde inversión';
+            paymentMeta.movementKind = 'INVESTMENT_OUT';
+            tipoPago = 'INGRESO';
           }
           const keptUsd = conservarClasificacionUsd(prevMeta, {
             ...economic,
@@ -1687,9 +1757,7 @@ export class BankSyncService {
                 : descripcion;
             }
             transaccionExistente.origen.metadata = {
-              ...(transaccionExistente.origen.metadata?.toObject?.() ||
-                transaccionExistente.origen.metadata ||
-                {}),
+              ...prevMeta,
               ...paymentMeta
             };
             await transaccionExistente.save();
@@ -1703,6 +1771,13 @@ export class BankSyncService {
           ]);
           continue;
         }
+
+        if (
+          RAMA_ID_DISTINTO.test(businessBranch || '') &&
+          await buscarGemeloMp({
+            cuenta: bankConnection.cuenta, tipo: tipoPago, monto, fecha: pago.date_created, desde: 'pago', rama: businessBranch,
+          })
+        ) continue;
 
         const descripcionFinal = economic.isInternal || libroConEtiqueta(economic.movementKind)
           ? `MercadoPago - ${economic.label}`
@@ -1805,16 +1880,93 @@ export class BankSyncService {
     };
   }
 
+  /**
+   * El reporte trae la devolución pero no el pago. Si el pago salió de la cuenta, se le descuenta.
+   * Si se hizo con un medio externo (Visa, débito) o no está guardado, la plata igual entró a la
+   * cuenta: va como movimiento propio.
+   */
+  async guardarDevolucionSuelta({ mov, transaccionId, original, bankConnection, cuenta }) {
+    const meta = leerMetadata(original);
+    const externo = original?.tipo === 'EGRESO' &&
+      [meta.paymentMethodType, meta.paymentMethodId, meta.paymentMethod].some((medio) =>
+        [...MP_EXTERNAL_FUNDING_METHODS, ...MP_EXTERNAL_PAYMENT_METHODS].includes(String(medio || '').toLowerCase()));
+
+    if (original && !externo) {
+      const devoluciones = unirDevoluciones(meta.devoluciones || [], mov.devoluciones);
+      const bruto = meta.montoOriginal ?? original.monto;
+      const neto = meta.netoOriginal ??
+        (original.tipo === 'EGRESO' ? original.monto : original.montoNeto ?? original.monto);
+      const r = aplicarDevoluciones({
+        bruto, neto, signo: original.tipo === 'EGRESO' ? -1 : 1, devoluciones,
+      });
+      await borrarDevolucionAparte(bankConnection.cuenta, transaccionId);
+      if (Number(meta.montoDevuelto || 0) === r.devuelto) return 'omitida';
+      original.monto = r.monto;
+      original.montoNeto = r.montoNeto;
+      if (r.cancelada) original.estado = 'CANCELADA';
+      original.origen.metadata = {
+        ...meta, devoluciones, montoDevuelto: r.devuelto, montoOriginal: bruto, netoOriginal: neto,
+      };
+      await original.save();
+      return 'actualizada';
+    }
+
+    const id = idDevolucionAparte(transaccionId);
+    const previa = await Transacciones.findOne({ cuenta: bankConnection.cuenta, 'origen.transaccionId': id });
+    const devoluciones = unirDevoluciones(leerMetadata(previa).devoluciones || [], mov.devoluciones);
+    const total = Math.round(devoluciones.reduce((acc, d) => acc + d.monto, 0) * 100) / 100;
+    const monto = Math.abs(total);
+    if (previa ? previa.monto === monto : !monto) return 'omitida';
+    const nombre = meta.counterpartyName || mov.description || '';
+    const doc = previa || new Transacciones({
+      descripcion: `MercadoPago - Devolución${nombre ? ` · ${nombre}` : ''}`,
+      fecha: new Date(mov.date),
+      categoria: original?.categoria || 'Otro',
+      contacto: original?.contacto?._id || original?.contacto || null,
+      usuario: bankConnection.usuario,
+      cuenta: bankConnection.cuenta,
+      moneda: cuenta.moneda,
+      origen: { tipo: 'MERCADOPAGO_MOVIMIENTO', conexionId: bankConnection._id, transaccionId: id },
+    });
+    doc.monto = monto;
+    doc.montoNeto = monto;
+    doc.tipo = total < 0 ? 'EGRESO' : 'INGRESO';
+    // Sin movimiento neto (devolución revertida) queda cancelada en vez de sumar.
+    doc.estado = monto ? 'COMPLETADA' : 'CANCELADA';
+    doc.origen.metadata = {
+      transactionType: 'REFUND',
+      movementKind: 'REFUND',
+      devolucionDe: transaccionId,
+      devoluciones,
+      // Se acredita en la cuenta, aunque la compra haya sido con tarjeta.
+      paymentMethodType: 'account_money',
+      paymentMethodId: 'account_money',
+      counterpartyName: meta.counterpartyName || null,
+      statsExclude: false,
+      isInternal: false,
+      isTransfer: false,
+      source: 'settlement_report',
+    };
+    await doc.save();
+    return previa ? 'actualizada' : 'nueva';
+  }
+
   async procesarMovimientosReporte(movimientos, bankConnection, cuenta, userId = null) {
     let nuevas = 0;
     let actualizadas = 0;
     let omitidas = 0;
     const contactoCache = createContactoSyncCache();
+    // Copias repetidas que la persona quitó desde el control.
+    const quitados = new Set(bankConnection?.control?.quitados || []);
 
     for (const mov of movimientos) {
       try {
         const transaccionId = String(mov.sourceId || mov.id);
         if (!transaccionId) continue;
+        if (quitados.has(transaccionId)) {
+          omitidas++;
+          continue;
+        }
 
         const contraparte = this.resolverContraparteMovimiento(mov, userId);
         const rowSource = {
@@ -1943,18 +2095,54 @@ export class BankSyncService {
           }
         }
 
-        const monto = Math.abs(mov.amount || mov.netAmount || 0);
+        let monto = Math.abs(mov.amount || mov.netAmount || 0);
         const feeTotal = Math.abs(mov.feeAmount || 0);
-        const montoNeto =
+        let montoNeto =
           mov.netAmount != null && Number.isFinite(Number(mov.netAmount))
             ? Math.abs(Number(mov.netAmount))
             : Math.max(0, monto - feeTotal);
 
+        if (mov.soloDevolucion) {
+          const resultado = await this.guardarDevolucionSuelta({
+            mov, transaccionId, original: transaccionExistente, bankConnection, cuenta,
+          });
+          if (resultado === 'nueva') nuevas++;
+          else if (resultado === 'actualizada') actualizadas++;
+          else omitidas++;
+          continue;
+        }
+
+        // Lo que salió de la cuenta es el neto del reporte: el pago informa el precio de lista,
+        // sin descuentos ni envío.
+        const pagoDesdeCuenta =
+          mov.transactionType === 'SETTLEMENT' &&
+          mov.netAmount < 0 &&
+          economic.movementKind === 'PAYMENT' &&
+          mov.currency !== 'USD';
+        if (pagoDesdeCuenta) monto = montoNeto;
+
+        const devoluciones = unirDevoluciones(
+          leerMetadata(transaccionExistente).devoluciones || [],
+          mov.devoluciones || []
+        );
+        let devolucion = null;
+        if (devoluciones.length) {
+          devolucion = aplicarDevoluciones({
+            bruto: monto, neto: montoNeto, signo: Math.sign(mov.netAmount) || 1, devoluciones,
+          });
+          Object.assign(metadataPatch, {
+            devoluciones,
+            montoDevuelto: devolucion.devuelto,
+            montoOriginal: monto,
+            netoOriginal: montoNeto,
+          });
+          monto = devolucion.monto;
+          montoNeto = devolucion.montoNeto;
+          await borrarDevolucionAparte(bankConnection.cuenta, transaccionId);
+        }
+
         if (transaccionExistente) {
-          const prevMeta =
-            transaccionExistente.origen?.metadata?.toObject?.() ||
-            transaccionExistente.origen?.metadata ||
-            {};
+          const prevMeta = leerMetadata(transaccionExistente);
           const prevName = prevMeta.counterpartyName;
           const keepReserve =
             !businessBranch &&
@@ -2043,6 +2231,13 @@ export class BankSyncService {
               : null;
           const needsContactLinkMov = Boolean(!transaccionExistente.contacto && contactoMov);
           const needsAutoCategoryMov = Boolean(catAutoMov && catAutoMov !== 'Otro');
+          // Guardado antes de juntar las filas del mismo id, o con el precio de lista del pago.
+          const corregirMonto =
+            (metadataPatch.movementKind === 'INVESTMENT_YIELD' ||
+              (metadataPatch.movementKind === 'PAYMENT' && pagoDesdeCuenta) ||
+              Boolean(devolucion)) &&
+            monto > 0 &&
+            transaccionExistente.monto !== monto;
           const shouldEnrich =
             needsContactLinkMov ||
             needsAutoCategoryMov ||
@@ -2053,6 +2248,9 @@ export class BankSyncService {
             Boolean(prevMeta.statsExclude) !== Boolean(metadataPatch.statsExclude) ||
             transaccionExistente.tipo !== nextTipo ||
             transaccionExistente.montoNeto !== montoNeto ||
+            corregirMonto ||
+            (devolucion && Number(prevMeta.montoDevuelto || 0) !== devolucion.devuelto) ||
+            (devolucion?.cancelada && transaccionExistente.estado !== 'CANCELADA') ||
             (feeTotal > 0 && (transaccionExistente.comisiones?.total || 0) !== feeTotal) ||
             (Number(metadataPatch.installments) > 0 &&
               Number(prevMeta.installments) !== Number(metadataPatch.installments)) ||
@@ -2070,6 +2268,8 @@ export class BankSyncService {
               transaccionExistente.tipo = nextTipo;
             }
             transaccionExistente.montoNeto = montoNeto;
+            if (corregirMonto) transaccionExistente.monto = monto;
+            if (devolucion?.cancelada) transaccionExistente.estado = 'CANCELADA';
             if (nextComisiones) {
               transaccionExistente.comisiones = nextComisiones;
             }
@@ -2092,6 +2292,18 @@ export class BankSyncService {
             transaccionExistente.origen?.transaccionId,
             transaccionExistente.origen?.metadata?.paymentId,
           ]);
+          continue;
+        }
+
+        const idSoloDelReporte = mov.transactionType === 'CASHBACK' ||
+          (mov.transactionType === 'SETTLEMENT' && /[a-z]/i.test(transaccionId));
+        if (
+          idSoloDelReporte &&
+          await buscarGemeloMp({
+            cuenta: bankConnection.cuenta, tipo: tipoMovimiento, monto: montoNeto, fecha: mov.date, desde: 'reporte',
+          })
+        ) {
+          omitidas++;
           continue;
         }
 
@@ -2121,7 +2333,7 @@ export class BankSyncService {
           montoNeto,
           fecha: new Date(mov.date),
           categoria: categoriaMovFinal,
-          estado: 'COMPLETADA',
+          estado: devolucion?.cancelada ? 'CANCELADA' : 'COMPLETADA',
           tipo: tipoMovimiento,
           usuario: bankConnection.usuario,
           cuenta: bankConnection.cuenta,
@@ -2250,6 +2462,27 @@ export class BankSyncService {
     return estados[status] || 'PENDIENTE';
   }
 
+  /** Un movimiento que llega tarde cambia el saldo inicial que se dedujo del saldo confirmado. */
+  async sincronizarMercadoPagoYSaldo(bankConnection, options = {}) {
+    const resultado = await this.sincronizarConMercadoPago(bankConnection, options);
+    const carga = bankConnection.cargaInicial;
+    if (carga?.estado === 'LISTA' && carga.saldo?.real != null) {
+      try {
+        await recalcularSaldoInicial(bankConnection);
+      } catch (error) {
+        console.error('No se pudo recalcular el saldo inicial:', error.message);
+      }
+    }
+    if (!estaCargando(bankConnection)) {
+      try {
+        await controlarCuenta(bankConnection._id);
+      } catch (error) {
+        console.error('No se pudo controlar la cuenta:', error.message);
+      }
+    }
+    return resultado;
+  }
+
   // Método principal de sincronización
   async sincronizarConexion(bankConnection, options = {}) {
     try {
@@ -2261,7 +2494,7 @@ export class BankSyncService {
         case 'API_DIRECTA':
           return await this.sincronizarConAPIDirecta(bankConnection);
         case 'MERCADOPAGO':
-          return await this.sincronizarConMercadoPago(bankConnection, options);
+          return await this.sincronizarMercadoPagoYSaldo(bankConnection, options);
         default:
           throw new Error(`Tipo de conexión no soportado: ${bankConnection.tipo}`);
       }
@@ -2281,6 +2514,8 @@ export class BankSyncService {
 
       const resultados = [];
       for (const conexion of conexiones) {
+        // La primera carga ya trae lo reciente y tiene su propio reintento.
+        if (estaCargando(conexion)) continue;
         try {
           const resultado = await this.sincronizarConexion(conexion);
           resultados.push({

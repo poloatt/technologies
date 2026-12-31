@@ -1,6 +1,7 @@
 import fetch from 'node-fetch';
 import { mpAuthHeaders } from './mercadoPagoUtils.js';
 import { parseSettlementCsv } from './mercadoPagoCsvParser.js';
+import { unirFilasMismoId } from './saldos/devolucionesMercadoPago.js';
 import {
   esReporteConfiable,
   fusionarCobertura,
@@ -15,8 +16,9 @@ export function getSettlementPollConfig() {
   return {
     pollIntervalMs: parseInt(process.env.MP_SETTLEMENT_POLL_INTERVAL_MS || '3000', 10),
     maxPollAttempts: parseInt(process.env.MP_SETTLEMENT_MAX_POLL_ATTEMPTS || '40', 10),
+    // Mayor que el intervalo entre syncs diarias: si no, un pendiente siempre vence antes de retomarse.
     pendingMaxAgeMs: parseInt(
-      process.env.MP_SETTLEMENT_PENDING_MAX_AGE_MS || String(24 * 60 * 60 * 1000),
+      process.env.MP_SETTLEMENT_PENDING_MAX_AGE_MS || String(72 * 60 * 60 * 1000),
       10
     )
   };
@@ -89,8 +91,9 @@ function findStrictReportMatch(reports, beginDate, endDate, { afterMs = 0, repor
   const list = reports || [];
 
   if (reportId != null) {
-    const byId = list.find((r) => isReportReady(r) && String(r.id) === String(reportId));
-    if (byId) return byId;
+    const byId = list.find((r) => String(r.id) === String(reportId));
+    // Si MP lo lista pero no terminó, esperar ese: uno parecido (±1 día) no lo reemplaza.
+    if (byId) return isReportReady(byId) ? byId : null;
   }
 
   const candidates = list
@@ -461,7 +464,7 @@ export class MercadoPagoReportService {
         usados.push(report);
         for (const row of rows) {
           const key = String(row.sourceId || row.id || '');
-          if (key && !byId.has(key)) byId.set(key, row);
+          if (key) byId.set(key, unirFilasMismoId(byId.get(key), row));
         }
       } catch (error) {
         console.warn(`[MP Report] No se pudo reutilizar ${fileName}:`, error.message);
@@ -603,6 +606,7 @@ export class MercadoPagoReportService {
           partial: rowsPending.length > 0,
           missingWithdrawals: true,
           reportId: options.pending.reportId ?? null,
+          solicitadoEn: options.pending.solicitadoEn ?? null,
           beginDate: options.pending.beginDate,
           endDate: options.pending.endDate
         };
@@ -707,6 +711,7 @@ export class MercadoPagoReportService {
           partial: rowsTimeout.length > 0,
           missingWithdrawals: true,
           reportId: createdMeta?.data?.id != null ? String(createdMeta.data.id) : null,
+          solicitadoEn: new Date(createdAfterMs),
           beginDate,
           endDate
         };
