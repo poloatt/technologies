@@ -11,13 +11,14 @@ import {
   IconButton,
 } from '@mui/material';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { navigateToAppPath, isRouteActive, prefetchAppForPath } from '../utils/navigationUtils';
+import { getCurrentAppKey, navigateToApp, navigateToAppPath, isRouteActive, prefetchAppForPath } from '../utils/navigationUtils';
+import { isUnifiedApp } from '../config/appMode.js';
 import { useSidebar } from '../context/SidebarContext';
 import SidebarResizer from './SidebarResizer';
 import { DynamicIcon } from '../components/common/DynamicIcon';
 import { SIDEBAR_CONFIG, TRANSITIONS, UI_COLORS, Z_INDEX, SPACING, getChildPadding } from '../config/uiConstants';
 import { NAV_TYPO } from '../tipografia';
-import { bottomNavigationItems } from './menuStructure';
+import { getAppSwitcherItems } from './menuStructure';
 
 export default function Sidebar({ moduloActivo, nivel1Activo }) {
   const {
@@ -40,12 +41,14 @@ export default function Sidebar({ moduloActivo, nivel1Activo }) {
     return (
       <Box sx={{ pb: 1 }}>
         <List disablePadding>
-          {bottomNavigationItems.map((app) => {
-            const isActive = isRouteActive(location.pathname, app.activePaths);
+          {getAppSwitcherItems().map((app) => {
+            const isActive = isUnifiedApp
+              ? app.appKey === getCurrentAppKey()
+              : isRouteActive(location.pathname, app.activePaths);
             return (
               <ListItem key={app.id} disablePadding sx={{ bgcolor: 'transparent' }}>
                 <ListItemButton
-                  onClick={() => navigateToAppPath(navigate, app.path)}
+                  onClick={() => navigateToApp(navigate, app.appKey, app.path)}
                   onMouseEnter={() => prefetchAppForPath(app.path)}
                   onFocus={() => prefetchAppForPath(app.path)}
                   selected={isActive}

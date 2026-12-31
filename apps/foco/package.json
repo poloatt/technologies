@@ -5,15 +5,15 @@
   "description": "Foco - Hábitos y Rutinas",
   "type": "module",
   "scripts": {
-    "dev": "vite --port 5173",
+    "dev": "vite --port 5176",
     "prebuild": "node ../../scripts/generate-icons.cjs foco",
     "build": "vite build",
     "prebuild:prod": "node ../../scripts/generate-icons.cjs foco",
     "build:prod": "vite build --mode production",
-    "start": "vite preview --port 5173",
+    "start": "vite preview --port 5176",
     "lint": "eslint . --ext js,jsx",
-    "preview": "vite preview --port 5173",
-    "preview:prod": "vite preview --mode production --port 5173",
+    "preview": "vite preview --port 5176",
+    "preview:prod": "vite preview --mode production --port 5176",
     "clean": "npx rimraf node_modules/.vite"
   },
   "dependencies": {

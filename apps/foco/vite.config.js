@@ -28,10 +28,10 @@ export default defineConfig(({ mode }) => {
     },
     server: {
       host: 'localhost',
-      port: 5173,
+      port: 5176,
       strictPort: true,
       hmr: {
-        clientPort: 5173,
+        clientPort: 5176,
         host: 'localhost',
         overlay: false
       },
@@ -80,7 +80,7 @@ export default defineConfig(({ mode }) => {
       }
     },
     preview: {
-      port: 5173
+      port: 5176
     },
     define: {
       'import.meta.env.VITE_ENVIRONMENT': JSON.stringify(mode),

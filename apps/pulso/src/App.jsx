@@ -17,11 +17,9 @@ import { SidebarProvider } from '@shared/context/SidebarContext';
 import { UISettingsProvider } from '@shared/context/UISettingsContext';
 import { useAuth } from '@shared/context/AuthContext';
 
-// Páginas Pulso (lazy)
-const Data = React.lazy(() => import('./pages/Data'));
-const Nutricion = React.lazy(() => import('./pages/Nutricion'));
-const Lab = React.lazy(() => import('./pages/Lab'));
-const Salud = React.lazy(() => import('./pages/Salud'));
+import { pulsoRoutes } from './routes.jsx';
+
+// Páginas compartidas (lazy)
 const Perfil = React.lazy(() => import('@shared/pages/Perfil'));
 const Configuracion = React.lazy(() => import('@shared/pages/Configuracion'));
 const Preferencias = React.lazy(() => import('@shared/pages/Preferencias'));
@@ -58,12 +56,7 @@ function App() {
 
                   <Route element={<PrivateRoute />}>
                     <Route element={<Layout />}>
-                      <Route path="/data" element={<Data />} />
-                      <Route path="/nutricion" element={<Nutricion />} />
-                      <Route path="/lab" element={<Lab />} />
-                      <Route path="/datacorporal" element={<Navigate to="/data" replace />} />
-                      <Route path="/dieta" element={<Navigate to="/nutricion" replace />} />
-                      <Route path="/salud" element={<Salud />} />
+                      {pulsoRoutes}
 
                       <Route path="/configuracion" element={<Configuracion />} />
                       <Route path="/configuracion/perfil" element={<Perfil />} />

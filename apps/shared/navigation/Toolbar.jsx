@@ -15,7 +15,7 @@ import { useUISettings } from '../context/UISettingsContext';
 import { useSidebar } from '../context/SidebarContext';
 import useResponsive from '../hooks/useResponsive';
 import { useAnchorWidths } from '../hooks/useAnchorWidths';
-import { getMainModules, reorderModulesWithActiveFirst, findActiveModule, navigateToAppPath, prefetchAppForPath } from '../utils/navigationUtils';
+import { getMainModules, reorderModulesWithActiveFirst, findActiveModule, getAppKeyFromPath, navigateToApp, navigateToAppPath, prefetchAppForPath } from '../utils/navigationUtils';
 import { DynamicIcon, ClickableIcon, IconWithText } from '../components/common/DynamicIcon';
 import { ToggleButton, ToggleButtonGroup, Menu, MenuItem } from '@mui/material';
 import {
@@ -143,7 +143,7 @@ export default function Toolbar({
                 key={modulo.id}
                 iconKey={modulo.icon}
                 title={modulo.title}
-                onClick={() => navigateToAppPath(navigate, modulo.path)}
+                onClick={() => navigateToApp(navigate, getAppKeyFromPath(modulo.path), modulo.path)}
                 onMouseEnter={() => prefetchAppForPath(modulo.path)}
                 size="small"
                 sx={{

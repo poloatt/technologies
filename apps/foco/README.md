@@ -2,7 +2,7 @@
 
 App de tareas, agenda, hábitos, rutinas y objetivos.
 
-React + Vite + MUI. Puerto 5173 en local, `foco.attadia.com` en producción (Vercel).
+React + Vite + MUI. Puerto 5176 en local (el 5173 es de [la app única](../unificada/README.md)), `foco.attadia.com` en producción (Vercel).
 
 ```bash
 npm run dev:foco+backend   # desde la raíz: Foco y el backend
@@ -57,11 +57,12 @@ El glosario completo está en `@shared/copy/agendaTerminology.js`. Las reglas es
 | `features/objetivos/` | Ventana de objetivos |
 | `features/toolbar/` | Acciones de la barra superior |
 | `domain/` | Rango de fechas de la lista |
+| `routes.jsx`, `actionHistoryRoutes.js`, `useFocoSession.js` | Rutas, deshacer y precarga. También los usa [la app única](../unificada/README.md) |
 | `toolbarConfig.js` | Registro de barras |
 
 ## Comportamiento que conviene conocer
 
-- **Precarga:** al iniciar sesión, `App.jsx` pide hábitos, rutinas y tareas, y después agenda y objetivos.
+- **Precarga:** al iniciar sesión, `useFocoSession.js` pide hábitos, rutinas y tareas, y después agenda y objetivos.
 - **Guardado:** completar o mover una tarea se ve al instante. Si el guardado falla, se reintenta o se deshace (`taskToggle.js`, `useMoveTarea.js`).
 - **Rutinas de otro día:** mirar un día no crea su registro; se crea con la primera marca. Dar por hecho hoy un hábito de un día futuro cubre ese turno.
 - **Google:** con la app visible y en uso, se consulta cada 90 segundos (`googleQuickSync.js`). Tras 5 minutos sin actividad se detiene hasta que se vuelve a usar.

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Box } from '../utils/materialImports';
 import { useLocation } from 'react-router-dom';
+import { isUnifiedApp } from '../config/appMode.js';
 import { AGENDA_UNIFIED_BAR_CONFIG } from '../config/uiConstants';
 import { SystemButtons, MenuButton } from '../components/common/SystemButtons';
 import CenteredTrack from '../components/common/CenteredTrack.jsx';
@@ -62,8 +63,10 @@ export default function AgendaUnifiedBar({ currentPath = '' }) {
     isMobileOrTablet,
   ]);
 
+  // App única en móvil: el footer cambia de app, así que Data / Nutrición / Lab van acá.
+  const showPulsoMobileNav = isUnifiedApp && isPulsoPath && isMobile && RightComp;
   const showRightGridColumn = Boolean(
-    showDesktopSectionNav || (showRightNav && RightComp && !isMobile && !isCajaPath && !isFocoPath),
+    showDesktopSectionNav || showPulsoMobileNav || (showRightNav && RightComp && !isMobile && !isCajaPath && !isFocoPath),
   );
   // Con CenteredTrack el centro no usa la celda del grid.
   const showGridCenter = showCenter && !usePulsoCenterOverlay && !useCenteredTrackOverlay;

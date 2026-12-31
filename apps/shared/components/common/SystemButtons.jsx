@@ -20,6 +20,7 @@ import { DynamicIcon } from './DynamicIcon';
 import CollapseChevron from './CollapseChevron';
 import { ToolbarAddButton } from './ToolbarAddButton';
 import { config } from '../../config/envConfig.js';
+import { isUnifiedApp } from '../../config/appMode.js';
 import { navigateToAppPath, prefetchAppForPath } from '../../utils/navigationUtils';
 import useResponsive from '../../hooks/useResponsive';
 import { isStandalonePwa } from '../../hooks/usePwaInstall';
@@ -1000,6 +1001,30 @@ function HeaderAppsButton({ iconSx }) {
 // Marcar el componente como botón
 HeaderAppsButton.isButtonComponent = true;
 
+/**
+ * App única: las apps se cambian en el footer o la barra lateral, así que no hay menú de apps.
+ * Sin barra lateral (móvil y tablet) queda acá el acceso a Configuración.
+ */
+function HeaderSettingsButton() {
+  const navigate = useNavigate();
+  const { isMobileOrTablet } = useResponsive();
+  if (!isMobileOrTablet) return null;
+  return (
+    <Tooltip title="Configuración">
+      <IconButton
+        size="small"
+        aria-label="Configuración"
+        onClick={() => navigate('/configuracion')}
+        sx={{ borderRadius: 1, color: 'inherit', '&:hover': { color: 'text.primary', background: 'action.hover' } }}
+      >
+        <SettingsOutlinedIcon sx={{ fontSize: 18, color: 'text.secondary' }} />
+      </IconButton>
+    </Tooltip>
+  );
+}
+
+HeaderSettingsButton.isButtonComponent = true;
+
 // Botón reutilizable de colapso/expandir
 export const CollapseIconButton = ({ expanded, onClick, sx = {}, ...props }) => (
   <CollapseChevron
@@ -1022,7 +1047,7 @@ SystemButtons.ScopedUndoButton = ScopedUndoButton;
 SystemButtons.ArchiveButton = HeaderArchiveButton;
 SystemButtons.SyncButton = HeaderSyncButton;
 SystemButtons.RutinasButton = HeaderRutinasButton;
-SystemButtons.AppsButton = HeaderAppsButton; 
+SystemButtons.AppsButton = isUnifiedApp ? HeaderSettingsButton : HeaderAppsButton;
 
 // Exportar MenuButton explícitamente para uso directo
 export function MenuButton(props) {

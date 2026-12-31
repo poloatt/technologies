@@ -1,6 +1,7 @@
 import React from 'react';
 import { Box, Typography } from '@mui/material';
 import { DesktopAppsSection } from '../components/pwa';
+import { isUnifiedApp } from '../config/appMode.js';
 
 export default function Preferencias() {
   return (
@@ -21,7 +22,8 @@ export default function Preferencias() {
       <Typography variant="h4" gutterBottom sx={{ textAlign: 'center' }}>
         Preferencias
       </Typography>
-      <DesktopAppsSection />
+      {/* Enlaza a las apps separadas */}
+      {!isUnifiedApp && <DesktopAppsSection />}
     </Box>
   );
 }

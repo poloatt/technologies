@@ -1,12 +1,13 @@
 import React, { useMemo } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { SystemButtons } from '@shared/components/common/SystemButtons';
+import { isUnifiedApp } from '@shared/config/appMode.js';
 import { getIconByKey } from '@shared/navigation/menuIcons';
 import useResponsive from '@shared/hooks/useResponsive';
 import { matchPulsoSection } from './pulsoToolbarPaths';
 import { getPulsoNavTargets } from './pulsoNavConfig';
 
-/** Navegación derecha: Data / Nutrición / Lab. */
+/** Navegación derecha: Data / Nutrición / Lab. En móvil van en el footer, salvo en la app única. */
 export default function PulsoToolbarRight() {
   const navigate = useNavigate();
   const { pathname } = useLocation();
@@ -24,7 +25,7 @@ export default function PulsoToolbarRight() {
   }), []);
 
   const navActions = useMemo(() => {
-    if (isMobile || !section) return [];
+    if ((isMobile && !isUnifiedApp) || !section) return [];
 
     return getPulsoNavTargets().map((target) => {
       const isActive = pathname === target.path || pathname.startsWith(`${target.path}/`);

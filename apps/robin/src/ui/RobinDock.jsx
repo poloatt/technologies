@@ -3,6 +3,8 @@ import { createPortal } from 'react-dom';
 import { Box, Typography } from '@mui/material';
 import clienteAxios from '@shared/config/axios';
 import { FOOTER_CONFIG } from '@shared/config/uiConstants';
+import { isUnifiedApp } from '@shared/config/appMode.js';
+import useResponsive from '@shared/hooks/useResponsive.js';
 import { useScopedActionHistory, useUndoScope } from '@shared/hooks/useScopedUndo';
 import { originLabel, originTitle } from '../origin.js';
 import { FONT_SIZE } from '@shared/tipografia';
@@ -45,6 +47,7 @@ export function RecordOrigin({ origen, sx }) {
 }
 
 export function RobinDock({ surface = 'data', context = null }) {
+  const { isMobileOrTablet } = useResponsive();
   const [open, setOpen] = useState(false);
   const [models, setModels] = useState([]);
   const [model, setModel] = useState('');
@@ -197,7 +200,10 @@ export function RobinDock({ surface = 'data', context = null }) {
       sx={{
         position: 'fixed',
         right: 16,
-        bottom: `${FOOTER_CONFIG.height + 12}px`,
+        // App única en móvil: el footer tiene su propio botón de Robin
+        bottom: isUnifiedApp && isMobileOrTablet
+          ? 'calc(var(--bottom-nav-height) + env(safe-area-inset-bottom, 0px) + 12px)'
+          : `${FOOTER_CONFIG.height + 12}px`,
         zIndex: FOOTER_CONFIG.zIndex + 50,
         width: open ? 320 : 'auto',
       }}

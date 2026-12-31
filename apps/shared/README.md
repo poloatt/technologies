@@ -70,6 +70,7 @@ La semana va de lunes a domingo.
 
 - `menuStructure.js` es la fuente del menú de las tres apps.
 - `appNavResolver.js` deriva de ahí las páginas, la barra inferior y el destino de «atrás».
+- `lastAppPath.js` guarda la última pantalla de cada app. Solo lo usa la app única.
 - `toolbarRegistry.js` recibe las barras de cada app, que las registra en su `toolbarConfig.js`. Así Shared no importa código de las apps.
 
 ## Entorno
@@ -79,6 +80,8 @@ La semana va de lunes a domingo.
 | `VITE_API_URL` | URL de la API | `https://api.attadia.com` |
 | `VITE_FOCO_URL`, `VITE_CAJA_URL`, `VITE_PULSO_URL` | Enlaces entre apps | Sus dominios de `attadia.com` |
 
+- `VITE_APP_MODE=unificada` lo define `apps/unificada` al compilar; el código lo lee con `isUnifiedApp` (`config/appMode.js`).
+- `DEV_API_TARGET` cambia el destino de `/api` en desarrollo, por ejemplo a una API simulada.
 - `.env.example` tiene los valores por app.
 - En desarrollo, Vite redirige `/api` a `http://127.0.0.1:5000`. Si el backend se está reiniciando, la petición espera hasta 20 segundos.
 - En producción la sesión se comparte entre apps con una cookie de `.attadia.com`.
@@ -89,4 +92,4 @@ La semana va de lunes a domingo.
 - **Hub:** los estilos comunes están en `styles/hubSectionStyles.js`.
 - **Fechas:** respetan la zona horaria de las preferencias, no la del navegador.
 - **Qué va acá:** lo que usan dos o más apps, lo que usan una app y el backend, y las piezas genéricas de interfaz (formularios, títulos, plegables) aunque hoy las use una sola. Lo propio de un dominio va en su app.
-- **Dependencias:** Shared no importa de las apps, y las apps no importan entre sí.
+- **Dependencias:** Shared no importa de las apps, y las apps no importan entre sí. La excepción es `apps/unificada`, que importa de las tres.

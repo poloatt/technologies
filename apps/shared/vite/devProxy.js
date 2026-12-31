@@ -39,11 +39,11 @@ function surviveRestarts(proxy, target) {
 }
 
 /**
- * Proxy /api en dev → backend local. Usar 127.0.0.1 (no localhost) por dual-stack en Windows.
+ * Proxy /api en dev → backend local, o `DEV_API_TARGET` (p. ej. una API simulada). Usar 127.0.0.1 (no localhost) por dual-stack en Windows.
  */
 export function createDevApiProxy(mode = 'development') {
   const target = mode === 'development'
-    ? 'http://127.0.0.1:5000'
+    ? (process.env.DEV_API_TARGET || 'http://127.0.0.1:5000')
     : (process.env.VITE_API_URL || 'https://api.attadia.com');
 
   return {

@@ -1,6 +1,8 @@
 import { modulos } from '../navigation/menuStructure';
 import currentConfig from '../config/envConfig';
 import { isCrossAppSsoViaCookie, isLocalhostDev } from './ssoUtils.js';
+import { isUnifiedApp } from '../config/appMode.js';
+import { getLastAppKey, getLastAppPath } from '../navigation/lastAppPath.js';
 
 /**
  * Utilidades centralizadas para lógica de navegación
@@ -171,26 +173,33 @@ export function getBreadcrumbInfo(currentPath) {
 // --- Helpers para navegación entre apps (subdominios) ---
 
 const CAJA_PATHS = ['/finanzas', '/propiedades'];
-const PULSO_PATHS = ['/data', '/nutricion', '/lab', '/datacorporal', '/dieta'];
-const FOCO_PATHS = ['/rutinas', '/objetivos', '/tareas', '/archivo', '/configuracion'];
+const PULSO_PATHS = ['/data', '/nutricion', '/lab', '/salud', '/datacorporal', '/dieta'];
+const FOCO_PATHS = ['/rutinas', '/objetivos', '/tareas', '/archivo'];
 
 const PORT_APP_MAPPING = {
   '5174': 'caja',
   '5175': 'pulso',
-  '5173': 'foco'
+  '5176': 'foco'
 };
 
-export function getAppKeyFromPath(pathname) {
-  if (!pathname) return 'foco';
+/** App dueña de una ruta, o null si es común (login, configuración). */
+export function findAppKeyForPath(pathname) {
+  if (!pathname) return null;
   if (CAJA_PATHS.some(p => pathname.startsWith(p))) return 'caja';
   if (PULSO_PATHS.some(p => pathname.startsWith(p))) return 'pulso';
   if (FOCO_PATHS.some(p => pathname.startsWith(p))) return 'foco';
-  return 'foco';
+  return null;
+}
+
+export function getAppKeyFromPath(pathname) {
+  return findAppKeyForPath(pathname) || 'foco';
 }
 
 export function getCurrentAppKey() {
   if (typeof window === 'undefined') return 'foco';
   const { hostname, port, pathname } = window.location;
+  // App única: manda la ruta; en las comunes sigue activa la última app usada
+  if (isUnifiedApp) return findAppKeyForPath(pathname) || getLastAppKey() || 'foco';
   if (
     hostname === 'caja.attadia.com'
     || hostname === 'caja.local.attadia.com'
@@ -207,6 +216,7 @@ export function getCurrentAppKey() {
 
 export function buildAppUrl(appKey, path) {
   const cleanPath = path?.startsWith('/') ? path : `/${path || ''}`;
+  if (isUnifiedApp) return cleanPath;
   // Usar URLs explícitas de envConfig, que ya contemplan dev/prod por import.meta.env
   const urls = currentConfig?.frontendUrls || {};
   // Compat: builds viejos / env residuales con clave `atta` en vez de `caja`.
@@ -218,6 +228,8 @@ export function buildAppUrl(appKey, path) {
 }
 
 export function navigateToAppPath(navigate, targetPath) {
+  if (isUnifiedApp) return navigate(targetPath);
+
   const targetApp = getAppKeyFromPath(targetPath);
   const currentApp = getCurrentAppKey();
   if (targetApp === currentApp) {
@@ -250,11 +262,21 @@ export function navigateToAppPath(navigate, targetPath) {
   window.location.assign(buildAppUrl(targetApp, targetPath));
 }
 
+/**
+ * Cambia de app desde un selector (footer, barra lateral, menú de apps).
+ * En la app única vuelve a la última pantalla visitada; si ya se está en esa app, va a su inicio.
+ */
+export function navigateToApp(navigate, appKey, homePath) {
+  if (!isUnifiedApp) return navigateToAppPath(navigate, homePath);
+  const isCurrent = findAppKeyForPath(window.location.pathname) === appKey;
+  return navigate(isCurrent ? homePath : getLastAppPath(appKey) || homePath);
+}
+
 const prefetchedApps = new Set();
 
 /** Prefetch index de otra app al hover/focus para acelerar el switch cross-app. */
 export function prefetchApp(appKey) {
-  if (typeof document === 'undefined' || !appKey) return;
+  if (isUnifiedApp || typeof document === 'undefined' || !appKey) return;
   if (appKey === getCurrentAppKey()) return;
   if (prefetchedApps.has(appKey)) return;
   prefetchedApps.add(appKey);

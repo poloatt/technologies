@@ -1,4 +1,5 @@
 import React from 'react';
+import { isUnifiedApp } from '../config/appMode.js';
 import { TIEMPO_ICON_KEYS, TIEMPO_MODULE_ICON_KEY } from './tiempoIconKeys.js';
 // import { icons } from './menuIcons'; // Ya no se usa icons directamente
 
@@ -152,6 +153,14 @@ export const bottomNavigationItems = [
     activePaths: ['/rutinas', '/objetivos', '/tareas', '/archivo']
   }
 ];
+
+const UNIFIED_APP_ORDER = ['caja', 'foco', 'pulso'];
+
+/** Apps en el orden en que se muestran en los selectores. */
+export function getAppSwitcherItems() {
+  if (!isUnifiedApp) return bottomNavigationItems;
+  return UNIFIED_APP_ORDER.map((appKey) => bottomNavigationItems.find((app) => app.appKey === appKey));
+}
 
 // Helpers adaptados
 export const getBottomNavigationItems = () => {

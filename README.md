@@ -8,9 +8,10 @@ Monorepo de npm workspaces y Turborepo. Repositorio: [`poloatt/technologies`](ht
 
 | Carpeta | Qué es | Puerto local | Producción | README |
 |---|---|---|---|---|
-| `apps/foco` | Tareas, agenda, hábitos, rutinas y objetivos | 5173 | foco.attadia.com | [Foco](apps/foco/README.md) |
+| `apps/foco` | Tareas, agenda, hábitos, rutinas y objetivos | 5176 | foco.attadia.com | [Foco](apps/foco/README.md) |
 | `apps/caja` | Finanzas, propiedades e inventario | 5174 | caja.attadia.com | [Caja](apps/caja/README.md) |
 | `apps/pulso` | Salud y nutrición | 5175 | pulso.attadia.com | [Pulso](apps/pulso/README.md) |
+| `apps/unificada` | Las tres apps en una sola, en desarrollo | 5173 | Sin desplegar | [App única](apps/unificada/README.md) |
 | `apps/shared` | Código común de las tres apps | — | — | [Shared](apps/shared/README.md) |
 | `apps/backend` | API Express + MongoDB | 5000 (proxy de Vite) | api.attadia.com | Sin README propio; ver [Integraciones](#integraciones) |
 | `apps/robin` | IA de las tres apps, en desarrollo. Hoy solo funciona en Pulso | — | — | [Robin](apps/robin/README.md) |
@@ -23,7 +24,7 @@ Requiere Node 18 o superior y npm 9 o superior. Desde la raíz:
 npm install
 npm run dev               # todas las apps y el backend
 npm run dev:foco+backend  # solo Foco y el backend
-npm run dev:caja          # también dev:foco, dev:pulso y dev:backend
+npm run dev:caja          # también dev:foco, dev:pulso, dev:unificada y dev:backend
 ```
 
 Las apps llaman a `/api` y Vite lo redirige a `http://127.0.0.1:5000`. En desarrollo el backend usa el puerto 5000 por defecto; en producción, 8080. `PORT` cambia cualquiera de los dos.
@@ -33,7 +34,7 @@ Las apps llaman a `/api` y Vite lo redirige a `http://127.0.0.1:5000`. En desarr
 | Comando | Qué hace |
 |---|---|
 | `npm run build` | Compila las apps |
-| `npm run build:foco` / `build:caja` / `build:pulso` | Compila una sola |
+| `npm run build:foco` / `build:caja` / `build:pulso` / `build:unificada` | Compila una sola |
 | `npm test` | Tests del backend (Jest) y de Robin (`node --test`) |
 | `npm run lint` | ESLint en cada paquete |
 | `npm run generate:icons` | Regenera los iconos PNG desde el SVG de cada app |

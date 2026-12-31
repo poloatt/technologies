@@ -129,7 +129,7 @@ export default function EjemploHubSection() {
 ```
 
 3. **Registro:** en `hub/config/cajaHubBranchConfig.js`, asociar el id de la página con la tarjeta en `hubSectionCards`. Para ocultarla sin borrarla, sumar el id a `hubExcludePageIds`.
-4. **Ruta:** agregarla en `App.jsx` y revisar el destino de «atrás».
+4. **Ruta:** agregarla en `routes.jsx`, que también usa [la app única](../unificada/README.md), y revisar el destino de «atrás».
 5. **Opcional:** textos en el `*SectionMeta.js` de la rama, y un endpoint de conteo si la tarjeta no tiene componente propio.
 
 Importar `getCajaHubBranchConfig` desde `@/hub/config/cajaHubBranchConfig`, no desde `@/hub`: evita una dependencia circular.

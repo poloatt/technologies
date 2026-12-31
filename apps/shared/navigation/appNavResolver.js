@@ -11,7 +11,8 @@
  * Foco/Pulso: subItems del módulo = páginas planas (sin rama intermedia).
  */
 
-import { modulos, bottomNavigationItems } from './menuStructure';
+import { isUnifiedApp } from '../config/appMode.js';
+import { modulos, getAppSwitcherItems } from './menuStructure';
 import { getTiempoBottomNavItems } from './tiempoNavConfig';
 import { isCajaToolbarPath } from './unifiedBarPaths';
 import {
@@ -83,9 +84,12 @@ function chromePages(pages, excludeIds = []) {
  * - Foco: páginas hijas (Tareas).
  * - Pulso: secciones del menú (Data, Nutrición, Lab).
  * - Caja: sin barra (navega por su hub). Fuera de sus rutas (Configuración), un ítem para volver.
- * El switcher de apps vive en AppsButton / sidebar, no en el footer.
+ * - App única: las tres apps; las secciones de Pulso van en la barra superior.
+ * En las apps separadas el switcher vive en AppsButton / sidebar, no en el footer.
  */
 export function resolveBottomNavItems(appKey = getCurrentAppKey(), currentPath = '') {
+  if (isUnifiedApp) return resolveAppNavItems();
+
   if (appKey === 'foco') {
     return getTiempoBottomNavItems();
   }
@@ -98,7 +102,11 @@ export function resolveBottomNavItems(appKey = getCurrentAppKey(), currentPath =
     return isCajaToolbarPath(currentPath) ? [] : [toNavItem(getAssetsModule(), 'section')];
   }
 
-  return bottomNavigationItems.map((app) => ({
+  return resolveAppNavItems();
+}
+
+function resolveAppNavItems() {
+  return getAppSwitcherItems().map((app) => ({
     id: app.id,
     path: app.path,
     label: app.title,

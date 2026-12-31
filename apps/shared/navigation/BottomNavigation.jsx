@@ -6,7 +6,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { resolveBottomNavItems } from './appNavResolver';
 import { DynamicIcon } from '../components/common/DynamicIcon';
 import useResponsive from '../hooks/useResponsive';
-import { getCurrentAppKey, isRouteActive, navigateToAppPath, prefetchAppForPath } from '../utils/navigationUtils';
+import { getCurrentAppKey, isRouteActive, navigateToApp, navigateToAppPath, prefetchAppForPath } from '../utils/navigationUtils';
 
 /**
  * Destinos de la barra inferior. Vacío, sin barra, si el único que hay es la página que se ve
@@ -24,6 +24,7 @@ export function useBottomNavItems() {
 /**
  * Navegación inferior móvil.
  * Foco/Pulso: pages. Caja: sin barra, navega por su hub. Apps → AppsButton.
+ * App única: Caja, Foco y Pulso.
  */
 export default function BottomNavigation() {
   const { theme } = useResponsive();
@@ -89,14 +90,19 @@ export default function BottomNavigation() {
             }}
           >
           {navItems.map((item) => {
-            const isActive = isRouteActive(currentPath, item.activePaths || item.path);
+            const isActive = item.navLevel === 'app'
+              ? item.appKey === getCurrentAppKey()
+              : isRouteActive(currentPath, item.activePaths || item.path);
 
             return (
               <React.Fragment key={`${item.id}-${item.path}`}>
                 <Box
                   component="button"
                   type="button"
-                  onClick={() => navigateToAppPath(navigate, item.path)}
+                  aria-current={isActive ? 'page' : undefined}
+                  onClick={() => (item.navLevel === 'app'
+                    ? navigateToApp(navigate, item.appKey, item.path)
+                    : navigateToAppPath(navigate, item.path))}
                   onMouseEnter={() => prefetchAppForPath(item.path)}
                   onFocus={() => prefetchAppForPath(item.path)}
                   sx={{
