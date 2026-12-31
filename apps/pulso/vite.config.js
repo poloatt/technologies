@@ -62,8 +62,7 @@ export default defineConfig(({ mode }) => {
         'date-fns',
         'react-router-dom',
         'notistack',
-        'axios',
-        'shared'
+        'axios'
       ],
       force: false // Solo reoptimizar cuando sea necesario
     },
