@@ -20,8 +20,8 @@ const SFA_MONITOR = {
     },
     {
       id: 'open_finance_ar_doc',
-      name: 'Attadia OPEN_FINANCE_AR.md',
-      path: 'apps/backend/docs/OPEN_FINANCE_AR.md',
+      name: 'README Mercado Pago — Open Finance',
+      path: 'apps/backend/docs/README-mercado-pago.md',
       status: 'documented'
     }
   ],

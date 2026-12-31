@@ -1,6 +1,28 @@
-# Runbook - Google Tasks (Auditoría, Limpieza y Normalización)
+# README Google Sync
 
-Este runbook documenta los comandos de mantenimiento para la integración con Google Tasks.
+Cómo Foco sincroniza con Google Tasks y Google Calendar. Es la única guía de esta integración.
+
+- **Entenderla:** [Alcance](#alcance-de-la-integración) · [Cuándo se sincroniza](#cuándo-se-sincroniza) · [Subtareas](#modelo-de-subtareas-notes-only) · [Conflictos y borrados](#reglas-ante-conflictos-y-borrados) · [Recurrentes](#tareas-recurrentes-rrule)
+- **Tocar el código:** [Piezas](#piezas) · [Variables de entorno](#variables-de-entorno-sync)
+- **Reparar datos:** [Scripts](#scripts-disponibles) · [Parámetros](#parámetros) · [Recomendaciones](#recomendaciones-operativas)
+
+## Piezas
+
+| Archivo | Responsabilidad |
+|---|---|
+| `apps/backend/src/services/googleTasksService.js` | Importar y exportar tareas |
+| `apps/backend/src/services/googleTasksRecurrenceService.js` | Series recurrentes |
+| `apps/backend/src/services/googleCalendarService.js` | Importar eventos |
+| `apps/backend/src/services/autoSyncService.js` | Sincronización automática |
+| `apps/backend/src/routes/googleTasksRoutes.js`, `apps/backend/src/routes/googleCalendarRoutes.js` | Rutas `/api/google-tasks` y `/api/google-calendar` |
+| `apps/shared/utils/googleTasksScheduleNotes.js` | Horario guardado en las notas |
+| `apps/foco/src/features/tasks/google/` | Configuración y consulta rápida en Foco |
+
+## Cuándo se sincroniza
+
+- **Automática:** cada 15 minutos, solo en producción.
+- **Rápida:** Foco consulta cada 90 segundos mientras se usa (`POST /api/google-tasks/sync/quick`).
+- **Manual:** desde la configuración de Google en Foco.
 
 ## Alcance de la integración
 
@@ -81,8 +103,8 @@ API: `POST /api/tarea-series`, `PATCH /api/tarea-series/:id`, `DELETE /api/tarea
 ## Variables de entorno (sync)
 
 ```bash
-# GTASKS_MAX_TASKS_PER_SYNC=25
-# GTASKS_CONCURRENCY=3
+# GTASKS_MAX_TASKS_PER_SYNC=50       # default 50
+# GTASKS_CONCURRENCY=3               # default 3
 # GTASKS_AUTO_CREATE_OBJETIVOS=true   # por defecto false: no crear Objetivo por cada TaskList nueva en Google sin vínculo local
 # GTASKS_SERIES_HORIZON_DAYS=90       # cuántos días de ocurrencias exportar por serie
 # GTASKS_SERIES_LOOKBACK_DAYS=14      # días hacia atrás al expandir (calendario)
@@ -135,13 +157,32 @@ node apps/backend/scripts/audit-google-tasks-consistency.js --user="EMAIL|ID" --
 node apps/backend/scripts/fix-main-equals-subtasks.js --user="EMAIL|ID" --objetivo-name="Salud" --google --dry-run=false
 ```
 
+### Diagnóstico y reparación
+
+> No todos simulan por defecto. Revisar la última columna antes de ejecutar.
+
+| Script | Uso | Sin parámetros |
+|---|---|---|
+| `validate-sync-objetivos.js` | Consistencia entre objetivos, listas de Google y tareas | Solo lee |
+| `diagnose-google-task-ids.js` | Diagnostica `googleTaskId` problemáticos | Solo lee |
+| `verify-google-task-ids.js` | Comprueba si los ids existen en Google | Solo lee |
+| `dedupe-google-task-ids.js` | Quita `googleTaskId` repetidos | Simula; `--apply` escribe |
+| `migrate-orphan-tasks-to-subtasks.js` | Pasa tareas huérfanas a subtareas | Simula; `--dry-run=false` escribe |
+| `cleanup-invalid-google-task-ids.js` | Limpia ids que ya no existen en Google | **Escribe** |
+| `cleanup-invalid-google-tokens.js` | Limpia tokens vencidos (`npm run cleanup-google-tokens`) | **Escribe** |
+| `fix-orphan-tarea-objetivos.js` | Repara tareas con un objetivo inexistente. Pasar siempre `--user` | **Escribe** |
+| `repair-calendar-series.js` | Repara series fantasma y completados | **Escribe**; `--dry-run` simula |
+| `migrate-proyectos-to-objetivos.js` | Migración única de proyectos a objetivos | **Escribe**; `--dry-run` simula |
+
 ## Parámetros
+
+Valen para los scripts de "Scripts disponibles". Los de "Diagnóstico y reparación" indican los suyos en la tabla.
 
 - `--user`: email o ID del usuario.
 - `--objetivo`: ID del objetivo (opcional).
 - `--objetivo-name`: nombre(s) de objetivo, separados por coma (case/acentos ignorados). **Preferido.**
 - `--project-name` / `--project`: alias legacy de `--objetivo-name` (soportado en scripts CLI).
-- En la API/UI de limpieza por objetivo se usa `--objetivo-name` en el body.
+- En la API de limpieza por objetivo, el nombre va en el campo `objetivoName` del body.
 - `--google`: aplica también en Google Tasks (cuando corresponde).
 - `--dry-run`: por defecto es `true`. Usar `--dry-run=false` para aplicar cambios.
 
