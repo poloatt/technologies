@@ -33,6 +33,7 @@ import {
   parseTaskDate,
 } from '@shared/utils/agendaRules';
 import { BACKLOG_TARGET } from '../utils/taskDrop.js';
+import { isUpcomingOpenByDefault, readUpcomingChoices, saveUpcomingChoices } from '../utils/upcomingSections.js';
 import { getUpcomingGroupCopy, PLANNED_TURN_COPY, TASK_HORIZON_COPY } from '@shared/copy/agendaTerminology';
 import { getUpcomingItems, isPlannedTurn } from '@shared/utils/recurringTurns';
 import { getDefaultListRangeDates } from '../../../domain/agendaHorizons';
@@ -99,6 +100,8 @@ const formatTramoCount = (grupo) => {
   return `${formatTramo(grupo)} · ${total}`;
 };
 
+/** Tramos en los que el día de la semana basta para saber la fecha. */
+const TRAMOS_CERCANOS = ['siguiente', 'semana', 'semanaProxima'];
 const SIN_TAREAS = [];
 const SECTION_GAP_PX = 8;
 
@@ -134,6 +137,7 @@ const TareasTable = ({
   /** Día (YYYY-MM-DD) desde el que se cuenta `luego`, y si es hoy: su primer grupo es «Mañana». */
   luegoDay = null,
   luegoFromToday = true,
+  /** Todo plegado, sin tener en cuenta ni guardar lo que el usuario abre o cierra. */
   luegoCollapsed = false,
   isFetchingLuego = false,
   backlog = null,
@@ -159,6 +163,7 @@ const TareasTable = ({
 }) => {
   const [openTareaId, setOpenTareaId] = useState(null);
   const [seccionesAbiertas, setSeccionesAbiertas] = useState(() => getSeccionesIniciales(otherDay));
+  const [luegoElegidas, setLuegoElegidas] = useState(readUpcomingChoices);
   const [actionsMenu, setActionsMenu] = useState(null); // { tarea, anchorEl }
   const { isMobile, theme } = useResponsive();
 
@@ -467,6 +472,21 @@ const TareasTable = ({
     );
   };
 
+  const isLuegoOpen = (key) => (luegoCollapsed
+    ? Boolean(seccionesAbiertas[key])
+    : luegoElegidas[key] ?? isUpcomingOpenByDefault(key, luego.map((grupo) => grupo.key)));
+
+  const toggleLuego = (key) => {
+    const abierta = !isLuegoOpen(key);
+    if (luegoCollapsed) {
+      setSeccionesAbiertas((prev) => ({ ...prev, [key]: abierta }));
+      return;
+    }
+    const elegidas = { ...luegoElegidas, [key]: abierta };
+    setLuegoElegidas(elegidas);
+    saveUpcomingChoices(elegidas);
+  };
+
   /** Lo que viene después, siempre en subsecciones plegables. */
   const renderListaLuego = () => (
     <Box sx={listScrollSx}>
@@ -479,7 +499,6 @@ const TareasTable = ({
           // El mes va en la fila solo si el título abarca más de uno
           const withMonth = !hasta || !isSameMonth(desde, hasta);
           const title = getUpcomingGroupCopy(grupo, { fromToday: luegoFromToday });
-          const expanded = seccionesAbiertas[key] ?? !luegoCollapsed;
           const sectionDay = key === 'siguiente' && luegoDay ? addDays(parseAPIDate(luegoDay), 1) : undefined;
           return (
             <TaskGroupSection
@@ -488,8 +507,8 @@ const TareasTable = ({
               count={formatTramoCount(grupo)}
               isMobile={isMobile}
               collapsible
-              expanded={expanded}
-              onToggle={() => setSeccionesAbiertas((prev) => ({ ...prev, [key]: !expanded }))}
+              expanded={isLuegoOpen(key)}
+              onToggle={() => toggleLuego(key)}
             >
               <TaskList
                 floating
@@ -500,7 +519,10 @@ const TareasTable = ({
                   sectionDay,
                   formatDay: (date) => formatTaskWeekday(date, { withMonth }),
                 }}
-                getRowProps={(tarea) => ({ repeticion: repeticiones?.get(tarea) })}
+                getRowProps={(tarea) => {
+                  const repeticion = repeticiones?.get(tarea);
+                  return { repeticion: repeticion && { ...repeticion, cerca: TRAMOS_CERCANOS.includes(key) } };
+                }}
               />
             </TaskGroupSection>
           );

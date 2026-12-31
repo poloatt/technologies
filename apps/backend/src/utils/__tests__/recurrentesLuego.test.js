@@ -7,7 +7,7 @@ import {
 } from '@shared/utils/agendaRules.js';
 import { getUpcomingGroupCopy } from '@shared/copy/agendaTerminology.js';
 import {
-  collapseRecurring, describeRrule, getPlannedTurnsOn, getRecurrenceKey, getUpcomingItems, keepNextPlannedTurn,
+  collapseRecurring, describeRrule, formatRecurringSchedule, getPlannedTurnsOn, getRecurrenceKey, getUpcomingItems, keepNextPlannedTurn,
 } from '@shared/utils/recurringTurns.js';
 import { normalizeTaskList } from '@shared/utils/taskListUtils.js';
 import { Objetivos, Tareas, TareaSeries } from '../../models/index.js';
@@ -42,10 +42,29 @@ describe('horario de una fila', () => {
     expect(lineas(evento, { now: new Date(2027, 0, 14) })).toEqual(['12:40 (1h 45m)']);
   });
 
-  test('en una recurrente, la hora debajo del día', () => {
+  test('en una recurrente, el día y la hora aparte', () => {
     expect(lineas(tarea, { recurrente: true })).toEqual(['Mié 6', '12:30h']);
     expect(lineas({ ...evento, fechaInicio: en(2, 15), fechaFin: en(2, 16) }, { recurrente: true })).toEqual(['Sáb 2', '15h']);
     expect(lineas(tarea, { recurrente: true, now: new Date(2027, 0, 6) })).toEqual(['12:30h']);
+  });
+
+  test('una recurrente cabe en un renglón', () => {
+    const cuando = (task, frecuencia, extra, siguientes = []) => (
+      formatRecurringSchedule(task, { frecuencia, siguientes }, { now: HOY, formatDay: formatTaskWeekday, cerca: true, ...extra })
+    );
+    const sinHora = { tipo: 'TAREA', fechaInicio: en(6, 12), fechaVencimiento: en(6, 12) };
+    const mie6 = { now: new Date(2027, 0, 6) };
+    expect(cuando(tarea, 'Cada semana')).toBe('Cada Mié · 12:30h');
+    expect(cuando(sinHora, 'Cada semana', mie6)).toBe('Cada Mié');
+    expect(cuando(sinHora, 'Cada día')).toBe('Cada día');
+    expect(cuando(sinHora, 'Cada semana', { cerca: false })).toBe('Mié 6 · cada sem');
+    expect(cuando(tarea, 'Cada 4 semanas')).toBe('Mié 6 · 12:30h · cada 4 sem');
+    expect(cuando(sinHora, 'Cada mes', mie6)).toBe('Cada mes');
+    expect(cuando(sinHora, 'Se repite')).toBe('Mié 6');
+    // Varios días por semana, o un turno movido: el día no define la serie
+    expect(cuando({ ...sinHora, recurrencia: 'FREQ=WEEKLY;BYDAY=MO,WE' }, 'Cada semana')).toBe('Mié 6 · cada sem');
+    expect(cuando({ ...sinHora, recurrencia: 'FREQ=WEEKLY;BYDAY=TH' }, 'Cada semana')).toBe('Mié 6 · cada sem');
+    expect(cuando(sinHora, 'Cada semana', {}, [{ ...sinHora, fechaInicio: en(14, 12), fechaVencimiento: en(14, 12) }])).toBe('Mié 6 · cada sem');
   });
 
   test('sin hora, solo el día', () => {

@@ -1,6 +1,6 @@
 /** Recurrentes en «Luego»: una fila por cada una, con su frecuencia y los turnos que siguen. */
 import { differenceInCalendarDays, differenceInCalendarMonths, isSameDay } from 'date-fns';
-import { getAgendaDate } from './agendaRules.js';
+import { formatTaskWeekday, getAgendaDate, getTaskRowScheduleLines } from './agendaRules.js';
 
 /** Turno que toca según la serie pero todavía no es una tarea: solo se muestra. */
 export const isPlannedTurn = (task) => Boolean(task?.previsto);
@@ -85,6 +85,32 @@ export function collapseRecurring(groups) {
   return groups
     .map((group) => ({ ...group, tareas: group.tareas.filter((task) => !hidden.has(task)), repeticiones }))
     .filter(({ tareas }) => tareas.length > 0);
+}
+
+const WEEKDAYS = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
+
+/** Todos los turnos caen el mismo día de la semana, que es el único de la regla. */
+function isSingleWeekday(turnos) {
+  const [day, ...rest] = turnos.map((t) => getAgendaDate(t).getDay());
+  const byDay = turnos.map((t) => String(t.recurrencia || '').match(/BYDAY=([\w,+-]+)/i)?.[1]).find(Boolean);
+  return rest.every((d) => d === day) && (!byDay || byDay.toUpperCase() === WEEKDAYS[day]);
+}
+
+/**
+ * Cuándo toca una recurrente, en un renglón: «Cada Mié · 12:30h», «Sáb 2 · 15h · cada 4 sem».
+ * La fecha se omite si es semanal o diaria y está `cerca` (hasta la semana próxima): la dice la sección.
+ */
+export function formatRecurringSchedule(task, { frecuencia, siguientes = [] }, { now, formatDay, cerca = false } = {}) {
+  const lines = (options) => getTaskRowScheduleLines(task, { ...options, recurrente: true }).filter(Boolean);
+  const weekly = frecuencia === 'Cada semana' && isSingleWeekday([task, ...siguientes]);
+  if (cerca && (weekly || frecuencia === 'Cada día')) {
+    const cadence = weekly ? `Cada ${formatTaskWeekday(getAgendaDate(task)).split(' ')[0]}` : frecuencia;
+    // Con otro día como referencia, el turno siempre lleva el suyo, que aquí es la frecuencia
+    return lines({ now: new Date(0), formatDay: () => cadence }).join(' · ');
+  }
+  const every = frecuencia.startsWith('Cada') && frecuencia.toLowerCase().replace(/semanas?/, 'sem');
+  const text = [...lines({ now, formatDay }), every].filter(Boolean).join(' · ') || frecuencia;
+  return text[0].toUpperCase() + text.slice(1);
 }
 
 /** Todo lo que se puede abrir desde los grupos: sus filas y los turnos plegados en ellas. */

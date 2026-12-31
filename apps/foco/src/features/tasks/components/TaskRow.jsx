@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useId, useState, useEffect, useRef } from 'react';
 import {
   TableRow,
   TableCell,
@@ -25,10 +25,10 @@ import {
   getTaskRowObjetivoChipSx,
   getTaskRowCellPadding,
 } from '@shared/styles/taskListStyles.js';
-import TaskRecurrence from './TaskRecurrence.jsx';
+import { TaskRecurrenceDates, TaskRecurrenceLabel } from './TaskRecurrence.jsx';
 import TaskStatusIcon from './TaskStatusIcon.jsx';
 import { PLANNED_TURN_COPY } from '@shared/copy/agendaTerminology.js';
-import { isPlannedTurn } from '@shared/utils/recurringTurns.js';
+import { formatRecurringSchedule, isPlannedTurn } from '@shared/utils/recurringTurns.js';
 import { ensureTaskListAnimations } from './taskListAnimations.js';
 import { FONT_SIZE } from '@shared/tipografia/index.js';
 
@@ -42,7 +42,7 @@ const LONG_PRESS_MS = 400;
  * Mobile y desktop comparten el mismo componente; el padding/tipografía responde a `isMobile`.
  * `showDelay`: días de atraso en lugar de la fecha.
  * `showObjetivo`: chip con el objetivo / lista en lugar de la fecha (tareas sin fecha).
- * `repeticion`: { frecuencia, siguientes } de una recurrente, en una segunda línea.
+ * `repeticion`: { frecuencia, siguientes, cerca } de una recurrente: va en lugar de la fecha.
  * Un turno previsto todavía no es una tarea: solo se lee.
  * `onToggleComplete`: el icono de estado pasa a ser el botón que la completa o la reabre.
  * Los eventos de Google Calendar solo se abren: ni acciones ni selección.
@@ -75,6 +75,8 @@ export function TaskRow({
   isDragging = false,
 }) {
   const [prioridadLocal, setPrioridadLocal] = useState(tarea.prioridad);
+  const [showNextDates, setShowNextDates] = useState(false);
+  const nextDatesId = useId();
   const touchStartRef = useRef(null);
   const [showMultiSelectHint, setShowMultiSelectHint] = useState(false);
   const { isMobile: isMobileResponsive, isMobileOrTablet, theme } = useResponsive();
@@ -142,7 +144,7 @@ export function TaskRow({
     if (completed) return [formatTaskCompletion(tarea)];
     const delay = showDelay && formatTaskDelay(tarea);
     if (delay) return [delay];
-    return getTaskRowScheduleLines(tarea, { now: sectionDay, formatDay, recurrente: Boolean(repeticion) });
+    return getTaskRowScheduleLines(tarea, { now: sectionDay, formatDay });
   };
 
   return (
@@ -210,10 +212,10 @@ export function TaskRow({
             <Typography sx={{ ...getTaskRowTitleSx(isMobile, completed, cancelled), ...(planned ? { color: 'text.secondary' } : null) }}>
               {showValues ? tarea.titulo : maskText(tarea.titulo)}
             </Typography>
-            {repeticion ? (
-              <TaskRecurrence
-                tarea={tarea}
-                repeticion={repeticion}
+            {showNextDates && repeticion?.siguientes.length > 0 ? (
+              <TaskRecurrenceDates
+                id={nextDatesId}
+                siguientes={repeticion.siguientes}
                 isMobile={isMobile}
                 onOpen={hasSelections ? undefined : onToggleOpen}
               />
@@ -228,6 +230,15 @@ export function TaskRow({
             label={showValues ? objetivoNombre : maskText(objetivoNombre)}
             title={showValues ? objetivoNombre : undefined}
             sx={getTaskRowObjetivoChipSx(isMobile)}
+          />
+        ) : repeticion && !completed ? (
+          <TaskRecurrenceLabel
+            label={formatRecurringSchedule(tarea, repeticion, { now: sectionDay, formatDay, cerca: repeticion.cerca })}
+            siguientes={repeticion.siguientes}
+            isMobile={isMobile}
+            open={showNextDates}
+            onToggle={() => setShowNextDates((prev) => !prev)}
+            listId={nextDatesId}
           />
         ) : (
           getScheduleLines().map((line) => (

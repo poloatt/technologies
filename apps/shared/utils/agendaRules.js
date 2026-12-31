@@ -145,7 +145,7 @@ const formatDuration = (start, end) => {
 
 /**
  * Fecha u horario de una fila, por líneas y sin la hora de fin: «Jue 14 · 12:40 (1h 45m)».
- * En una recurrente de «Luego» la hora va debajo del día: «Mié 6» y «12:30h».
+ * En una recurrente de «Luego» el día y la hora van aparte: «Mié 6» y «12:30h» (ver `formatRecurringSchedule`).
  */
 export const getTaskRowScheduleLines = (task, { now = getNormalizedToday(), formatDay = formatTaskDay, recurrente = false } = {}) => {
   const span = isEventTask(task) ? getEventSpan(task) : null;

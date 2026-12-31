@@ -100,10 +100,8 @@ export function getUpcomingGroupCopy({ key, desde }, { fromToday = false } = {})
 
 /** Turnos que siguen en una serie y todavía no son tareas. */
 export const PLANNED_TURN_COPY = {
-  label: 'previsto',
   count: (n) => `${n} previsto${n === 1 ? '' : 's'}`,
   hint: 'Turno previsto: se crea al completar el actual o cuando llega su día',
-  more: (n) => `${n} más`,
 };
 
 export const HABIT_SLOT_COPY = {
