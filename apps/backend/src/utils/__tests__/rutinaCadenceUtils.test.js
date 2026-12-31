@@ -13,6 +13,16 @@ import { jest } from '@jest/globals';
 import { getNormalizedToday, formatDateForAPI } from '@shared/utils/dateUtils.js';
 import { addDays, getDay, startOfWeek } from 'date-fns';
 
+// Reloj fijo en el lunes de los datos de prueba: si no, el resultado cambia según el día en que se corre
+beforeEach(() => {
+  jest.useFakeTimers();
+  jest.setSystemTime(new Date(2026, 5, 22, 10, 0, 0));
+});
+
+afterEach(() => {
+  jest.useRealTimers();
+});
+
 const monday = new Date(2026, 5, 22, 12, 0, 0, 0); // lunes (getDay=1)
 
 function makeWeeklyRutina(overrides = {}) {

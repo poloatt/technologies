@@ -9,6 +9,7 @@ import {
   resolveCarouselItemConfig,
   resolveRutinaItemConfig,
 } from '@shared/habits';
+import { formatDateForAPI, getNormalizedToday } from '@shared/utils/dateUtils.js';
 import { startOfWeek, addDays } from 'date-fns';
 
 const sectionIconsMap = {
@@ -27,7 +28,8 @@ const habits = {
 function buildRutina(overrides = {}) {
   return {
     _id: 'rutina-1',
-    fecha: new Date().toISOString(),
+    // Día local: en UTC, después de las 21 h ya es mañana
+    fecha: formatDateForAPI(getNormalizedToday()),
     historial: { ejercicio: { gym: {} } },
     ejercicio: {},
     config: {
@@ -85,7 +87,7 @@ describe('habitVisibilityEngine', () => {
         ejercicio: { gym: true },
         historial: {
           ejercicio: {
-            gym: { [new Date().toISOString().split('T')[0]]: true },
+            gym: { [formatDateForAPI(getNormalizedToday())]: true },
           },
         },
       });
@@ -335,7 +337,7 @@ describe('habitVisibilityEngine', () => {
     });
 
     it('hides gym after marking complete today', () => {
-      const today = new Date().toISOString().split('T')[0];
+      const today = formatDateForAPI(getNormalizedToday());
       const rutinaHoy = buildFlexibleGymRutina({
         ejercicio: { gym: true },
         historial: { ejercicio: { gym: { [today]: true } } },

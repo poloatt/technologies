@@ -1,4 +1,4 @@
-import { describe, it } from 'node:test';
+import { jest } from '@jest/globals';
 import assert from 'node:assert/strict';
 import {
   resolveActiveQuotaForDay,
@@ -207,6 +207,14 @@ describe('buildPreviewRutinaForDate', () => {
 });
 
 describe('resolveEffectiveRutinaView', () => {
+  beforeEach(() => {
+    jest.useFakeTimers();
+    jest.setSystemTime(new Date(2026, 8, 9, 10, 0, 0)); // el día antes del que se mira
+  });
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
   it('usa preview cuando viewDate es futuro y no hay log', () => {
     const view = resolveEffectiveRutinaView({
       rutina: null,

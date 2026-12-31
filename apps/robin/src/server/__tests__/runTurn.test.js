@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { resolveRobinModel, DEFAULT_ROBIN_MODEL } from '../models.js';
 import { toAnthropicMessages } from '../messages.js';
 import { runRobinTurn } from '../runTurn.js';
+import { focusHint } from '../prompt.js';
 import { originLabel } from '../../origin.js';
 import { toGeminiContents } from '../gemini.js';
 

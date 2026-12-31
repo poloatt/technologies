@@ -157,6 +157,9 @@ describe('turnos previstos', () => {
   beforeAll(async () => {
     mongo = await MongoMemoryServer.create();
     await mongoose.connect(mongo.getUri());
+    // El índice único de eventos cuenta como repetidas dos tareas sin evento de Google
+    await Tareas.init();
+    await Tareas.collection.dropIndex('usuario_1_googleCalendarSync.googleEventId_1_googleCalendarSync.googleCalendarId_1');
   });
   afterAll(async () => {
     await mongoose.disconnect();

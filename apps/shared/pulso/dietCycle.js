@@ -161,7 +161,7 @@ export function cyclePositionLabel(indice, frecuencia) {
 
 export function cycleBounds(fecha, frecuencia) {
   const parts = parseCalendarDate(fecha);
-  const indice = dietCycleIndex(parts, frecuencia);
+  const indice = dietCycleIndex(formatCalendarDate(parts), frecuencia);
   const dias = frequencyDays(frecuencia);
   const inicio = addCalendarDays(parts, -indice);
   const fin = addCalendarDays(inicio, dias);

@@ -1,4 +1,8 @@
-import { revertRutinaSectionUpdate } from '@shared/undo/undoRevertHandlers.js';
+import { jest } from '@jest/globals';
+
+// El cliente HTTP real necesita un navegador
+jest.unstable_mockModule('@shared/config/axios', () => ({ default: {} }));
+const { revertRutinaSectionUpdate } = await import('@shared/undo/undoRevertHandlers.js');
 
 describe('undoRevertHandlers', () => {
   test('revertRutinaSectionUpdate restores previous value via context deps', async () => {
