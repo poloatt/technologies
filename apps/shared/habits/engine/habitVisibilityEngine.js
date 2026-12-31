@@ -19,6 +19,7 @@ import {
   CADENCIA_WEEK_STARTS_ON,
 } from '../utils/cadenciaUtils.js';
 import { isHabitCompletedForHistorial, isHabitFullyCompletedToday, isHabitHorarioCompleted } from '../domain/habitCompletionUtils.js';
+import { isTurnAdvanced } from '../domain/habitAdvanceUtils.js';
 import { getNormalizedToday, toISODateString, parseAPIDate } from '../../utils/dateUtils.js';
 import { shouldShowItemSync } from '../utils/visibilityUtils.js';
 import {
@@ -340,6 +341,8 @@ export function getPeriodicCarouselMode(
     if (!plan || plan.remainingQuota <= 0) return null;
     return plan.showToday ? 'ahora' : null;
   }
+
+  if (isTurnAdvanced(rutinaHoy, section, itemId, getRutinaReferenceDate(rutinaHoy))) return null;
 
   const horarios = Array.isArray(itemConfig.horarios) ? itemConfig.horarios : [];
   const inWindow = horarios.length === 0

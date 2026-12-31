@@ -18,6 +18,7 @@ import {
 import { resolveRutinaItemConfig } from './resolveRutinaItemConfig.js';
 import { getHabitSectionItemIds, getHabitSectionKeys } from './habitSectionIds.js';
 import { isHabitCompletedForHistorial } from './habitCompletionUtils.js';
+import { isTurnAdvanced, resolveAdvanceTarget } from './habitAdvanceUtils.js';
 import { withHistoricalFranjas } from './migrateHistoricalRutinaFranjas.js';
 import { isFlexiblePeriodic, resolveFlexiblePeriodicPlan } from '../engine/habitVisibilityEngine.js';
 
@@ -257,6 +258,12 @@ export function resolveDayLinkedQuota({
 
   const anchorToday = normalizeCadenciaDate(anchorDate || getNormalizedToday());
   const fecha = normalizeCadenciaDate(fechaObjetivo);
+
+  // Con varios turnos por período la cuota puede seguir abierta, pero este ya se hizo
+  if (isFixedPeriodicConfig(config) && isTurnAdvanced(rutinaForPlan, section, itemId, fecha)) {
+    return HIDDEN_DAY_LINK;
+  }
+
   const historialAtView = clipHistorialCompletado(historialCompletado, fecha);
   const historialAtAnchor = clipHistorialCompletado(historialCompletado, anchorToday);
 
@@ -344,6 +351,31 @@ export function resolveDayLinkedQuota({
   };
 }
 
+/**
+ * Turno que cubre hacer hoy un hábito visto en otro día (YYYY-MM-DD), o null si cuenta para hoy.
+ * @see habitAdvanceUtils
+ */
+export function resolveDoneTodayTurn({ config, section, itemId, viewDay, today, rutinas = [] }) {
+  const record = rutinas.find((r) => getRutinaDayKey(r) === today);
+  const rutinaForPlan = record || {
+    fecha: today,
+    historial: rutinas[0]?.historial,
+    advancedTurns: rutinas[0]?.advancedTurns,
+  };
+  const isOpenToday = isFlexiblePeriodic(config)
+    ? (resolveFlexiblePeriodicPlan(config, rutinaForPlan, section, itemId)?.remainingQuota ?? 0) > 0
+    : resolveDayLinkedQuota({
+      fechaObjetivo: parseAPIDate(today),
+      config,
+      historialCompletado: obtenerHistorialCompletados(itemId, section, rutinaForPlan),
+      rutinaForPlan,
+      section,
+      itemId,
+      anchorDate: parseAPIDate(today),
+    }).visible;
+  return resolveAdvanceTarget({ config, viewDay, today, isOpenToday });
+}
+
 /** Merge historial de logs pasados hasta la fecha preview. */
 export function mergeHistorialUpToDate(rutinas = [], targetDate, sections = []) {
   const target = normalizeCadenciaDate(parseAPIDate(targetDate) || targetDate);
@@ -426,6 +458,7 @@ export function buildPreviewRutinaForDate({
     isPreview: true,
     config,
     historial,
+    advancedTurns: rutinas?.[0]?.advancedTurns,
   };
 
   sections.forEach((section) => {

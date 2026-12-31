@@ -9,6 +9,7 @@ import {
 import { alpha, useTheme } from '@mui/material/styles';
 import ScheduleOutlinedIcon from '@mui/icons-material/ScheduleOutlined';
 import FastForwardOutlinedIcon from '@mui/icons-material/FastForwardOutlined';
+import CheckOutlinedIcon from '@mui/icons-material/CheckOutlined';
 import EventBusyOutlinedIcon from '@mui/icons-material/EventBusyOutlined';
 import useHabitsPreferences from '@shared/hooks/useHabitsPreferences';
 import {
@@ -95,6 +96,8 @@ export default function HabitItemPostponeMenu({
   onIgnoreToday,
   /** Con varias franjas en un icono: marcar o desmarcar una en concreto. */
   onToggleFranja = null,
+  /** Acciones de un día que no es hoy: [{ label, onClick, primary, disabled }]. */
+  dayActions = null,
   habitLabel = null,
   Icon = null,
   iconName = null,
@@ -211,6 +214,24 @@ export default function HabitItemPostponeMenu({
                 itemValue={itemValue}
                 onToggleFranja={onToggleFranja}
               />
+            </Box>
+          </>
+        ) : null}
+
+        {dayActions?.length ? (
+          <>
+            <Divider />
+            <Box sx={{ px: 1, py: 1, display: 'flex', flexDirection: 'column', gap: 0.5 }}>
+              {dayActions.map(({ label, onClick, primary, disabled }) => (
+                <ActionButton
+                  key={label}
+                  tone={primary ? 'primary' : 'default'}
+                  icon={<CheckOutlinedIcon />}
+                  label={label}
+                  disabled={disabled}
+                  onClick={runAndClose(onClick)}
+                />
+              ))}
             </Box>
           </>
         ) : null}

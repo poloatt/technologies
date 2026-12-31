@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import { Box, Typography } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
 import {
+  isHabitAdvanceable,
   groupEntriesIntoDisplayRows,
   resolveRutinaItemConfig,
   resolveRoutineDisplayName,
@@ -16,16 +17,19 @@ import HabitCarouselIconButton from '@shared/components/habits/HabitCarouselIcon
 import { RoutineGroupPill } from '@shared/components/habits/routines';
 import RutinaDoneSection from '../section/RutinaDoneSection';
 import useRutinaCadenceBucketController from '../../hooks/useRutinaCadenceBucketController';
+import useHabitDoneToday from '../../hooks/useHabitDoneToday';
 
 /**
  * Un día que no es hoy, agrupado como hoy: una línea deslizable por rutina y, debajo, los
  * hábitos sin rutina; los hechos van aparte, abajo. Con `collapsed`, solo los pendientes, en una sola línea.
- * En el pasado un toque marca o desmarca; el futuro es solo lectura.
+ * En el pasado un toque marca o desmarca ese día, y el menú permite darlo por hecho hoy.
+ * En el futuro un toque lo da por hecho hoy y cubre ese turno.
  */
 export default function RutinaDayGrid({ rutina, readOnly = false, collapsed = false }) {
   const theme = useTheme();
   const { rutinas } = useRutinas();
   const { habitPrefs, cadenceBuckets, handleDoneToggle } = useRutinaCadenceBucketController({ rutina, readOnly });
+  const { doneToday, isDoneToday } = useHabitDoneToday(rutina);
   const { size: carouselSize, iconFontSize } = getRutinaHabitCarouselSurface(theme, { mobile: true });
   const size = collapsed ? carouselSize : RUTINA_HABIT_ICON_SIZE.carouselDefault;
 
@@ -50,29 +54,56 @@ export default function RutinaDayGrid({ rutina, readOnly = false, collapsed = fa
   const renderIcon = (entry, guardClick) => {
     const { section, itemId, Icon, label, franjas } = entry;
     if (!Icon) return null;
-    return (
+    const itemConfig = resolveRutinaItemConfig(section, itemId, rutina, habitPrefs);
+    // En el futuro (solo lectura) lo único que se puede hacer es adelantar
+    const canAdvance = readOnly && isHabitAdvanceable(itemConfig);
+    const alreadyDone = isDoneToday(section, itemId);
+    const horario = franjas?.[0] ?? null;
+    // Con varias franjas, cuál se hizo hoy se elige en el día de hoy
+    const dayActions = franjas?.length > 1 ? null : [
+      {
+        label: alreadyDone ? 'Ya está hecho hoy' : 'Hecho hoy',
+        primary: true,
+        disabled: alreadyDone,
+        onClick: () => doneToday(entry, itemConfig),
+      },
+      ...(readOnly ? [] : [{
+        label: 'Hecho ese día',
+        onClick: () => handleDoneToggle(section, itemId, horario),
+      }]),
+    ];
+    const icon = (
       <HabitCarouselIconButton
         key={`${section}-${itemId}`}
         section={section}
         itemId={itemId}
         Icon={Icon}
         label={label}
-        itemConfig={resolveRutinaItemConfig(section, itemId, rutina, habitPrefs)}
+        itemConfig={itemConfig}
         itemValue={rutina?.[section]?.[itemId]}
         currentTimeOfDay="MAÑANA"
         rutinaHoy={rutina}
-        displayHorario={franjas?.[0] ?? null}
+        displayHorario={horario}
         franjas={franjas ?? null}
         dense={false}
-        interactive={!readOnly}
+        interactive={!readOnly || canAdvance}
+        dayActions={dayActions}
         showCompletionState
         quotaSlot={entry.quotaSlot ?? null}
         size={size}
         iconFontSize={iconFontSize}
         onToggle={(...args) => {
-          if (!guardClick()) handleDoneToggle(...args);
+          if (guardClick()) return;
+          if (canAdvance) doneToday(entry, itemConfig);
+          else handleDoneToggle(...args);
         }}
       />
+    );
+    if (!readOnly || canAdvance) return icon;
+    return (
+      <Box key={`${section}-${itemId}`} component="span" sx={{ display: 'inline-flex', opacity: 0.45 }}>
+        {icon}
+      </Box>
     );
   };
 

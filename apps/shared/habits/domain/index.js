@@ -70,6 +70,17 @@ export {
 export { getRutinaPeriodStart, getRutinaPeriodEnd } from './rutinaPeriodBounds.js';
 
 export {
+  isHabitAdvanceable,
+  resolveAdvanceTarget,
+  getCompletionTurnDay,
+  buildAdvancedTurns,
+  isTurnAdvanced,
+  getAdvancedDoneDay,
+  getDoneTodayMessage,
+} from './habitAdvanceUtils.js';
+
+export {
+  resolveDoneTodayTurn,
   resolveActiveQuotaForDay,
   resolveFlexibleQuotaForDay,
   resolveDayLinkedQuota,

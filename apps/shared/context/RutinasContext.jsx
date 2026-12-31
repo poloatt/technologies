@@ -4,7 +4,7 @@ import { useSnackbar } from 'notistack';
 import clienteAxios from '../config/axios';
 import { startOfDay } from 'date-fns';
 import { getNormalizedToday, toISODateString, parseAPIDate, formatDateForAPI } from '../utils/dateUtils';
-import { resolveHabitConfigApplyFrom, getRutinaDayMode, buildDraftRutinaForDate, getRutinaDayKey, isRutinaDraftId, buildHabitDeferralUpdate, HABIT_DEFERRAL_ACTION, buildDeferralPayload } from '@shared/habits';
+import { resolveHabitConfigApplyFrom, getRutinaDayMode, buildDraftRutinaForDate, getRutinaDayKey, isRutinaDraftId, buildHabitDeferralUpdate, buildAdvancedTurns, getCompletionTurnDay, getRutinaDraftId, HABIT_DEFERRAL_ACTION, buildDeferralPayload } from '@shared/habits';
 import rutinasService from '../services/rutinasService';
 import { UISettingsContext } from './UISettingsContext';
 import { isHabitCompletedForHistorial, ensureHabitCompletionShape, rutinaItemValuesDiffer } from '../habits/domain/habitCompletionUtils.js';
@@ -44,6 +44,8 @@ const RUTINA_HISTORIAL_SKIP_KEYS = new Set([
   '_expandedSections',
   'postponedFranjas',
   'habitDeferrals',
+  'habitAdvances',
+  'advancedTurns',
 ]);
 
 function collectRutinaHistorialSections(rutina = {}) {
@@ -116,7 +118,8 @@ const buildHistorialFromRutinas = (rutinasList = []) => {
       Object.entries(sec).forEach(([itemId, completed]) => {
         if (!isHabitCompletedForHistorial(completed)) return;
         if (!historial[section][itemId]) historial[section][itemId] = {};
-        historial[section][itemId][dateStr] = true;
+        // Un adelanto descuenta del período que cubre, no del día en que se hizo
+        historial[section][itemId][getCompletionTurnDay(r, section, itemId, dateStr)] = true;
       });
     });
   });
@@ -126,7 +129,8 @@ const buildHistorialFromRutinas = (rutinasList = []) => {
 
 const attachHistorial = (rutinasList = []) => {
   const historial = buildHistorialFromRutinas(rutinasList);
-  return rutinasList.map(r => ({ ...r, historial }));
+  const advancedTurns = buildAdvancedTurns(rutinasList);
+  return rutinasList.map(r => ({ ...r, historial, advancedTurns }));
 };
 
 const sortByFechaDesc = (list) => [...list].sort(
@@ -177,7 +181,7 @@ function writeRutinasStorageCache(rutinasList) {
       .slice(0, INITIAL_RUTINAS_LIMIT)
       .map((doc) => {
       if (!doc || typeof doc !== 'object') return doc;
-      const { historial: _omitHist, ...rest } = doc;
+      const { historial: _omitHist, advancedTurns: _omitTurns, ...rest } = doc;
       return rest;
     });
     localStorage.setItem(RUTINAS_CACHE_KEY, JSON.stringify({
@@ -193,6 +197,16 @@ function writeRutinasStorageCache(rutinasList) {
 /** Cuánto se recuerda una marca ya guardada, para no deshacerla con una lectura que salió antes. */
 const MARK_MEMORY_MS = 60_000;
 const SAVE_RETRY_DELAYS_MS = [1000, 3000];
+
+/** Guarda en el registro qué turno cubre cada marca (null = el de ese día). */
+function withAdvances(rutina, section, advances) {
+  if (!advances) return rutina;
+  const habitAdvances = rutina.habitAdvances || {};
+  return {
+    ...rutina,
+    habitAdvances: { ...habitAdvances, [section]: { ...(habitAdvances[section] || {}), ...advances } },
+  };
+}
 
 /**
  * Lista del servidor + lo que aún no puede reflejar: marcas en vuelo o guardadas después de
@@ -210,9 +224,14 @@ function reconcileServerList(serverList, localList, marks, since) {
     if (!day || byDay.has(day)) return;
     if (day < oldest || pending.some((m) => m.day === day)) byDay.set(day, r);
   });
-  pending.forEach(({ day, section, itemId, value }) => {
+  pending.forEach(({ day, section, itemId, value, advances }) => {
     const r = byDay.get(day);
-    if (r) byDay.set(day, { ...r, [section]: { ...(r[section] || {}), [itemId]: value } });
+    if (!r) return;
+    byDay.set(day, withAdvances(
+      { ...r, [section]: { ...(r[section] || {}), [itemId]: value } },
+      section,
+      advances,
+    ));
   });
   return [...byDay.values()];
 }
@@ -565,7 +584,8 @@ export const RutinasProvider = ({ children }) => {
   }, [patchDay, resolveRecord, undoScope, undoRecorder]);
 
   // Marcar un ítem como completado (optimista + protegido contra respuestas viejas en vuelo)
-  const markItemComplete = useCallback(async (rutinaId, section, data) => {
+  // `advances`: { [itemId]: 'YYYY-MM-DD' } si la marca cubre el turno de otro día
+  const markItemComplete = useCallback(async (rutinaId, section, data, { advances: newAdvances } = {}) => {
     if (!rutinaId || !section || !data) {
       console.error('[RutinasContext] Datos incompletos para marcar ítem');
       return;
@@ -580,6 +600,15 @@ export const RutinasProvider = ({ children }) => {
       itemIds.map((itemId) => [itemId, record?.[section]?.[itemId]]),
     );
 
+    // Cambiar una marca adelantada (p. ej. desmarcarla) libera el turno que cubría
+    const previousAdvances = Object.fromEntries(
+      itemIds.map((itemId) => [itemId, record?.habitAdvances?.[section]?.[itemId] ?? null]),
+    );
+    const hasAdvances = itemIds.some((itemId) => previousAdvances[itemId] || newAdvances?.[itemId]);
+    const advances = hasAdvances
+      ? Object.fromEntries(itemIds.map((itemId) => [itemId, newAdvances?.[itemId] ?? null]))
+      : null;
+
     const marks = marksRef.current;
     const now = Date.now();
     marks.forEach((mark, key) => {
@@ -591,19 +620,26 @@ export const RutinasProvider = ({ children }) => {
     const keyOf = (itemId) => `${day}:${section}:${itemId}`;
     const isCurrent = (itemId) => marks.get(keyOf(itemId))?.seq === seq;
     entries.forEach(([itemId, value]) => {
-      marks.set(keyOf(itemId), { seq, value, day, section, itemId, doneAt: null });
+      marks.set(keyOf(itemId), {
+        seq, value, day, section, itemId, doneAt: null, advances: advances && { [itemId]: advances[itemId] },
+      });
     });
 
     // 1) Optimista inmediato: una sola fuente de verdad para Ahora, Luego, Hecho y contadores.
-    patchDay(day, (r) => ({ ...r, [section]: { ...(r[section] || {}), ...data } }));
+    patchDay(day, (r) => withAdvances(
+      { ...r, [section]: { ...(r[section] || {}), ...data } },
+      section,
+      advances,
+    ));
 
+    const body = { [section]: data, ...(advances ? { habitAdvances: { [section]: advances } } : null) };
     try {
       // Las marcas del mismo hábito se guardan en orden: si no, un doble toque podría quedar al revés
       const response = await enqueueSave(`${day}:${section}:${itemIds.join()}`, () => {
         const latest = resolveRecord(rutinaId).record;
         return latest && !isRutinaDraftId(latest._id)
-          ? rutinasService.updateRutina(latest._id, { [section]: data })
-          : rutinasService.saveDay(day, { [section]: data });
+          ? rutinasService.updateRutina(latest._id, body)
+          : rutinasService.saveDay(day, body);
       });
 
       // 2) Reconciliar solo lo que ningún click posterior haya cambiado.
@@ -642,7 +678,11 @@ export const RutinasProvider = ({ children }) => {
             if (previousValues[itemId] === undefined) delete nextSection[itemId];
             else nextSection[itemId] = previousValues[itemId];
           });
-          return { ...r, [section]: nextSection };
+          return withAdvances(
+            { ...r, [section]: nextSection },
+            section,
+            advances && Object.fromEntries(failed.map((itemId) => [itemId, previousAdvances[itemId]])),
+          );
         });
       }
 
@@ -651,6 +691,18 @@ export const RutinasProvider = ({ children }) => {
       throw error;
     }
   }, [enqueueSave, enqueueSnackbar, patchDay, resolveRecord, undoScope, undoRecorder]);
+
+  /** Marca un hábito como hecho hoy desde la vista de otro día; `turn` es el turno que cubre. */
+  const markDoneToday = useCallback((section, itemId, value, turn = null) => {
+    const day = formatDateForAPI(getNormalizedToday());
+    const record = rutinasRef.current.find((r) => getRutinaDayKey(r) === day);
+    return markItemComplete(
+      record?._id || getRutinaDraftId(day),
+      section,
+      { [itemId]: value },
+      { advances: { [itemId]: turn } },
+    );
+  }, [markItemComplete]);
 
   const deferHabitItem = useCallback(async (rutinaId, section, itemId, action, options = {}) => {
     if (!rutinaId || !section || !itemId || !action) return null;
@@ -959,6 +1011,7 @@ export const RutinasProvider = ({ children }) => {
     fetchRutinas,
     getRutinaById,
     markItemComplete,
+    markDoneToday,
     deferHabitItem,
     postponeHabitFranja,
     updateItemConfiguration,
@@ -989,7 +1042,8 @@ export const RutinasProvider = ({ children }) => {
     patchRutinaSection,
     deleteRutina,
     syncRutinaWithGlobal,
-    updateUserHabitPreference
+    updateUserHabitPreference,
+    markDoneToday,
   ]);
 
   return (

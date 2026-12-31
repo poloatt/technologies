@@ -69,6 +69,8 @@ export default function HabitCarouselIconButton({
   /** Hecho hoy/histórico: un icono con insignias de franja en multi-horario. */
   consolidateDoneFranjas = false,
   quotaSlot = null,
+  /** Acciones del menú en un día que no es hoy. */
+  dayActions = null,
 }) {
   const horariosConfig = Array.isArray(itemConfig?.horarios) ? itemConfig.horarios : [];
   const completadoHoy = itemValue !== undefined ? itemValue : false;
@@ -189,7 +191,8 @@ export default function HabitCarouselIconButton({
     enabled: canOpenDeferMenu || canOpenPreviewMenu,
   });
 
-  if (isHiddenByDeferral) {
+  // Aplazado y hecho igual (p. ej. desde otro día): se muestra como hecho
+  if (isHiddenByDeferral && !isDoneVisual) {
     return null;
   }
   const postponeEntry = { section, itemId, config: itemConfig, itemValue: completadoHoy, label };
@@ -386,6 +389,7 @@ export default function HabitCarouselIconButton({
           itemId={itemId}
           itemValue={completadoHoy}
           onToggleFranja={groupsFranjas ? (franja) => onToggle(section, itemId, franja) : null}
+          dayActions={dayActions}
           onPostpone={() => {
             if (!menuState.canPostpone) return;
             const defer = onDefer || onPostpone;

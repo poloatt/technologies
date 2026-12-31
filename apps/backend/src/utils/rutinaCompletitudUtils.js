@@ -40,6 +40,14 @@ export function buildRutinaUpdateSetOps(patches, body, currentRutina) {
     $set.habitDeferrals = toPlainValue(body.habitDeferrals);
   }
 
+  // Por ítem: dos marcas a la vez no se pisan
+  Object.entries(body.habitAdvances || {}).forEach(([section, items]) => {
+    Object.entries(items || {}).forEach(([itemId, turn]) => {
+      if (turn !== null && !/^\d{4}-\d{2}-\d{2}$/.test(turn)) return;
+      $set[`habitAdvances.${section}.${itemId}`] = turn;
+    });
+  });
+
   return $set;
 }
 

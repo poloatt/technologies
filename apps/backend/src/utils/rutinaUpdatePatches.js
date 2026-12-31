@@ -20,6 +20,7 @@ export const RUTINA_UPDATE_SKIP_KEYS = new Set([
   'historial',
   'postponedFranjas',
   'habitDeferrals',
+  'habitAdvances',
 ]);
 
 function hasNewHabitCompletion(currentValue, nextValue) {

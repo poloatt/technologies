@@ -1,7 +1,9 @@
 import React from 'react';
 import { Box } from '@mui/material';
+import { format } from 'date-fns';
 import { useTheme } from '@mui/material/styles';
 import {
+  getAdvancedDoneDay,
   resolveEntryFranjaFocusHorario,
   resolveHabitDoneTone,
   resolveRutinaItemConfig,
@@ -13,6 +15,7 @@ import { RoutineGroupPill } from '@shared/components/habits/routines';
 import { getRutinaHabitCarouselSurface } from '@shared/styles/habitCarouselStyles';
 import { RUTINA_HABIT_ICON_SIZE } from '@shared/styles/rutinaIconTokens';
 import { getCurrentTimeOfDay } from '@shared/utils/timeOfDayUtils';
+import { parseAPIDate } from '@shared/utils/dateUtils';
 import { getRutinaDayMode } from '@shared/utils/rutinaDayMode';
 
 const LABEL_BY_DAY_MODE = {
@@ -59,13 +62,14 @@ export default function RutinaDoneSection({
             if (!Icon) return null;
             const itemConfig = resolveRutinaItemConfig(section, itemId, rutina, habitPrefs);
             const itemValue = entry.itemValue ?? rutina?.[section]?.[itemId];
+            const advancedOn = dayMode === 'future' && getAdvancedDoneDay(rutina, section, itemId, itemConfig);
             return (
               <HabitCarouselIconButton
                 key={`${section}-${itemId}-${franjaKey || 'dia'}`}
                 section={section}
                 itemId={itemId}
                 Icon={Icon}
-                label={label}
+                label={advancedOn ? `${label} — hecho el ${format(parseAPIDate(advancedOn), 'd/M')}` : label}
                 itemConfig={itemConfig}
                 itemValue={itemValue}
                 currentTimeOfDay={getCurrentTimeOfDay()}

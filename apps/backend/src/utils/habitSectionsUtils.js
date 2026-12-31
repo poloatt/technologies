@@ -23,6 +23,7 @@ const RUTINA_DOC_META_KEYS = new Set([
   '_expandedSections',
   'postponedFranjas',
   'habitDeferrals',
+  'habitAdvances',
 ]);
 
 export function getCustomHabitSections(user) {
