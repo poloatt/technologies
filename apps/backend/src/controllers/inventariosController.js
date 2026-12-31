@@ -1,5 +1,5 @@
 import { BaseController } from './BaseController.js';
-import { Inventarios } from '../models/index.js';
+import { Habitaciones, Inventarios, Propiedades } from '../models/index.js';
 
 class InventariosController extends BaseController {
   constructor() {
@@ -13,6 +13,7 @@ class InventariosController extends BaseController {
     this.getAllByPropiedad = this.getAllByPropiedad.bind(this);
     this.getAllByHabitacion = this.getAllByHabitacion.bind(this);
     this.create = this.create.bind(this);
+    this.update = this.update.bind(this);
     this.getAll = this.getAll.bind(this);
   }
 
@@ -72,6 +73,7 @@ class InventariosController extends BaseController {
     try {
       const data = {
         ...req.body,
+        usuario: req.user.id,
         propiedad: req.body.propiedadId,
         habitacion: req.body.habitacionId,
         contenedor: req.body.contenedorId,
@@ -84,19 +86,18 @@ class InventariosController extends BaseController {
       }
 
       if (data.propiedad) {
-        const Propiedades = require('../models/Propiedades.js').Propiedades;
         const propiedad = await Propiedades.findById(data.propiedad);
         if (!propiedad) {
           return res.status(400).json({ error: 'La propiedad especificada no existe' });
         }
 
         if (data.habitacion) {
-          const Habitaciones = require('../models/Habitaciones.js').Habitaciones;
           const habitacion = await Habitaciones.findById(data.habitacion);
           if (!habitacion) {
             return res.status(400).json({ error: 'La habitación especificada no existe' });
           }
-          if (String(habitacion.propiedad) !== String(data.propiedad)) {
+          // La consulta trae la propiedad completa
+          if (String(habitacion.propiedad?._id || habitacion.propiedad) !== String(data.propiedad)) {
             return res.status(400).json({ error: 'La habitación no pertenece a la propiedad especificada' });
           }
         }
@@ -115,6 +116,58 @@ class InventariosController extends BaseController {
         error: 'Error al crear item',
         details: error.message 
       });
+    }
+  }
+
+  // Motivo por el que un objeto no puede ir a esa propiedad y habitación, o null
+  async errorDeUbicacion({ propiedad, habitacion, usuario }) {
+    if (!propiedad) return habitacion ? 'No puede asignar habitación sin propiedad' : null;
+    if (!await Propiedades.exists({ _id: propiedad, usuario })) {
+      return 'La propiedad especificada no existe';
+    }
+    if (habitacion && !await Habitaciones.exists({ _id: habitacion, propiedad, usuario })) {
+      return 'La habitación no pertenece a la propiedad especificada';
+    }
+    return null;
+  }
+
+  // PUT /api/inventarios/:id — el formulario envía la ubicación como propiedadId, habitacionId y contenedorId
+  async update(req, res) {
+    try {
+      const { propiedadId, habitacionId, contenedorId, usuario, ...data } = req.body;
+      const actual = await this.Model.findById(req.params.id);
+      if (!actual) return res.status(404).json({ error: 'Item no encontrado' });
+
+      if (contenedorId !== undefined) data.contenedor = contenedorId || null;
+      if (data.contenedor && String(data.contenedor) === String(actual._id)) {
+        return res.status(400).json({ error: 'Un inventario no puede ser su propio contenedor' });
+      }
+
+      // Solo se valida la ubicación si cambia: un objeto de una propiedad eliminada se puede seguir editando
+      // La consulta trae los registros completos: `populated` da el id guardado, aunque ya no existan
+      const idGuardado = (campo) => {
+        const id = actual.populated(campo) || actual[campo];
+        return id ? String(id) : null;
+      };
+      const anterior = { propiedad: idGuardado('propiedad'), habitacion: idGuardado('habitacion') };
+      const propiedad = propiedadId === undefined ? anterior.propiedad : (propiedadId || null);
+      const cambiaPropiedad = propiedad !== anterior.propiedad;
+      // Al cambiar de propiedad, la habitación anterior deja de valer
+      const habitacion = habitacionId === undefined
+        ? (cambiaPropiedad ? null : anterior.habitacion)
+        : (habitacionId || null);
+      if (cambiaPropiedad || habitacion !== anterior.habitacion) {
+        const error = await this.errorDeUbicacion({ propiedad, habitacion, usuario: actual.usuario });
+        if (error) return res.status(400).json({ error });
+        Object.assign(data, { propiedad, habitacion });
+      }
+
+      const item = await this.Model.findByIdAndUpdate(actual._id, data, { new: true, runValidators: true })
+        .populate(['propiedad', 'habitacion', 'contenedor', 'items']);
+      return res.json(this.formatResponse(item));
+    } catch (error) {
+      console.error('Error al actualizar item:', error);
+      return res.status(400).json({ error: 'Error al actualizar item', details: error.message });
     }
   }
 

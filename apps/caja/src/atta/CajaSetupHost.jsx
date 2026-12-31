@@ -8,6 +8,7 @@ import {
   renderCajaToolbarSetup,
 } from './cajaToolbarSetups';
 import { useCajaSetup } from './useCajaSetup';
+import { CAJA_UNDO_SCOPE } from '../undo/cajaUndoPlan.js';
 
 const commonButtonSx = {
   width: { xs: 32, sm: 26 },
@@ -78,8 +79,13 @@ export default function CajaSetupHost() {
         onClick: () => dispatchSetupAdd(openSetup),
       });
     }
-    if (!actions.length) return null;
-    return <SystemButtons actions={actions} gap={{ xs: 0.02, sm: 0.1 }} />;
+    // El popup tapa la barra: el deshacer también va acá
+    return (
+      <>
+        <SystemButtons.ScopedUndoButton scope={CAJA_UNDO_SCOPE} buttonSx={commonButtonSx} />
+        {actions.length > 0 && <SystemButtons actions={actions} gap={{ xs: 0.02, sm: 0.1 }} />}
+      </>
+    );
   }, [openSetup, inCuentaDetail]);
 
   return (

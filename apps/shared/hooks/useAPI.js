@@ -5,6 +5,11 @@ import clienteAxios from '../config/axios';
 const dataCache = {};
 const inFlight = {};
 
+/** Olvida lo guardado: la próxima lectura va al servidor. */
+export function clearApiCache() {
+  Object.keys(dataCache).forEach((key) => { delete dataCache[key]; });
+}
+
 function buildCacheKey(endpoint, params) {
   const queryString = new URLSearchParams(params).toString();
   return `${endpoint}?${queryString}`;

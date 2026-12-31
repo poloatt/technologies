@@ -47,8 +47,8 @@ export const api = {
   // Transacciones Recurrentes
   getTransaccionesRecurrentes: () => clienteAxios.get('/api/transaccionesrecurrentes'),
   createTransaccionRecurrente: (data) => clienteAxios.post('/api/transaccionesrecurrentes', data),
-  updateTransaccionRecurrente: (id, data) => clienteAxios.put(`/transaccionesrecurrentes/${id}`, data),
-  deleteTransaccionRecurrente: (id) => clienteAxios.delete(`/transaccionesrecurrentes/${id}`),
+  updateTransaccionRecurrente: (id, data) => clienteAxios.put(`/api/transaccionesrecurrentes/${id}`, data),
+  deleteTransaccionRecurrente: (id) => clienteAxios.delete(`/api/transaccionesrecurrentes/${id}`),
   generarTransaccionesRecurrentes: () => clienteAxios.post('/api/transaccionesrecurrentes/generar'),
 
   // Monedas

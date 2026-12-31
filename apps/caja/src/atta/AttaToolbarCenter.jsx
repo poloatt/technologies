@@ -17,10 +17,11 @@ import {
 } from './cajaToolbarSetups';
 import { commonButtonSx } from './CajaSetupHost';
 import { useCajaSetup } from './useCajaSetup';
+import { CAJA_UNDO_SCOPE } from '../undo/cajaUndoPlan.js';
 
 /**
  * Cluster central Caja (centrado como Foco):
- * children del parent | visibilidad de montos | +
+ * children del parent | deshacer | visibilidad de montos | +
  */
 export default function CajaToolbarCenter() {
   const navigate = useNavigate();
@@ -120,6 +121,7 @@ export default function CajaToolbarCenter() {
         )}
         {hasUtilities && (
           <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: { xs: 0.02, sm: 0.1 } }}>
+            <SystemButtons.ScopedUndoButton scope={CAJA_UNDO_SCOPE} buttonSx={commonButtonSx} />
             {utilityActions.length > 0 && (
               <SystemButtons actions={utilityActions} gap={{ xs: 0.02, sm: 0.1 }} />
             )}

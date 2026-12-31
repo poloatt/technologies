@@ -11,7 +11,6 @@ import {
 import { InquilinoForm } from '../propiedades/inquilinos';
 import ContratoForm from '../propiedades/contratos/ContratoForm';
 import { useContratoFormLauncher } from '../propiedades/contratos/useContratoFormLauncher';
-import { usePageWithHistory } from '@shared/hooks/useGlobalActionHistory';
 import { clearHistoryUserState } from '../atta/cajaHistory';
 import { cajaPageLayoutSx } from '../navigation/cajaPageLayoutSx';
 
@@ -43,16 +42,6 @@ export function Propiedades() {
     !deepLinkConsumed && location.state?.selectedHabitacionId
       ? String(location.state.selectedHabitacionId)
       : null;
-
-  const { createWithHistory, updateWithHistory, deleteWithHistory } = usePageWithHistory(
-    async () => {
-      await fetchPropiedades();
-    },
-    (err) => {
-      snackbar.error('Error al revertir la acción');
-      console.error('Error al revertir acción:', err);
-    },
-  );
 
   const fetchPropiedades = useCallback(async () => {
     try {
@@ -180,7 +169,7 @@ export function Propiedades() {
   const handleDelete = useCallback(
     async (id) => {
       try {
-        await deleteWithHistory(id);
+        await clienteAxios.delete(`/api/propiedades/${id}`);
         snackbar.success('Propiedad eliminada exitosamente');
         if (String(detailPropiedad?._id || detailPropiedad?.id) === String(id)) {
           closeDetail();
@@ -191,7 +180,7 @@ export function Propiedades() {
         snackbar.error('Error al eliminar la propiedad');
       }
     },
-    [deleteWithHistory, fetchPropiedades, detailPropiedad, closeDetail],
+    [fetchPropiedades, detailPropiedad, closeDetail],
   );
 
   if (error) {
@@ -232,8 +221,6 @@ export function Propiedades() {
           }}
           initialData={editingPropiedad}
           isEditing={!!editingPropiedad}
-          createWithHistory={createWithHistory}
-          updateWithHistory={updateWithHistory}
         />
 
         <InquilinoForm

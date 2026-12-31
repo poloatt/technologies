@@ -1,4 +1,4 @@
-import React, { Suspense } from 'react';
+import React, { Suspense, useCallback, useState } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { ThemeProvider, CssBaseline } from '@mui/material';
 
@@ -20,6 +20,7 @@ import { useAuth } from '@shared/context/AuthContext';
 import CajaSetupHost from './atta/CajaSetupHost';
 import LegacySetupRedirect from './atta/LegacySetupRedirect';
 import { useTrackCajaHistory } from './atta/cajaHistory';
+import CajaUndoHost from './undo/CajaUndoHost.jsx';
 
 // Páginas Caja (lazy)
 const Finanzas = React.lazy(() => import('./pages/Finanzas'));
@@ -43,10 +44,14 @@ const Preferencias = React.lazy(() => import('@shared/pages/Preferencias'));
 /** Layout compartido + host único de los popups setup (Cuentas / Monedas / Contactos). */
 function CajaLayout() {
   useTrackCajaHistory();
+  // Al deshacer, la pantalla se vuelve a montar para leer los datos restaurados
+  const [undoVersion, setUndoVersion] = useState(0);
+  const handleReverted = useCallback(() => setUndoVersion((version) => version + 1), []);
   return (
     <>
-      <Layout />
-      <CajaSetupHost />
+      <CajaUndoHost onReverted={handleReverted} />
+      <Layout key={`layout-${undoVersion}`} />
+      <CajaSetupHost key={`setup-${undoVersion}`} />
     </>
   );
 }

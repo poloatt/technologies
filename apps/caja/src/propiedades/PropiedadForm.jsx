@@ -17,8 +17,6 @@ const PropiedadForm = ({
   onSubmit,
   initialData = null,
   isEditing = false,
-  createWithHistory,
-  updateWithHistory,
 }) => {
   const { user } = useAuth();
   const { isMobile } = useResponsive();
@@ -138,13 +136,7 @@ const PropiedadForm = ({
       let response;
 
       if (propiedadId) {
-        if (updateWithHistory) {
-          response = await updateWithHistory(propiedadId, dataToSubmit, initialData);
-        } else {
-          response = await clienteAxios.put(`/api/propiedades/${propiedadId}`, dataToSubmit);
-        }
-      } else if (createWithHistory) {
-        response = await createWithHistory(dataToSubmit);
+        response = await clienteAxios.put(`/api/propiedades/${propiedadId}`, dataToSubmit);
       } else {
         response = await clienteAxios.post('/api/propiedades', dataToSubmit);
       }

@@ -7,5 +7,6 @@ module.exports = {
   moduleNameMapper: {
     '^@shared/(.*)$': '<rootDir>/../shared/$1',
     '^@foco/(.*)$': '<rootDir>/../foco/src/$1',
+    '^@caja/(.*)$': '<rootDir>/../caja/src/$1',
   },
 };
