@@ -104,6 +104,7 @@ export default function EfectivoHubSummary({ preset = DEFAULT_PERIOD_PRESET } = 
         const valor = balanceByMonedaId[moneda.id] ?? 0;
         return {
           id: moneda.id,
+          icon: moneda.simbolo,
           label: moneda.codigo || moneda.nombre,
           amount: formatMonto(valor, moneda.simbolo, showValues),
           color: saldoColor(valor, moneda.color),

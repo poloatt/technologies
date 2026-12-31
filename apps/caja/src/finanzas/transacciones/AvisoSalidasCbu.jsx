@@ -1,51 +1,63 @@
-import { Box, Tooltip, Typography } from '@mui/material';
-import { WarningAmberRounded as WarningIcon } from '@mui/icons-material';
+import { useId, useState } from 'react';
+import { Box, Collapse, IconButton, Typography } from '@mui/material';
+import { InfoOutlined as InfoIcon, WarningAmberRounded as WarningIcon } from '@mui/icons-material';
 import { FONT_SIZE } from '@shared/tipografia';
 import { formatMonto } from './transaccionesPeriodUtils';
+import { resumirCobertura } from './avisoCobertura';
 
 /**
- * Aviso visible cuando las salidas a CBU (CVU→CBU) de Mercado Pago no están validadas para todo
- * el historial. No oculta ni modifica números: acompaña a los saldos para que "dinero en cuenta"
- * no se tome como confirmado mientras falten tramos por validar.
+ * Aclaraciones de los saldos detrás de un solo ícono: ámbar si algo no cierra, gris si es
+ * informativo. El texto aparece al tocarlo. No oculta ni modifica números.
  */
-export default function AvisoSalidasCbu({ cobertura, salidasBancarias, simbolo = '$', showValues = true }) {
-  if (!cobertura?.advertencia || !cobertura.avisos?.length) return null;
+export default function AvisoSalidasCbu({
+  cobertura,
+  negativos = [],
+  alDia = null,
+  fuente,
+  pesosPorDolares = 0,
+  simbolo = '$',
+  showValues = true,
+}) {
+  const [open, setOpen] = useState(false);
+  const detalleId = useId();
+  const aviso = resumirCobertura(cobertura);
+  const lineas = [
+    negativos.length > 0 && `${negativos.join(' y ')} en negativo: puede faltar algún movimiento.`,
+    negativos.length === 0 && alDia,
+    aviso?.titulo,
+    Math.round(pesosPorDolares) > 0
+      && `El flujo no incluye ${formatMonto(pesosPorDolares, simbolo, showValues)} por venta de dólares.`,
+    fuente,
+  ].filter(Boolean);
+  if (lineas.length === 0) return null;
 
-  const resumen = cobertura.avisos[0];
-  const detalle = (
-    <Box sx={{ maxWidth: 320 }}>
-      {cobertura.avisos.map((aviso) => (
-        <Typography key={aviso} variant="caption" component="div" sx={{ mb: 0.5 }}>
-          {aviso}
-        </Typography>
-      ))}
-      {salidasBancarias ? (
-        <Typography variant="caption" component="div" sx={{ mt: 0.5, opacity: 0.85 }}>
-          Salidas a CBU del período: {formatMonto(salidasBancarias.total, simbolo, showValues)} ({salidasBancarias.cantidad})
-        </Typography>
-      ) : null}
-    </Box>
-  );
+  const alerta = negativos.length > 0 || aviso?.nivel === 'alerta';
+  const Icon = alerta ? WarningIcon : InfoIcon;
 
   return (
-    <Tooltip title={detalle} placement="bottom-start" arrow>
-      <Box
-        role="status"
-        data-testid="aviso-salidas-cbu"
-        sx={{
-          display: 'flex',
-          alignItems: 'flex-start',
-          gap: 0.5,
-          mt: 1,
-          color: 'warning.main',
-          cursor: 'help',
-        }}
-      >
-        <WarningIcon sx={{ fontSize: 16, mt: '1px', flex: '0 0 auto' }} />
-        <Typography variant="caption" sx={{ fontSize: FONT_SIZE.xs ?? FONT_SIZE.sm, lineHeight: 1.3 }}>
-          {resumen}
-        </Typography>
+    <Box data-testid="aviso-salidas-cbu">
+      {/* A la altura del nombre de la cuenta, donde va el monto cuando está cerrada. */}
+      <Box sx={{ position: 'absolute', top: 0, right: 0, height: 28, display: 'flex', alignItems: 'center' }}>
+        <IconButton
+          size="small"
+          onClick={() => setOpen((prev) => !prev)}
+          aria-expanded={open}
+          aria-controls={detalleId}
+          aria-label={alerta ? 'Hay saldos para revisar' : 'Aclaraciones de los saldos'}
+          sx={{ color: alerta ? 'warning.main' : 'text.secondary' }}
+        >
+          <Icon sx={{ fontSize: 18 }} />
+        </IconButton>
       </Box>
-    </Tooltip>
+      <Collapse in={open} timeout={160} id={detalleId}>
+        <Box sx={{ px: 0.5, pb: 0.5, color: 'text.secondary' }}>
+          {lineas.map((linea) => (
+            <Typography key={linea} component="p" sx={{ fontSize: FONT_SIZE.xs, lineHeight: 1.35, m: 0, mb: 0.5 }}>
+              {linea}
+            </Typography>
+          ))}
+        </Box>
+      </Collapse>
+    </Box>
   );
 }

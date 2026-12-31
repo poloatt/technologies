@@ -23,9 +23,11 @@ export default function MercadoPagoPartialSyncBanner({ onImportCsv, conexionId: 
       });
       const docs = data?.docs || [];
       const parciales = docs.filter(
-        (c) =>
+        // Con carga automática no hay nada que hacer a mano: el estado se ve en la cuenta.
+        (c) => !c.cargaInicial?.estado && (
           c.mercadopago?.syncParcial ||
           c.mercadopago?.diagnostico?.coberturaP2P === 'VACIA'
+        )
       );
       setConexionesParciales(parciales);
     } catch (err) {

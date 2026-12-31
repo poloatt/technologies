@@ -10,8 +10,16 @@ export const CUENTA_HUB_ROW = {
   mb: 0.375,
 };
 
-export function saldoReportadoMercadoPago(cuenta) {
+const SALDO_MP_VIGENCIA_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Saldo leído de Mercado Pago, solo si la lectura es de las últimas 24 h (igual que el backend).
+ * Sin fecha o vencido devuelve null y se usa el saldo calculado, el mismo que muestra el hub.
+ */
+export function saldoReportadoMercadoPago(cuenta, now = Date.now()) {
   if (cuenta?.tipo !== 'MERCADO_PAGO') return null;
+  const leidoEn = new Date(cuenta?.mercadopago?.saldoActualizadoEn ?? NaN).getTime();
+  if (!Number.isFinite(leidoEn) || now - leidoEn > SALDO_MP_VIGENCIA_MS) return null;
   const valor = cuenta?.mercadopago?.disponibleRetiro ?? cuenta?.saldo;
   if (valor == null || Number.isNaN(Number(valor))) return null;
   return Number(valor);

@@ -52,8 +52,9 @@ export default function SaldoTotalHubSummary({ preset = DEFAULT_PERIOD_PRESET } 
       .map((moneda) => ({
         id: moneda.monedaId,
         label: moneda.codigo,
-        amount: formatMonto(moneda.balance, moneda.simbolo, showValues),
-        color: moneda.balance < 0 ? expense : (moneda.balance > 0 ? moneda.color : undefined),
+        // Falta sumar una cuenta que está cargando su historial: un total a medias engaña.
+        amount: data.cargando ? '…' : formatMonto(moneda.balance, moneda.simbolo, showValues),
+        color: data.cargando ? undefined : moneda.balance < 0 ? expense : (moneda.balance > 0 ? moneda.color : undefined),
         title: 'Saldo total de todas las cuentas',
       })),
     [data, showValues, expense],

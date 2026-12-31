@@ -18,7 +18,10 @@ function conexionId(conexion) {
   return conexion?.id || conexion?._id || null;
 }
 
-/** Modal del botón Sincronizar: sync rápido o histórico, o conectar si no hay cuenta. */
+/**
+ * Modal del botón Sincronizar, o conectar si no hay cuenta. Rápido o Histórico solo se elige en
+ * conexiones anteriores a la carga automática.
+ */
 export default function MercadoPagoSyncDialog({ open, onClose, onSuccess }) {
   const [conexion, setConexion] = useState(null);
   const [loaded, setLoaded] = useState(false);
@@ -61,6 +64,7 @@ export default function MercadoPagoSyncDialog({ open, onClose, onSuccess }) {
   }, [open]);
 
   const connected = loaded && conexionId(conexion);
+  const eligeModo = connected && !conexion?.cargaInicial?.estado;
 
   return (
     <EmergentWindow
@@ -68,9 +72,9 @@ export default function MercadoPagoSyncDialog({ open, onClose, onSuccess }) {
       onClose={onClose}
       title="Sincronizar"
       halfScreen
-      headerActions={(
-        <SyncModePill historico={historico} disabled={syncing || !connected} onChange={setHistorico} />
-      )}
+      headerActions={eligeModo ? (
+        <SyncModePill historico={historico} disabled={syncing} onChange={setHistorico} />
+      ) : null}
       bodySx={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}
     >
       <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '100%', px: 2 }}>

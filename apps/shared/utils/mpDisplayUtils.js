@@ -36,6 +36,7 @@ export const MP_MOVEMENT_KIND_LABELS = {
   CHARGEBACK: 'Contracargo',
   FEE: 'Comisión',
   INTERNAL: 'Ajuste interno',
+  SALDO_INICIAL: 'Saldo inicial',
   UNKNOWN: 'Movimiento',
 };
 
@@ -73,7 +74,12 @@ function ledgerDateLabel(transaccion) {
   return date.toLocaleDateString('es-AR', { day: 'numeric', month: 'short' });
 }
 
+const LADO_RENDIMIENTO_LABEL = { inversion: 'inversión', reserva: 'reserva', cuenta: 'dinero en cuenta' };
+
 function yieldSourceLabel(transaccion) {
+  // El backend ya lo resolvió con el mismo criterio que los saldos.
+  const lado = LADO_RENDIMIENTO_LABEL[transaccion?.ladoRendimiento];
+  if (lado) return lado;
   const meta = getOrigenMetadata(transaccion?.origen);
   const blob = [meta.description, meta.operationType, meta.businessBranch, transaccion?.descripcion]
     .filter(Boolean)

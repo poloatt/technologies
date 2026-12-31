@@ -9,6 +9,7 @@ import HubBalanceDivider from '../hub/HubBalanceDivider';
 import FinanzasPagePeriodHeader, { finanzasPageSummarySectionSx } from '../FinanzasPagePeriodHeader';
 import { HubBalanceLead, HubBalanceRow } from '@shared/components/hub';
 import { useCuentaMostrada } from '../cuentas/useCuentaMostrada';
+import { useSaldosCuenta } from '../cuentas/useSaldosCuenta';
 import { useSectionPeriod } from '../hub/finanzasHubPeriod';
 import { PeriodControl } from '../transacciones/TransaccionesFlujoVisual';
 import { useTransaccionesPeriodStats } from '../transacciones/useTransaccionesPeriodStats';
@@ -17,6 +18,7 @@ import {
   DEFAULT_PERIOD_PRESET,
   formatMonto,
   formatPeriodSpan,
+  formatSaldosCorte,
   getPeriodRange,
 } from '../transacciones/transaccionesPeriodUtils';
 
@@ -25,13 +27,6 @@ const EMPTY_MONEDA = {
   codigo: '',
   simbolo: '$',
   color: '#9C27B0',
-  enviado: 0,
-  rescatado: 0,
-  ingresado: 0,
-  rescatadoInversion: 0,
-  rendimientosReserva: 0,
-  rendimientosInversion: 0,
-  neto: 0,
 };
 
 function pesoEntero(monto) {
@@ -49,7 +44,7 @@ function conSigno(monto, simbolo, showValues) {
 }
 
 /**
- * Totales del libro inversiones: enviado, rescatado, rendimientos y neto del período.
+ * Reservado e invertido al cierre del período, y rendimientos acreditados en él.
  * `compact` entra en la tarjeta del hub. `page` va arriba del listado.
  */
 export default function InversionesResumen({
@@ -74,28 +69,27 @@ export default function InversionesResumen({
   const setKindSelection = controlledKinds ? onKindsChange : setLocalKinds;
   const range = getPeriodRange(activePreset);
   const span = formatPeriodSpan(range.fechaInicio, range.fechaFin);
-  const { stats, loading, error } = useTransaccionesPeriodStats({
+  const { stats, loading: statsLoading, error: statsError } = useTransaccionesPeriodStats({
     preset: activePreset,
     cuentaId,
     ledger: 'inversiones',
   });
+  // Mismos saldos al cierre que el hub: al entrar desde ahí el número no cambia.
+  const { saldos, loading: saldosLoading, error: saldosError } = useSaldosCuenta({
+    cuentaId,
+    preset: activePreset,
+  });
+  const loading = statsLoading || saldosLoading;
+  const error = statsError || saldosError;
 
   const monedas = stats.porMoneda;
   const activa = monedas.find((moneda) => moneda.monedaId === monedaElegida) || monedas[0] || EMPTY_MONEDA;
   const simbolo = activa.simbolo || '$';
-  const reservado = pesoEntero(activa.enviado || 0);
-  const volvio = pesoEntero(activa.rescatado || 0);
-  const invertido = pesoEntero(activa.ingresado || 0);
-  const rescatadoFci = pesoEntero(activa.rescatadoInversion || 0);
-  const rendimientoReserva = pesoEntero(activa.rendimientosReserva || 0);
-  const rendimientoInversion = pesoEntero(activa.rendimientosInversion || 0);
-  const saldoReserva = reservado - volvio;
-  const saldoInversion = invertido - rescatadoFci;
-  const rendimientos = rendimientoReserva + rendimientoInversion;
-  const totalReserva = saldoReserva + rendimientoReserva;
-  const totalInversion = saldoInversion + rendimientoInversion;
-  // Cada botón muestra el saldo completo de su cuenta (con rendimientos, igual que el hub),
-  // así al seleccionarlo coincide con el total de arriba. Rendimientos es informativo.
+  const totalReserva = pesoEntero(saldos?.reservado);
+  const totalInversion = pesoEntero(saldos?.invertido);
+  const rendimientos = pesoEntero(saldos?.rendimientosPeriodo);
+  // Reservado e Invertido son saldos al cierre (con sus rendimientos). Rendimientos es lo del
+  // período, informativo: ya está dentro de los saldos.
   const groups = [
     { id: 'reserve', label: 'Reservado', neto: totalReserva },
     { id: 'invest', label: 'Invertido', neto: totalInversion },
@@ -155,6 +149,7 @@ export default function InversionesResumen({
           <HubBalanceLead
             amount={conSigno(resultado, simbolo, showValues)}
             color={resultadoColor}
+            label={elegido?.id === 'yield' ? 'Rendimientos del período' : formatSaldosCorte(range.fechaFin)}
             dense={false}
           />
         )}

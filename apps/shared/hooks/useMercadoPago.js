@@ -66,7 +66,7 @@ export const useMercadoPago = () => {
       const sync = result?.sync;
       if (sync?.started) {
         enqueueSnackbar(
-          'Cuenta MercadoPago conectada. Sincronización en segundo plano…',
+          'Mercado Pago conectado. Podés cerrar la app mientras se carga.',
           { variant: 'success', autoHideDuration: 6000 }
         );
       } else {

@@ -127,6 +127,7 @@ export function CuentasSetup() {
             cuenta,
             cuentaId,
             balance: response.data?.balance ?? 0,
+            cargando: Boolean(response.data?.cargando),
             porMoneda: Array.isArray(response.data?.porMoneda) ? response.data.porMoneda : [],
           };
         } catch (error) {
@@ -138,7 +139,12 @@ export function CuentasSetup() {
 
     for (const item of resultados) {
       if (!item) continue;
-      const { cuenta, cuentaId, balance, porMoneda } = item;
+      const { cuenta, cuentaId, balance, porMoneda, cargando } = item;
+      if (cargando) {
+        // null: todavía sin saldo cierto. No entra en los totales.
+        balancesTemp[cuentaId] = null;
+        continue;
+      }
       const reportado = saldoReportadoMercadoPago(cuenta);
       const saldo = reportado != null ? reportado : balance;
       balancesTemp[cuentaId] = saldo;
@@ -755,6 +761,7 @@ export function CuentasSetup() {
               >
                 {cuentasVisibles.map((cuenta) => {
                   const cuentaRowId = cuenta._id || cuenta.id;
+                  const cargando = balances[cuentaRowId] === null;
                   const saldo = balances[cuentaRowId] ?? cuenta.saldo ?? 0;
                   return (
                     <AccountListRow
@@ -768,8 +775,8 @@ export function CuentasSetup() {
                       balances={[
                         {
                           id: grupo.moneda.id,
-                          color: saldo >= 0 ? grupo.moneda.color || '#75AADB' : 'error.main',
-                          formatted: showValues
+                          color: cargando ? 'text.secondary' : saldo >= 0 ? grupo.moneda.color || '#75AADB' : 'error.main',
+                          formatted: cargando ? 'Cargando…' : showValues
                             ? formatFinanzasMonto(saldo, { simbolo: grupo.moneda.simbolo })
                             : '****',
                         },

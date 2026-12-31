@@ -5,21 +5,40 @@ import { isCuentaMultimoneda } from './cuentaConstants';
  * Bloques del desglose de saldos según el tipo de cuenta.
  * Cada bloque: `campo` es la clave que devuelve `/api/transacciones/saldos`;
  * `destino` es una clave de DESTINOS en TransaccionesFlujoVisual;
- * `usd` formatea en dólares; `fuenteTitulo` muestra el origen del saldo como tooltip.
+ * `usd` formatea en dólares;
+ * `detalle` es la clave con la lista que se despliega al tocar el renglón, en vez de navegar;
+ * `seccion` agrupa la lista: lo que hay, lo que se debe y lo que pasó en el período;
+ * `hijos` arma un renglón desplegable cuyo monto suma los hijos, salvo los `ganado`: eso se ganó en
+ * el período, ya está dentro de los saldos y va aparte con signo +. `ganancia` lo anticipa cerrado;
+ * `sinNegativo` marca saldos que no pueden ser menores a cero: si lo son, faltan movimientos.
  */
+export const SECCION_SALDOS = 'saldos';
+export const SECCION_DEUDA = 'deuda';
+export const SECCION_PERIODO = 'periodo';
+
 const BLOQUES_MERCADO_PAGO = [
-  { id: 'cuenta', label: '$ en cuenta', campo: 'dineroEnCuenta', destino: 'transacciones', fuenteTitulo: true },
-  { id: 'dolares', label: 'Saldo en U$D', campo: 'dolares', destino: 'dolares', usd: true },
-  { id: 'credito', label: 'Tarjeta', campo: 'credito', destino: 'creditos' },
-  { id: 'reservado', label: 'Reservado', campo: 'reservado', destino: 'reservado' },
-  { id: 'invertido', label: 'Invertido', campo: 'invertido', destino: 'invertido' },
-  { id: 'rendimientos', label: 'Rendimientos', campo: 'rendimientosPeriodo', destino: 'rendimientos' },
+  { id: 'cuenta', label: 'Pesos', campo: 'dineroEnCuenta', destino: 'transacciones', seccion: SECCION_SALDOS, sinNegativo: true },
+  { id: 'dolares', label: 'Dólares', campo: 'dolares', destino: 'dolares', seccion: SECCION_SALDOS, usd: true, sinNegativo: true },
+  {
+    id: 'inversiones',
+    label: 'Inversiones',
+    seccion: SECCION_SALDOS,
+    ganancia: 'rendimientosPeriodo',
+    hijos: [
+      { id: 'reservado', label: 'Reservado', campo: 'reservado', destino: 'reservado', ocultarCero: true, sinNegativo: true },
+      { id: 'invertido', label: 'Invertido', campo: 'invertido', destino: 'invertido', ocultarCero: true, sinNegativo: true },
+      { id: 'rendimientos', label: 'Rendimientos', campo: 'rendimientosPeriodo', destino: 'rendimientos', ocultarCero: true, ganado: true },
+    ],
+  },
+  { id: 'credito', label: 'Tarjeta', campo: 'credito', destino: 'creditos', seccion: SECCION_DEUDA, ocultarCero: true },
+  { id: 'prestamos', label: 'Préstamos', campo: 'prestamos', detalle: 'prestamosDetalle', seccion: SECCION_DEUDA, ocultarCero: true },
+  { id: 'flujo', label: 'Flujo', campo: 'flujo', destino: 'transacciones', seccion: SECCION_PERIODO },
 ];
 
 const BLOQUES_GENERICOS = [
-  { id: 'cuenta', label: '$ en cuenta', campo: 'dineroEnCuenta', destino: 'transacciones', fuenteTitulo: true },
-  { id: 'ingresos', label: 'Ingresos', campo: 'ingresosPeriodo', destino: 'transacciones' },
-  { id: 'egresos', label: 'Egresos', campo: 'egresosPeriodo', destino: 'transacciones' },
+  { id: 'cuenta', label: 'Pesos', campo: 'dineroEnCuenta', destino: 'transacciones', seccion: SECCION_SALDOS },
+  { id: 'ingresos', label: 'Ingresos', campo: 'ingresosPeriodo', destino: 'transacciones', seccion: SECCION_PERIODO },
+  { id: 'egresos', label: 'Egresos', campo: 'egresosPeriodo', destino: 'transacciones', seccion: SECCION_PERIODO },
 ];
 
 const BLOQUES_POR_TIPO = {

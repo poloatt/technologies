@@ -9,6 +9,7 @@ import {
   getMonedaFromCuenta,
   getMonedasFromCuenta,
   isCuentaMultimoneda,
+  saldoReportadoMercadoPago,
 } from './cuentaConstants';
 import CuentaWalletActions from './CuentaWalletActions';
 import { FONT_SIZE } from '@shared/tipografia';
@@ -31,21 +32,21 @@ export default function CuentaWalletHeader({
   const isMultimoneda = isCuentaMultimoneda(cuenta);
   const monedasHabilitadas = isMultimoneda ? getMonedasFromCuenta(cuenta) : [];
 
-  const saldoMp = cuenta?.mercadopago?.disponibleRetiro ?? (isMercadoPago ? cuenta?.saldo : null);
-  const saldoMpNumero = saldoMp == null || Number.isNaN(Number(saldoMp)) ? null : Number(saldoMp);
-
-  const heroBalance = saldoMpNumero != null ? saldoMpNumero : saldoCalculado;
+  const heroBalance = saldoReportadoMercadoPago(cuenta) ?? saldoCalculado;
   const heroColor = heroBalance >= 0 ? color : 'error.main';
 
   const ultimaSync =
     conexion?.configuracion?.ultimaSincronizacion ||
     conexion?.mercadopago?.ultimaSincronizacion;
 
-  const syncParcial = conexion?.mercadopago?.syncParcial;
+  const cargando = conexion?.cargaInicial?.estado === 'CARGANDO';
+  const syncParcial = !conexion?.cargaInicial?.estado && conexion?.mercadopago?.syncParcial;
 
   let estadoChip = null;
   if (isMercadoPago && conexion) {
-    if (syncParcial) {
+    if (cargando) {
+      estadoChip = { label: 'Cargando historial', color: 'default' };
+    } else if (syncParcial) {
       estadoChip = { label: 'Sync parcial', color: 'warning' };
     } else {
       estadoChip = { label: 'Conectada', color: 'success' };
@@ -123,12 +124,12 @@ export default function CuentaWalletHeader({
               variant="h5"
               sx={{
                 fontWeight: 600,
-                color: heroColor,
+                color: cargando ? 'text.secondary' : heroColor,
                 letterSpacing: '-0.02em',
                 lineHeight: 1.2,
               }}
             >
-              {showValues
+              {cargando ? 'Cargando…' : showValues
                 ? formatFinanzasMonto(heroBalance, { simbolo })
                 : '****'}
             </Typography>
