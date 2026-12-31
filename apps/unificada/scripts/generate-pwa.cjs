@@ -26,8 +26,8 @@ const point = (radius, degrees) => {
 }
 const arc = (from, to) => `<path d="M${point(136, from)}A136 136 0 0 1 ${point(136, to)}"/>`
 
-/** Un punto (el foco) y tres arcos, uno por app. */
-const mark = (paint) => `<g fill="none" stroke="${paint}" stroke-width="34" stroke-linecap="round">${arc(14, 106)}${arc(134, 226)}${arc(254, 346)}</g><circle cx="256" cy="256" r="40" fill="${paint}"/>`
+/** Un punto (el foco) y tres arcos, uno por app. Grueso en el ícono instalado; fino en la pantalla de inicio, igual que FocoLoader. */
+const mark = (paint, { stroke = 34, dot = 40 } = {}) => `<g fill="none" stroke="${paint}" stroke-width="${stroke}" stroke-linecap="round">${arc(14, 106)}${arc(134, 226)}${arc(254, 346)}</g><circle cx="256" cy="256" r="${dot}" fill="${paint}"/>`
 
 const DEFS = `<defs><linearGradient id="fondo" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2e2e31"/><stop offset="1" stop-color="#101011"/></linearGradient><radialGradient id="luz" cx=".5" cy="0" r=".9"><stop offset="0" stop-color="#fff" stop-opacity=".1"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient><linearGradient id="marca" gradientUnits="userSpaceOnUse" x1="256" y1="103" x2="256" y2="409"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#c9c9ce"/></linearGradient></defs>`
 const svg = (body) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">${DEFS}${body}</svg>\n`
@@ -35,7 +35,7 @@ const icon = (corner) => svg(`<rect width="512" height="512" rx="${corner}" fill
 
 const rounded = icon(114)
 const fullBleed = icon(0) // Android e iOS recortan la forma ellos mismos
-const markOnly = svg(mark('url(#marca)'))
+const markOnly = svg(mark('url(#marca)', { stroke: 13, dot: 31 }))
 
 const png = (source, size, file) => sharp(Buffer.from(source), { density: 300 }).resize(size, size).png({ compressionLevel: 9 }).toFile(path.join(OUT, file))
 

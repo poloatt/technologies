@@ -19,7 +19,7 @@ export const useAppDetection = () => {
     return {
       appName,
       appTitle: appConfig?.title || 'Foco',
-      appIcon: appConfig?.icon || 'accessTime',
+      appIcon: appConfig?.icon || 'foco',
       appPath: appConfig?.path || '/tareas',
       currentPort,
       detectedBy: 'path'

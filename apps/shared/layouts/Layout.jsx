@@ -24,7 +24,8 @@ import { GlobalFormEventListener } from '../context/GlobalFormEventListener';
 import useResponsive from '../hooks/useResponsive';
 import { useNavigationState } from '../utils/navigationUtils';
 
-export function Layout() {
+/** @param {{ bottomNavExtra?: React.ReactNode }} props - bottomNavExtra: acción a la derecha de la barra inferior */
+export function Layout({ bottomNavExtra = null }) {
   const { isMobile, isTablet, isMobileOrTablet } = useResponsive();
   const navigate = useNavigate();
   const location = useLocation();
@@ -182,7 +183,7 @@ export function Layout() {
             <Outlet />
           </Box>
         </Box>
-        {isMobileOrTablet && <BottomNavigation />}
+        {isMobileOrTablet && <BottomNavigation>{bottomNavExtra}</BottomNavigation>}
         {/* Footer health-check: solo desktop; en móvil compite con BottomNavigation */}
         {!isMobileOrTablet && (
           <Box sx={{ position: 'fixed', left: 0, bottom: 0, width: '100vw', zIndex: 1300, height: `${FOOTER_CONFIG.height}px` }}>

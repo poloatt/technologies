@@ -26,9 +26,8 @@ export default function UnifiedLayout() {
   return (
     <>
       {inCaja && <CajaUndoHost onReverted={handleReverted} />}
-      <Layout key={`layout-${undoVersion}`} />
+      <Layout key={`layout-${undoVersion}`} bottomNavExtra={<RobinButton />} />
       {inCaja && <CajaSetupHost key={`setup-${undoVersion}`} />}
-      <RobinButton />
     </>
   );
 }

@@ -1,8 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Box, ButtonBase, IconButton, Typography } from '@mui/material';
-import { CloseOutlined, GraphicEq } from '@mui/icons-material';
+import { Box, IconButton, Typography } from '@mui/material';
+import { CloseOutlined } from '@mui/icons-material';
 import { SPACING } from '@shared/config/uiConstants';
-import useResponsive from '@shared/hooks/useResponsive';
+import { BottomNavButton } from '@shared/navigation';
 
 const MENU_HEIGHT = `calc(${SPACING.bottomNavigationHeight}px + env(safe-area-inset-bottom, 0px))`;
 /** Por encima del footer (1200) y por debajo de las ventanas (1300). */
@@ -41,11 +41,10 @@ function AudioWaves() {
 }
 
 /**
- * Botón de Robin a la derecha del footer. Al tocarlo, un recuadro con ondas reemplaza al menú.
+ * Botón de Robin, a la derecha de la barra inferior: no navega, abre el audio. Al tocarlo, un recuadro con ondas reemplaza al menú.
  * Por ahora es solo visual: no usa el micrófono ni llama a Robin.
  */
 export default function RobinButton() {
-  const { isMobileOrTablet } = useResponsive();
   const [listening, setListening] = useState(false);
   const buttonRef = useRef(null);
 
@@ -62,32 +61,15 @@ export default function RobinButton() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [listening]);
 
-  if (!isMobileOrTablet) return null;
-
   if (!listening) {
     return (
-      <ButtonBase
+      <BottomNavButton
         ref={buttonRef}
+        iconKey="robin"
+        label="Robin"
         aria-label="Hablar con Robin"
         onClick={() => setListening(true)}
-        sx={{
-          position: 'fixed',
-          right: 16,
-          bottom: `calc(${SPACING.bottomNavigationHeight - 50}px + env(safe-area-inset-bottom, 0px))`,
-          width: 44,
-          height: 44,
-          borderRadius: '50%',
-          border: '1px solid',
-          borderColor: 'text.secondary',
-          bgcolor: 'background.default',
-          color: 'primary.main',
-          zIndex: Z_INDEX,
-          '&:hover': { bgcolor: 'action.hover' },
-          '&:focus-visible': { outline: '2px solid', outlineColor: 'primary.main', outlineOffset: 2 },
-        }}
-      >
-        <GraphicEq fontSize="small" />
-      </ButtonBase>
+      />
     );
   }
 

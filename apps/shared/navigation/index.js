@@ -1,6 +1,6 @@
 // Exportar componentes de navegación
 export { default as Sidebar } from './Sidebar.jsx';
-export { default as BottomNavigation, useBottomNavItems } from './BottomNavigation.jsx';
+export { default as BottomNavigation, BottomNavButton, useBottomNavItems } from './BottomNavigation.jsx';
 export { default as PrivateRoute } from './PrivateRoute.jsx';
 export { default as Header } from './Header.jsx';
 export { default as Footer } from './Footer.jsx';
