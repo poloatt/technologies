@@ -124,7 +124,7 @@ Es la app para instalar. El `id` del manifest no se cambia: así la Foco ya inst
 `caja.attadia.com` y `pulso.attadia.com` siguen publicadas. Para pasar a sus usuarios a Foco:
 
 1. **Mercado Pago.** En su panel, sumar `https://foco.attadia.com/mercadopago/callback` a las Redirect URIs, sin borrar la de Caja.
-2. **Aviso.** Poner `AVISO_FOCO_ACTIVO = true` en `apps/shared/config/pwaConfig.js` y publicar: las Caja y Pulso instaladas explican cómo pasarse a Foco.
+2. **Aviso, ya encendido.** Las Caja y Pulso instaladas explican cómo pasarse a Foco. «Más tarde» lo oculta 3 días. Se apaga con `showMovedToFoco` en `apps/shared/config/pwaConfig.js`.
 3. **Redirección, unas semanas después.** En Vercel, pasar `caja.attadia.com` y `pulso.attadia.com` al proyecto de Foco. `vercel.json` ya las redirige, de forma temporal (307) para poder volver atrás.
 
 ## En desarrollo

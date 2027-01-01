@@ -1,6 +1,6 @@
 import React from 'react';
 import { isUnifiedApp } from '../config/appMode.js';
-import { TIEMPO_ICON_KEYS, TIEMPO_MODULE_ICON_KEY } from './tiempoIconKeys.js';
+import { TIEMPO_MODULE_ICON_KEY } from './tiempoIconKeys.js';
 // import { icons } from './menuIcons'; // Ya no se usa icons directamente
 
 /**
@@ -106,10 +106,7 @@ export const modulos = [
     id: 'tiempo',
     title: 'Foco',
     icon: TIEMPO_MODULE_ICON_KEY,
-    path: '/tareas',
-    subItems: [
-      { id: 'tareas', title: 'Tareas', icon: TIEMPO_ICON_KEYS.tareas, path: '/tareas', canAdd: true },
-    ]
+    path: '/tareas', // única página: no lista secciones
   },
   {
     id: 'setup',

@@ -38,7 +38,7 @@ export const icons = {
   calendarToday: lineIcons.calendar,
   agenda: lineIcons.calendar, // alias calendario (vista agenda en Tareas)
   folder: lineIcons.folder,
-  objetivo: lineIcons.target, // objetivos / proyectos (diana; fuente única; ver tiempoNavConfig)
+  objetivo: lineIcons.target, // objetivos / proyectos (diana; fuente única; ver tiempoIconKeys)
   proyecto: lineIcons.target, // alias legacy
   task: lineIcons.checkCircle, // check en círculo (estilo Google Tasks)
   archive: ArchiveOutlined,

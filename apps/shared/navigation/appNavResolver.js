@@ -8,12 +8,11 @@
  * - page: destinos de cada rama, se abren desde las tarjetas de su hub
  * Caja no aporta menús al chrome: el único menú es el switcher de apps.
  *
- * Foco/Pulso: subItems del módulo = páginas planas (sin rama intermedia).
+ * Pulso: subItems del módulo = páginas planas (sin rama intermedia). Foco tiene una sola página.
  */
 
 import { isUnifiedApp } from '../config/appMode.js';
 import { modulos, getAppSwitcherItems } from './menuStructure';
-import { getTiempoBottomNavItems } from './tiempoNavConfig';
 import { isCajaToolbarPath } from './unifiedBarPaths';
 import {
   findActiveModule,
@@ -81,7 +80,6 @@ function chromePages(pages, excludeIds = []) {
 
 /**
  * Ítems para bottom nav móvil.
- * - Foco: páginas hijas (Tareas).
  * - Pulso: secciones del menú (Data, Nutrición, Lab).
  * - Caja: sin barra (navega por su hub). Fuera de sus rutas (Configuración), un ítem para volver.
  * - App única: las tres apps; las secciones de Pulso van en la barra superior.
@@ -89,10 +87,6 @@ function chromePages(pages, excludeIds = []) {
  */
 export function resolveBottomNavItems(appKey = getCurrentAppKey(), currentPath = '') {
   if (isUnifiedApp) return resolveAppNavItems();
-
-  if (appKey === 'foco') {
-    return getTiempoBottomNavItems();
-  }
 
   if (appKey === 'pulso') {
     return resolveFlatModulePages('salud');
@@ -172,23 +166,13 @@ export function isPathActive(pathname, path) {
   return pathname === path || pathname.startsWith(`${path}/`);
 }
 
-/** Secciones planas (Foco, Pulso): subItems del módulo. */
+/** Secciones planas (Pulso): subItems del módulo. */
 export function resolveFlatModulePages(moduleId) {
   const modulo = modulos.find((m) => m.id === moduleId);
   return (modulo?.subItems || [])
     .filter((item) => !item.isUnderConstruction)
     .map((item) => toNavItem(item, 'section'))
     .filter(Boolean);
-}
-
-/** Mapa id → { path, label, iconKey } para toolbars (Foco). */
-export function resolveFlatModulePagesMap(moduleId) {
-  return Object.fromEntries(
-    resolveFlatModulePages(moduleId).map((t) => [
-      t.id,
-      { path: t.path, label: t.label, iconKey: t.iconKey },
-    ]),
-  );
 }
 
 /**

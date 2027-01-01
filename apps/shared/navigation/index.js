@@ -11,7 +11,6 @@ export { default as SidebarResizer } from './SidebarResizer.jsx';
 export { SystemButtons } from '../components/common/SystemButtons.jsx';
 export * from './menuStructure.js';
 export * from './tiempoIconKeys.js';
-export * from './tiempoNavConfig.js';
 export * from './unifiedBarPaths.js';
 export * from './appNavResolver.js';
 export * from './breadcrumbUtils.js';

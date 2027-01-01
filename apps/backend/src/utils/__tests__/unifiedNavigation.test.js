@@ -97,7 +97,6 @@ describe('apps separadas', () => {
   it('conservan su footer', async () => {
     const nav = await load({ unified: false, url: 'https://foco.attadia.com/tareas' });
     const labels = (app, path) => nav.resolveBottomNavItems(app, path).map((item) => item.label);
-    expect(labels('foco', '/tareas')).toEqual(['Tareas']);
     expect(labels('pulso', '/data')).toEqual(['Data', 'Nutrición', 'Lab']);
     expect(labels('caja', '/finanzas')).toEqual([]);
     expect(labels('caja', '/configuracion')).toEqual(['Caja']);

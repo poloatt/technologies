@@ -9,8 +9,6 @@ import {
 
   TareasToolbarCenter,
 
-  TiempoToolbarRight,
-
   TiempoToolbarActions,
 
 } from './features/toolbar';
@@ -30,7 +28,7 @@ registerToolbarModules([
 
     centerDesktop: true,
 
-    right: TiempoToolbarRight,
+    right: null,
 
   },
 
@@ -44,7 +42,7 @@ registerToolbarModules([
 
     centerDesktop: false,
 
-    right: TiempoToolbarRight,
+    right: null,
 
   },
 

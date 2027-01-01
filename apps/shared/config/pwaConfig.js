@@ -14,9 +14,7 @@ export function getPwaAppMeta(appKey) {
 }
 
 /**
- * Aviso «Caja ahora está en Foco» en las Caja y Pulso instaladas.
- * Pasarlo a true recién cuando foco.attadia.com publique la app única.
- * Para verlo antes: compilar Caja o Pulso con VITE_AVISO_FOCO=1.
+ * Aviso «Caja ahora está en Foco» en las Caja y Pulso instaladas (MovedToFocoNotice).
+ * Con false deja de mostrarse.
  */
-const AVISO_FOCO_ACTIVO = false;
-export const showMovedToFoco = AVISO_FOCO_ACTIVO || import.meta.env?.VITE_AVISO_FOCO === '1';
+export const showMovedToFoco = true;
