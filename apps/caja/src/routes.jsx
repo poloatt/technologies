@@ -23,7 +23,7 @@ export const cajaPublicRoutes = (
   <Route path="/mercadopago/callback" element={<MercadoPagoCallbackPage />} />
 );
 
-/** Rutas propias de Caja, con sesión iniciada. Las usan esta app y apps/unificada. */
+/** Rutas propias de Caja, con sesión iniciada. Las usan esta app y apps/foco. */
 export const cajaRoutes = (
   <>
     <Route path="/finanzas" element={<Finanzas />} />
@@ -56,5 +56,5 @@ export const cajaRoutes = (
   </>
 );
 
-/** Baja la pantalla de inicio antes de abrirla, para apps/unificada. */
+/** Baja la pantalla de inicio antes de abrirla, para apps/foco. */
 export const preloadCaja = Finanzas.preload;

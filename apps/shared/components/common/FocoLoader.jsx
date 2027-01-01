@@ -1,6 +1,6 @@
 import React from 'react';
 
-/** Marca de la app única, sin círculo y en trazo fino, con los arcos girando. El estilo está en apps/unificada/index.html: es la misma que se ve antes de cargar React. */
+/** Marca de la app única, sin círculo y en trazo fino, con los arcos girando. El estilo está en apps/foco/index.html: es la misma que se ve antes de cargar React. */
 export default function FocoLoader() {
   return (
     <svg className="foco-loader" viewBox="102 102 308 308" fill="none" stroke="#fff" strokeWidth="13" strokeLinecap="round" aria-hidden="true">

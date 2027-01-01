@@ -5,7 +5,7 @@ import { lazyWithRetry } from '@shared/utils/lazyWithRetry.jsx';
 const Tareas = lazyWithRetry(() => import('./pages/Tareas'));
 const Archivo = lazyWithRetry(() => import('./pages/Archivo'));
 
-/** Rutas propias de Foco, con sesión iniciada. Las usan esta app y apps/unificada. */
+/** Rutas propias de Foco, con sesión iniciada. Las usa App.jsx. */
 export const focoRoutes = (
   <>
     <Route path="/foco" element={<Navigate to="/tareas" replace />} />
@@ -20,5 +20,5 @@ export const focoRoutes = (
   </>
 );
 
-/** Baja la pantalla de inicio antes de abrirla, para apps/unificada. */
+/** Baja la pantalla de inicio antes de abrirla, desde App.jsx. */
 export const preloadFoco = Tareas.preload;

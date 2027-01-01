@@ -179,7 +179,7 @@ const FOCO_PATHS = ['/rutinas', '/objetivos', '/tareas', '/archivo'];
 const PORT_APP_MAPPING = {
   '5174': 'caja',
   '5175': 'pulso',
-  '5176': 'foco'
+  '5173': 'foco'
 };
 
 /** App dueña de una ruta, o null si es común (login, configuración). */
@@ -275,7 +275,7 @@ export function navigateToApp(navigate, appKey, homePath) {
 const prefetchedApps = new Set();
 let appPreloads = {};
 
-/** App única: cómo bajar la pantalla de inicio de cada app. Las registra apps/unificada. */
+/** App única: cómo bajar la pantalla de inicio de cada app. Las registra apps/foco. */
 export function registerAppPreloads(preloads) {
   appPreloads = preloads;
 }

@@ -2,15 +2,16 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-const APP = path.resolve(process.cwd(), '../unificada');
+const APP = path.resolve(process.cwd(), '../foco');
+// Si cambian, el teléfono toma a Foco como otra app y no actualiza la instalada
+const FOCO = { id: 'https://foco.attadia.com/', scope: '/' };
 const readJson = (file) => JSON.parse(fs.readFileSync(path.join(APP, file), 'utf8'));
 const publicFile = (url) => path.join(APP, 'public', url.split('?')[0]);
 
 describe('despliegue de la app única', () => {
   it('conserva la identidad de la Foco ya instalada', () => {
-    const foco = JSON.parse(fs.readFileSync(path.resolve(APP, '../foco/public/manifest.json'), 'utf8'));
     const { id, scope } = readJson('public/manifest.json');
-    expect({ id, scope }).toEqual({ id: foco.id, scope: foco.scope });
+    expect({ id, scope }).toEqual(FOCO);
   });
 
   it('todos los íconos y pantallas de inicio existen', () => {
@@ -25,7 +26,7 @@ describe('despliegue de la app única', () => {
   it('solo redirige los dominios viejos, sin tocar foco.attadia.com', () => {
     const { redirects } = readJson('vercel.json');
     expect(redirects.map(({ has }) => has[0].value).sort())
-      .toEqual(['atta.attadia.com', 'caja.attadia.com', 'pulso.attadia.com']);
+      .toEqual(['caja.attadia.com', 'pulso.attadia.com']);
     redirects.forEach(({ source, destination, permanent }) => {
       expect({ source, destination, permanent }).toEqual({
         source: '/:path*', destination: 'https://foco.attadia.com/:path*', permanent: false,

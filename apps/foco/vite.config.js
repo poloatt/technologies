@@ -1,53 +1,63 @@
 import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
-import path from 'path'
+import fs from 'node:fs'
+import path from 'node:path'
 import { createAppManualChunks } from '../shared/vite/manualChunks.js'
 import { createDevApiProxy } from '../shared/vite/devProxy.js'
 
-// https://vitejs.dev/config/
+const PULSO_PUBLIC = path.resolve(__dirname, '../pulso/public')
+const PULSO_MODELS = ['bones', 'muscles']
+
+/** Sirve los modelos 3D de Pulso (23 MB) desde su carpeta, sin duplicarlos en el repositorio. */
+function pulsoModels() {
+  let outDir
+  return {
+    name: 'pulso-models',
+    configResolved(config) {
+      outDir = path.resolve(config.root, config.build.outDir)
+    },
+    configureServer(server) {
+      server.middlewares.use((req, res, next) => {
+        const [, dir, name, ...rest] = (req.url || '').split('?')[0].split('/')
+        const file = name && path.join(PULSO_PUBLIC, dir, path.basename(name))
+        if (rest.length || !PULSO_MODELS.includes(dir) || !file || !fs.existsSync(file)) return next()
+        res.setHeader('Content-Type', 'application/octet-stream')
+        fs.createReadStream(file).pipe(res)
+      })
+    },
+    writeBundle() {
+      PULSO_MODELS.forEach((dir) => {
+        fs.cpSync(path.join(PULSO_PUBLIC, dir), path.join(outDir, dir), { recursive: true })
+      })
+    },
+  }
+}
+
 export default defineConfig(({ mode }) => {
-  // Forzar modo producción si VITE_API_URL está definido
-  const isProd = mode === 'production' || process.env.VITE_API_URL;
-  
-  // Cargar variables de entorno específicas de la app
+  const isProd = mode === 'production' || process.env.VITE_API_URL
   const appEnv = loadEnv(mode, __dirname, '')
-  
+
   return {
     base: '/',
-    plugins: [
-      react()
-    ],
+    plugins: [react(), pulsoModels()],
     resolve: {
       alias: {
+        '@attadia/robin/ui': path.resolve(__dirname, '../robin/src/ui/index.js'),
         '@shared': path.resolve(__dirname, '../shared'),
-        '@shared/habits': path.resolve(__dirname, '../shared/habits'),
         '@foco': path.resolve(__dirname, './src'),
-        '@': path.resolve(__dirname, './src'),
+        '@caja': path.resolve(__dirname, '../caja/src'),
+        '@pulso': path.resolve(__dirname, '../pulso/src'),
       },
+      // date-fns no va acá: los selectores de fecha de MUI usan la 2.x y las apps la 4.x
       dedupe: ['react', 'react-dom']
     },
     server: {
       host: 'localhost',
-      port: 5176,
+      port: 5173,
       strictPort: true,
-      hmr: {
-        clientPort: 5176,
-        host: 'localhost',
-        overlay: false
-      },
+      hmr: { clientPort: 5173, host: 'localhost', overlay: false },
       watch: {
-        usePolling: false, // Usar file watching nativo (más rápido)
-        interval: 1000,
-        // Solo observar cambios en la app actual y shared
-        ignored: [
-          '**/node_modules/**',
-          '**/dist/**',
-          '**/.git/**',
-          '**/apps/caja/**',
-          '**/apps/pulso/**',
-          '**/apps/backend/**',
-          '**/.vite/**'
-        ]
+        ignored: ['**/node_modules/**', '**/dist/**', '**/.git/**', '**/apps/backend/**', '**/.vite/**']
       },
       proxy: createDevApiProxy(mode),
     },
@@ -66,37 +76,21 @@ export default defineConfig(({ mode }) => {
         'notistack',
         'axios'
       ],
-      force: false // Solo reoptimizar cuando sea necesario
     },
     build: {
       outDir: 'dist',
       sourcemap: !isProd,
       minify: isProd,
-      rollupOptions: {
-        output: {
-          manualChunks: createAppManualChunks
-        }
-      }
+      rollupOptions: { output: { manualChunks: createAppManualChunks } }
     },
-    preview: {
-      port: 5176
-    },
+    preview: { port: 5173 },
     define: {
+      // Activa el modo app única en apps/shared/config/appMode.js
+      'import.meta.env.VITE_APP_MODE': JSON.stringify('unificada'),
       'import.meta.env.VITE_ENVIRONMENT': JSON.stringify(mode),
       'import.meta.env.MODE': JSON.stringify(mode),
       'import.meta.env.VITE_APP_NAME': JSON.stringify('Foco'),
-      // No forzar producción en dev; dejar vacío si no está definido
-      'import.meta.env.VITE_API_URL': JSON.stringify(appEnv.VITE_API_URL || ''),
-      'import.meta.env.VITE_FRONTEND_URL': JSON.stringify(
-        process.env.VITE_FRONTEND_URL || 'https://foco.attadia.com'
-      ),
-      // Combinar variables de entorno específicas de la app
-      ...Object.keys(appEnv).reduce((prev, key) => {
-        if (key.startsWith('VITE_')) {
-          prev[`process.env.${key}`] = JSON.stringify(appEnv[key])
-        }
-        return prev
-      }, {})
+      'import.meta.env.VITE_API_URL': JSON.stringify(process.env.VITE_API_URL || appEnv.VITE_API_URL || ''),
     }
   }
 })

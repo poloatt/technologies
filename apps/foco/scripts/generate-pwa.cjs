@@ -2,7 +2,7 @@
  * Dibuja el ícono de la app única y genera todo lo que usa la PWA:
  * favicon, íconos del manifest, ícono de iOS y pantallas de inicio de iPhone.
  *
- * Uso, después de cambiar el dibujo: npm run generate:pwa --workspace=apps/unificada
+ * Uso, después de cambiar el dibujo: npm run generate:pwa --workspace=apps/foco
  * El resultado va al repositorio: el build no depende de sharp.
  */
 const fs = require('node:fs')

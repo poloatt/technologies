@@ -7,7 +7,7 @@ const Nutricion = lazyWithRetry(() => import('./pages/Nutricion'));
 const Lab = lazyWithRetry(() => import('./pages/Lab'));
 const Salud = lazyWithRetry(() => import('./pages/Salud'));
 
-/** Rutas propias de Pulso, con sesión iniciada. Las usan esta app y apps/unificada. */
+/** Rutas propias de Pulso, con sesión iniciada. Las usan esta app y apps/foco. */
 export const pulsoRoutes = (
   <>
     <Route path="/data" element={<Data />} />
@@ -19,5 +19,5 @@ export const pulsoRoutes = (
   </>
 );
 
-/** Baja la pantalla de inicio antes de abrirla, para apps/unificada. */
+/** Baja la pantalla de inicio antes de abrirla, para apps/foco. */
 export const preloadPulso = Data.preload;

@@ -1,8 +1,8 @@
 /**
- * Genera iconos PNG desde el SVG de cada app y actualiza favicon / PWA / iOS
+ * Genera iconos PNG desde el SVG de Caja y Pulso (Foco usa apps/foco/scripts/generate-pwa.cjs) y actualiza favicon / PWA / iOS
  * para que la URL cambie cuando cambia el logo (evita caché del browser y del teléfono).
  *
- * Uso: node scripts/generate-icons.cjs [foco|caja|pulso|all]
+ * Uso: node scripts/generate-icons.cjs [caja|pulso|all]
  */
 const crypto = require('crypto');
 const fs = require('fs');
@@ -22,13 +22,6 @@ try {
 const root = path.resolve(__dirname, '..');
 
 const APPS = {
-  foco: {
-    svg: 'apps/foco/public/foco-icon.svg',
-    out: 'apps/foco/public/icons',
-    html: 'apps/foco/index.html',
-    manifest: 'apps/foco/public/manifest.json',
-    favicon: '/foco-icon.svg',
-  },
   caja: {
     svg: 'apps/caja/public/caja-icon.svg',
     out: 'apps/caja/public/icons',
